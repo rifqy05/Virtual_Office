@@ -727,6 +727,14 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   image-rendering: auto;
 }
 
+/* Complete Pergola + Open-Masjid Pixel Villa aspect ratio (1376 x 896) — ZERO top/side crop! */
+.theme-pixel-villa .office-camera {
+  aspect-ratio: 1376 / 896;
+}
+.theme-pixel-villa .office-bg-img {
+  object-fit: fill;
+}
+
 /* Subtle Living Villa Ambient Shimmer (Pool sparkles + Masjid Lantern + SOC Pulse) */
 .villa-ambient-fx {
   position: absolute;
@@ -744,9 +752,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   box-shadow: 0 0 8px rgba(186, 230, 253, 0.9);
   animation: poolSparkle 3.2s ease-in-out infinite;
 }
-.pool-shimmer.s1 { left: 77%; top: 58%; animation-delay: 0s; }
-.pool-shimmer.s2 { left: 82%; top: 53%; animation-delay: 1.1s; }
-.pool-shimmer.s3 { left: 73%; top: 61%; animation-delay: 2.0s; }
+.pool-shimmer.s1 { left: 77%; top: 64.0%; animation-delay: 0s; }
+.pool-shimmer.s2 { left: 82%; top: 59.71%; animation-delay: 1.1s; }
+.pool-shimmer.s3 { left: 73%; top: 66.57%; animation-delay: 2.0s; }
 
 @keyframes poolSparkle {
   0%, 100% { opacity: 0.15; transform: scale(0.7); }
@@ -756,9 +764,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .masjid-lantern-glow {
   position: absolute;
   left: 52%;
-  top: 73%;
+  top: 76.86%;
   width: 22%;
-  height: 19%;
+  height: 16.5%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(circle, rgba(254, 215, 102, 0.30) 0%, rgba(254, 215, 102, 0) 70%);
@@ -773,9 +781,9 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .soc-pulse-glow {
   position: absolute;
   left: 76%;
-  top: 22%;
+  top: 33.14%;
   width: 22%;
-  height: 22%;
+  height: 19%;
   transform: translate(-50%, -50%);
   border-radius: 50%;
   background: radial-gradient(circle, rgba(40, 199, 142, 0.20) 0%, rgba(40, 199, 142, 0) 70%);
@@ -797,16 +805,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   filter: brightness(0.54) contrast(1.14) saturate(0.92) hue-rotate(8deg);
 }
 
-/* Realistic-Proportion Human Scale, Multi-Pose Seated/Praying/Swimming/Napping & Walk-Rig on Tropical Pixel Villa */
+/* Realistic-Proportion Human Scale, Multi-Pose Seated/Praying/Swimming/Napping & Walk-Rig on Tropical Pixel Villa (1376x896) */
 .theme-pixel-villa .living-actor {
-  height: 8.2%;
+  height: 7.03%;
 }
 .theme-pixel-villa .living-actor.is-seated {
-  height: 7.2%;
+  height: 6.17%;
   transform: translate(-50%, -78%);
 }
 .theme-pixel-villa .living-actor.is-seated.on-sofa {
-  height: 7.1%;
+  height: 6.09%;
   transform: translate(-50%, -76%);
 }
 .theme-pixel-villa .living-actor.is-seated.on-sofa .sprite-img {
@@ -815,7 +823,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   mask-image: none;
 }
 .theme-pixel-villa .living-actor.is-seated.behind-desk {
-  height: 7.3%;
+  height: 6.26%;
   transform: translate(-50%, -74%);
 }
 .theme-pixel-villa .living-actor.is-seated.behind-desk .sprite-img {
@@ -832,11 +840,11 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   bottom: calc(100% + 22px);
 }
 .theme-pixel-villa .living-actor.is-praying {
-  height: 6.4%;
+  height: 5.49%;
   transform: translate(-50%, -76%);
 }
 .theme-pixel-villa .living-actor.is-swimming {
-  height: 4.5%;
+  height: 3.86%;
   transform: translate(-50%, -62%);
 }
 .theme-pixel-villa .living-actor.is-swimming .sprite-img {
@@ -848,7 +856,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   top: calc(100% + 4px);
 }
 .theme-pixel-villa .living-actor.is-napping-lounger {
-  height: 6.1%;
+  height: 5.23%;
   transform: translate(-50%, -64%);
 }
 .theme-pixel-villa .living-actor.is-napping-lounger .sprite-img {
@@ -859,10 +867,10 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   top: calc(100% + 2px);
 }
 .theme-pixel-villa .living-actor.is-cat {
-  height: 4.5%;
+  height: 3.86%;
 }
 .theme-pixel-villa .living-actor.is-cat.is-napping {
-  height: 3.6%;
+  height: 3.09%;
 }
 .theme-pixel-villa .sprite-img,
 .theme-pixel-villa .walk-part {
