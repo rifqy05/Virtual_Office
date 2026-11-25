@@ -203,6 +203,8 @@ export function buildCreativeBriefTemplate(fields = {}) {
     sources: fields.sources || [],
     research_score: typeof fields.research_score === 'number' ? fields.research_score : 0,
     validation_status: fields.validation_status || 'PENDING',
-    created_at: fields.created_at || new Date().toISOString()
+    created_at: fields.created_at || new Date().toISOString(),
+    ...(fields.summary ? { summary: fields.summary } : {}),
+    ...(Array.isArray(fields.claims) ? { claims: fields.claims } : {})
   };
 }
