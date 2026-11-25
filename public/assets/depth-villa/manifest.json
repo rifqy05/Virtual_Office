@@ -1,0 +1,119 @@
+[
+  {
+    "id": "umbrella_left",
+    "src": "/assets/depth-villa/umbrella_left.png",
+    "left": 63.081,
+    "top": 44.922,
+    "width": 5.887,
+    "height": 6.51,
+    "zY": 62.5
+  },
+  {
+    "id": "umbrella_right",
+    "src": "/assets/depth-villa/umbrella_right.png",
+    "left": 69.259,
+    "top": 39.974,
+    "width": 5.887,
+    "height": 6.51,
+    "zY": 56.5
+  },
+  {
+    "id": "exec_desk_left",
+    "src": "/assets/depth-villa/exec_desk_left.png",
+    "left": 40.48,
+    "top": 7.292,
+    "width": 8.939,
+    "height": 11.719,
+    "zY": 16.5
+  },
+  {
+    "id": "exec_desk_right",
+    "src": "/assets/depth-villa/exec_desk_right.png",
+    "left": 50.872,
+    "top": 7.292,
+    "width": 8.794,
+    "height": 11.719,
+    "zY": 16.5
+  },
+  {
+    "id": "desk_cluster_top",
+    "src": "/assets/depth-villa/desk_cluster_top.png",
+    "left": 45.858,
+    "top": 23.568,
+    "width": 9.811,
+    "height": 13.281,
+    "zY": 32.8
+  },
+  {
+    "id": "desk_cluster_left",
+    "src": "/assets/depth-villa/desk_cluster_left.png",
+    "left": 35.683,
+    "top": 34.115,
+    "width": 9.666,
+    "height": 11.979,
+    "zY": 41.8
+  },
+  {
+    "id": "desk_cluster_right",
+    "src": "/assets/depth-villa/desk_cluster_right.png",
+    "left": 55.669,
+    "top": 33.203,
+    "width": 9.884,
+    "height": 12.891,
+    "zY": 41.5
+  },
+  {
+    "id": "desk_cluster_bot",
+    "src": "/assets/depth-villa/desk_cluster_bot.png",
+    "left": 45.64,
+    "top": 41.536,
+    "width": 9.884,
+    "height": 13.151,
+    "zY": 50.5
+  },
+  {
+    "id": "billiard_table",
+    "src": "/assets/depth-villa/billiard_table.png",
+    "left": 22.456,
+    "top": 53.776,
+    "width": 9.884,
+    "height": 12.63,
+    "zY": 64.0
+  },
+  {
+    "id": "armchair_lower_r",
+    "src": "/assets/depth-villa/armchair_lower_r.png",
+    "left": 34.23,
+    "top": 62.109,
+    "width": 3.706,
+    "height": 5.599,
+    "zY": 66.8
+  },
+  {
+    "id": "armchair_lower_l",
+    "src": "/assets/depth-villa/armchair_lower_l.png",
+    "left": 29.869,
+    "top": 66.406,
+    "width": 3.779,
+    "height": 5.599,
+    "zY": 71.0
+  },
+  {
+    "id": "masjid_front_rail_l",
+    "src": "/assets/depth-villa/masjid_front_rail_l.png",
+    "left": 38.081,
+    "top": 73.958,
+    "width": 16.86,
+    "height": 17.839,
+    "zY": 86.0
+  },
+  {
+    "id": "masjid_front_rail_r",
+    "src": "/assets/depth-villa/masjid_front_rail_r.png",
+    "left": 54.651,
+    "top": 73.698,
+    "width": 16.715,
+    "height": 18.099,
+    "zY": 86.0
+  }
+]

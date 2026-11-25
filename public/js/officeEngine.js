@@ -7,6 +7,19 @@
 
 export const FEMALE_EMPLOYEE_IDS = new Set(['nadia', 'tiara', 'kirana', 'salsa', 'ayu']);
 
+const POSE_VARIANT_MAP = {
+  raka:   { nap: 'nap-male-a',   swim: 'swim-male-a',   lounge: 'lounge-male-a' },
+  nadia:  { nap: 'nap-female-a', swim: 'swim-female-b', lounge: 'lounge-female-a' },
+  tiara:  { nap: 'nap-female-b', swim: 'swim-female-a', lounge: 'lounge-female-b' },
+  bima:   { nap: 'nap-male-b',   swim: 'swim-male-b',   lounge: 'lounge-male-b' },
+  kirana: { nap: 'nap-female-a', swim: 'swim-female-b', lounge: 'lounge-female-a' },
+  salsa:  { nap: 'nap-female-a', swim: 'swim-female-b', lounge: 'lounge-female-a' },
+  fajar:  { nap: 'nap-male-a',   swim: 'swim-male-a',   lounge: 'lounge-male-a' },
+  dimas:  { nap: 'nap-male-a',   swim: 'swim-male-a',   lounge: 'lounge-male-b' },
+  ayu:    { nap: 'nap-female-b', swim: 'swim-female-a', lounge: 'lounge-female-b' },
+  arif:   { nap: 'nap-male-b',   swim: 'swim-male-b',   lounge: 'lounge-male-a' }
+};
+
 export const OFFICE_THEMES = {
   'pixel-villa': {
     id: 'pixel-villa',
@@ -17,10 +30,26 @@ export const OFFICE_THEMES = {
     actorHeightPct: 8.2,
     seatedHeightPct: 7.2,
     catHeightPct: 4.6,
+    // Pixel-exact 2.5D foreground depth occluders extracted from office-pixel-villa.jpg (true Z-sorted occlusion!)
+    depthOccluders: [
+      { id: 'umbrella_left',      src: '/assets/depth-villa/umbrella_left.png',      left: 63.081, top: 44.922, width: 5.887,  height: 6.51,   zY: 62.5 },
+      { id: 'umbrella_right',     src: '/assets/depth-villa/umbrella_right.png',     left: 69.259, top: 39.974, width: 5.887,  height: 6.51,   zY: 56.5 },
+      { id: 'exec_desk_left',     src: '/assets/depth-villa/exec_desk_left.png',     left: 40.48,  top: 7.292,  width: 8.939,  height: 11.719, zY: 16.5 },
+      { id: 'exec_desk_right',    src: '/assets/depth-villa/exec_desk_right.png',    left: 50.872, top: 7.292,  width: 8.794,  height: 11.719, zY: 16.5 },
+      { id: 'desk_cluster_top',   src: '/assets/depth-villa/desk_cluster_top.png',   left: 45.858, top: 23.568, width: 9.811,  height: 13.281, zY: 32.8 },
+      { id: 'desk_cluster_left',  src: '/assets/depth-villa/desk_cluster_left.png',  left: 35.683, top: 34.115, width: 9.666,  height: 11.979, zY: 41.8 },
+      { id: 'desk_cluster_right', src: '/assets/depth-villa/desk_cluster_right.png', left: 55.669, top: 33.203, width: 9.884,  height: 12.891, zY: 41.5 },
+      { id: 'desk_cluster_bot',   src: '/assets/depth-villa/desk_cluster_bot.png',   left: 45.64,  top: 41.536, width: 9.884,  height: 13.151, zY: 50.5 },
+      { id: 'billiard_table',     src: '/assets/depth-villa/billiard_table.png',     left: 22.456, top: 53.776, width: 9.884,  height: 12.63,  zY: 64.0 },
+      { id: 'armchair_lower_r',   src: '/assets/depth-villa/armchair_lower_r.png',   left: 34.23,  top: 62.109, width: 3.706,  height: 5.599,  zY: 66.8 },
+      { id: 'armchair_lower_l',   src: '/assets/depth-villa/armchair_lower_l.png',   left: 29.869, top: 66.406, width: 3.779,  height: 5.599,  zY: 71.0 },
+      { id: 'masjid_front_rail_l',src: '/assets/depth-villa/masjid_front_rail_l.png',left: 38.081, top: 73.958, width: 16.86,  height: 17.839, zY: 86.0 },
+      { id: 'masjid_front_rail_r',src: '/assets/depth-villa/masjid_front_rail_r.png',left: 54.651, top: 73.698, width: 16.715, height: 18.099, zY: 86.0 }
+    ],
     zones: [
       { id: 'strategy', label: 'Meeting & Executive Loft', x: 14, y: 7, soc: false },
       { id: 'soc',      label: 'Dark Glass Cyber SOC Pod', x: 66, y: 6, soc: true },
-      { id: 'creative', label: 'Studio Desk Courtyard', x: 42, y: 21, soc: false },
+      { id: 'creative', label: 'Studio Desk Courtyard', x: 35, y: 21, soc: false },
       { id: 'lounge',   label: 'Espresso, Biliar & Pool', x: 10, y: 74, soc: false },
       { id: 'masjid',   label: 'Masjid Al-Studio (Terbuka)', x: 46, y: 95, soc: false, masjid: true }
     ],
@@ -81,31 +110,31 @@ export const OFFICE_THEMES = {
       masjid_garden_s:    { x: 54.8, y: 93.8, room: 'masjid',   links: ['masjid_steps_r', 'masjid_steps_l'] },
       masjid_steps_l:     { x: 45.0, y: 87.2, room: 'masjid',   links: ['masjid_garden_s', 'masjid_arch_l', 'masjid_wudhu'] },
 
-      // === 10 Exact Calibrated Ergonomic Desk Chair Spots (TRUE SEATED TYPING!) ===
-      desk_raka:          { x: 41.6, y: 12.2, room: 'strategy', links: ['walk_exec_l_back'], facing: 1,  seated: true, behindDesk: true },
-      desk_nadia:         { x: 58.6, y: 12.2, room: 'strategy', links: ['walk_exec_r_back'], facing: -1, seated: true, behindDesk: true },
-      desk_fajar:         { x: 73.8, y: 24.4, room: 'soc',      links: ['soc_inside'],       facing: -1, seated: true, behindDesk: false },
-      desk_dimas:         { x: 79.1, y: 24.4, room: 'soc',      links: ['soc_inside'],       facing: 1,  seated: true, behindDesk: false },
-      desk_ayu:           { x: 47.4, y: 28.2, room: 'strategy', links: ['courtyard_nw'],     facing: 1,  seated: true, behindDesk: true },
-      desk_arif:          { x: 53.5, y: 35.2, room: 'strategy', links: ['courtyard_center'], facing: -1, seated: true, behindDesk: false },
-      desk_kirana:        { x: 37.8, y: 44.4, room: 'creative', links: ['courtyard_sw'],     facing: 1,  seated: true, behindDesk: false },
-      desk_salsa:         { x: 44.0, y: 37.8, room: 'creative', links: ['courtyard_center'], facing: -1, seated: true, behindDesk: true },
-      desk_tiara:         { x: 63.6, y: 44.6, room: 'creative', links: ['ring_east'],        facing: -1, seated: true, behindDesk: false },
-      desk_bima:          { x: 47.0, y: 46.2, room: 'creative', links: ['courtyard_sw'],     facing: 1,  seated: true, behindDesk: true },
+      // === 10 Exact Calibrated Ergonomic Desk Chair Spots (TRUE Front/Back Seated + 2.5D Desk Occlusion!) ===
+      desk_raka:          { x: 41.8, y: 12.2, room: 'strategy', links: ['walk_exec_l_back'], facing: 1,  seated: true, behindDesk: true,  seatPose: 'sit' },
+      desk_nadia:         { x: 58.4, y: 12.2, room: 'strategy', links: ['walk_exec_r_back'], facing: -1, seated: true, behindDesk: true,  seatPose: 'sit' },
+      desk_fajar:         { x: 73.8, y: 24.4, room: 'soc',      links: ['soc_inside'],       facing: -1, seated: true, behindDesk: false, seatPose: 'sit-back' },
+      desk_dimas:         { x: 79.1, y: 24.4, room: 'soc',      links: ['soc_inside'],       facing: 1,  seated: true, behindDesk: false, seatPose: 'sit-back' },
+      desk_ayu:           { x: 47.4, y: 28.4, room: 'strategy', links: ['courtyard_nw'],     facing: 1,  seated: true, behindDesk: true,  seatPose: 'sit' },
+      desk_arif:          { x: 53.4, y: 34.0, room: 'strategy', links: ['courtyard_center'], facing: -1, seated: true, behindDesk: false, seatPose: 'sit-back' },
+      desk_kirana:        { x: 38.0, y: 43.0, room: 'creative', links: ['courtyard_sw'],     facing: 1,  seated: true, behindDesk: false, seatPose: 'sit-back' },
+      desk_salsa:         { x: 43.9, y: 37.8, room: 'creative', links: ['courtyard_center'], facing: -1, seated: true, behindDesk: true,  seatPose: 'sit' },
+      desk_tiara:         { x: 63.0, y: 43.2, room: 'creative', links: ['ring_east'],        facing: -1, seated: true, behindDesk: false, seatPose: 'sit-back' },
+      desk_bima:          { x: 47.2, y: 46.0, room: 'creative', links: ['courtyard_sw'],     facing: 1,  seated: true, behindDesk: true,  seatPose: 'sit' },
 
-      // === 17 Exclusive Human-Life Facility Spots (capacity = 1 each!) ===
-      espresso_1:         { x: 17.9, y: 59.8, room: 'lounge',   links: ['walk_bar_left'],    facing: -1, seated: true, isCoffeeSpot: true },
-      espresso_2:         { x: 22.5, y: 55.4, room: 'lounge',   links: ['walk_lounge_bar'],  facing: -1, seated: true, isCoffeeSpot: true },
+      // === 17 Exclusive Human-Life Facility Spots (capacity = 1 each, angle-matched poses!) ===
+      espresso_1:         { x: 18.0, y: 59.8, room: 'lounge',   links: ['walk_bar_left'],    facing: -1, seated: true, seatPose: 'sit-back', isCoffeeSpot: true },
+      espresso_2:         { x: 22.6, y: 55.2, room: 'lounge',   links: ['walk_lounge_bar'],  facing: -1, seated: true, seatPose: 'sit-back', isCoffeeSpot: true },
       billiard_spot:      { x: 25.0, y: 65.4, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  isBilliard: true },
-      beanbag_red:        { x: 17.8, y: 65.4, room: 'lounge',   links: ['walk_lounge_rim'],  facing: 1,  seated: true, onSofa: true },
-      beanbag_blue:       { x: 20.6, y: 67.8, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  seated: true, onSofa: true },
-      beanbag_yellow:     { x: 23.4, y: 70.4, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  seated: true, onSofa: true },
-      lounge_chair_1:     { x: 32.8, y: 53.4, room: 'lounge',   links: ['walk_lounge_east'], facing: -1, seated: true, onSofa: true },
-      lounge_chair_2:     { x: 35.5, y: 64.8, room: 'lounge',   links: ['walk_lounge_se'],   facing: -1, seated: true, onSofa: true },
-      pool_lounger_1:     { x: 66.0, y: 55.8, room: 'lounge',   links: ['ring_se'],          facing: 1,  seated: true, isNapping: true },
-      pool_lounger_2:     { x: 72.0, y: 50.2, room: 'lounge',   links: ['ring_east'],        facing: 1,  seated: true, isNapping: true },
-      pool_swim_1:        { x: 75.8, y: 58.8, room: 'lounge',   links: ['pool_deck_edge', 'pool_swim_2'], facing: 1, isSwimming: true },
-      pool_swim_2:        { x: 82.6, y: 53.6, room: 'lounge',   links: ['pool_swim_1'],      facing: -1, isSwimming: true },
+      beanbag_red:        { x: 18.2, y: 65.6, room: 'lounge',   links: ['walk_lounge_rim'],  facing: 1,  seated: true, onSofa: true, seatPose: 'lounge' },
+      beanbag_blue:       { x: 21.0, y: 68.4, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  seated: true, onSofa: true, seatPose: 'lounge' },
+      beanbag_yellow:     { x: 23.8, y: 71.0, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  seated: true, onSofa: true, seatPose: 'lounge' },
+      lounge_chair_1:     { x: 32.2, y: 54.4, room: 'lounge',   links: ['walk_lounge_east'], facing: -1, seated: true, onSofa: true, seatPose: 'lounge' },
+      lounge_chair_2:     { x: 35.2, y: 64.6, room: 'lounge',   links: ['walk_lounge_se'],   facing: -1, seated: true, onSofa: true, seatPose: 'sit-back' },
+      pool_lounger_1:     { x: 65.5, y: 55.2, room: 'lounge',   links: ['ring_se'],          facing: 1,  isNapping: true },
+      pool_lounger_2:     { x: 71.5, y: 50.2, room: 'lounge',   links: ['ring_east'],        facing: 1,  isNapping: true },
+      pool_swim_1:        { x: 75.8, y: 58.6, room: 'lounge',   links: ['pool_deck_edge', 'pool_swim_2'], facing: 1, isSwimming: true },
+      pool_swim_2:        { x: 82.6, y: 53.4, room: 'lounge',   links: ['pool_swim_1'],      facing: -1, isSwimming: true },
       masjid_sajadah_1:   { x: 54.5, y: 69.5, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
       masjid_sajadah_2:   { x: 57.5, y: 72.5, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
       masjid_sajadah_3:   { x: 51.2, y: 76.5, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
@@ -844,6 +873,22 @@ export class OfficeLiveEngine {
     stageContainer.classList.toggle('theme-pixel-villa', isVilla);
     stageContainer.classList.toggle('is-edit-mode', this.editMode);
 
+    // Mount pixel-exact 2.5D foreground depth occluders INSIDE actorsLayer (shared z-index space with living actors!)
+    for (const occ of theme.depthOccluders || []) {
+      const img = document.createElement('img');
+      img.className = 'depth-occluder';
+      img.src = occ.src;
+      img.alt = '';
+      img.draggable = false;
+      img.setAttribute('aria-hidden', 'true');
+      img.style.left = `${occ.left}%`;
+      img.style.top = `${occ.top}%`;
+      img.style.width = `${occ.width}%`;
+      img.style.height = `${occ.height}%`;
+      img.style.zIndex = String(Math.round(occ.zY * 10));
+      actorsLayer.appendChild(img);
+    }
+
     // Bind smooth Pan & Wheel Zoom directly on viewport!
     const viewport = stageContainer.querySelector('[data-office-viewport]');
     if (viewport && !compact) {
@@ -1167,7 +1212,7 @@ export class OfficeLiveEngine {
       const isNappingLounger = !isWalking && isVilla && Boolean(curNodeObj?.isNapping);
       const isBilliard = !isWalking && isVilla && Boolean(curNodeObj?.isBilliard);
       const isOnSofa = !isWalking && Boolean(curNodeObj?.onSofa);
-      const isSeatedPose = !isWalking && !isPraying && !isSwimming && (isWorking || Boolean(curNodeObj?.seated));
+      const isSeatedPose = !isWalking && !isPraying && !isSwimming && !isNappingLounger && (isWorking || Boolean(curNodeObj?.seated));
       const isBehindDesk = isSeatedPose && Boolean(curNodeObj?.behindDesk);
       const isCoffee = !isWalking && (actor.activity === 'coffee' || isOnSofa);
       const curRoom = wps[this._findNearestNode(actor.x, actor.y, true)]?.room || 'all';
@@ -1187,21 +1232,40 @@ export class OfficeLiveEngine {
       if (r.napZzz) r.napZzz.classList.toggle('hidden', !isNappingLounger);
       if (r.wudhuSplash) r.wudhuSplash.classList.toggle('hidden', !isWudhu);
 
-      // TRUE Multi-Pose Sprite Switching: seated typing (-sit.png), Muslim ibadah (pray-male/female.png), & standing (.png)!
+      // TRUE Multi-Pose Sprite Switching: stand, sit (front), sit-back (rear 3/4), lounge (coffee mug), nap (reclining), swim (horizontal), pray-male/female!
+      const pv = POSE_VARIANT_MAP[actor.id] || POSE_VARIANT_MAP.raka;
       let desiredSpriteMode = 'stand';
       if (isPraying) {
         desiredSpriteMode = FEMALE_EMPLOYEE_IDS.has(actor.id) ? 'pray-female' : 'pray-male';
+      } else if (isNappingLounger) {
+        desiredSpriteMode = pv.nap;
+      } else if (isSwimming) {
+        desiredSpriteMode = pv.swim;
       } else if (isSeatedPose) {
-        desiredSpriteMode = 'sit';
+        if (isVilla && curNodeObj?.seatPose === 'sit-back') {
+          desiredSpriteMode = 'sit-back';
+        } else if (isVilla && curNodeObj?.seatPose === 'lounge') {
+          desiredSpriteMode = pv.lounge;
+        } else {
+          desiredSpriteMode = 'sit';
+        }
       }
 
       if (actor.currentSpriteMode !== desiredSpriteMode && r.img) {
         actor.currentSpriteMode = desiredSpriteMode;
         let src;
         let fb;
-        if (desiredSpriteMode === 'pray-female' || desiredSpriteMode === 'pray-male') {
+        if (
+          desiredSpriteMode.startsWith('pray-') ||
+          desiredSpriteMode.startsWith('nap-') ||
+          desiredSpriteMode.startsWith('swim-') ||
+          desiredSpriteMode.startsWith('lounge-')
+        ) {
           src = `${theme.spriteBase}/${desiredSpriteMode}.png`;
           fb = `${theme.spriteBase}/${actor.id}.png`;
+        } else if (desiredSpriteMode === 'sit-back') {
+          src = `${theme.spriteBase}/${actor.id}-sit-back.png`;
+          fb = `${theme.spriteBase}/${actor.id}-sit.png`;
         } else {
           const suffix = desiredSpriteMode === 'sit' ? '-sit.png' : '.png';
           src = `${theme.spriteBase}/${actor.id}${suffix}`;
@@ -1216,16 +1280,17 @@ export class OfficeLiveEngine {
       let renderY = actor.y;
       let swimFacing = actor.facing;
       if (isSwimming) {
-        const lapWave = Math.sin(actor.idlePhase * 0.38);
-        const lapVel = Math.cos(actor.idlePhase * 0.38);
-        renderX = actor.x + lapWave * 2.3;
-        renderY = actor.y - lapWave * 1.35;
+        const lapWave = Math.sin(actor.idlePhase * 0.36);
+        const lapVel = Math.cos(actor.idlePhase * 0.36);
+        renderX = actor.x + lapWave * 2.2;
+        renderY = actor.y - lapWave * 1.25;
         swimFacing = lapVel >= 0 ? 1 : -1;
       }
 
       btn.style.left = `${renderX.toFixed(2)}%`;
       btn.style.top = `${renderY.toFixed(2)}%`;
-      btn.style.zIndex = String(selected ? 950 : Math.round(renderY * 10));
+      // Strict true 2.5D Y-sorting even when selected so desks, umbrellas & armrests ALWAYS occlude accurately!
+      btn.style.zIndex = String(isVilla ? Math.round(renderY * 10) : (selected ? 950 : Math.round(renderY * 10)));
 
       btn.classList.toggle('is-walking', isWalking);
       btn.classList.toggle('is-seated', isSeatedPose);
@@ -1241,8 +1306,11 @@ export class OfficeLiveEngine {
       btn.classList.toggle('dimmed', dimmed);
       btn.classList.toggle('selected', selected);
 
-      // Praying sprites natively face 3/4 UPPER-LEFT directly toward the Masjid Mihrab (keep +1, never mirror!)
-      const flipX = isPraying ? 1 : -(isSwimming ? swimFacing : actor.facing);
+      // Native orientation rules:
+      // - pray-*.png & nap-*.png: fixed isometric alignment (NEVER mirror!)
+      // - swim-*.png: natively faces RIGHT (+1) -> mirror directly by swimFacing
+      // - stand, sit, sit-back, lounge-*.png: natively face LEFT (-1) -> flipX = -actor.facing
+      const flipX = isPraying || isNappingLounger ? 1 : isSwimming ? swimFacing : -actor.facing;
       let ty = 0, rot = 0, sy = 1, shadowScale = depthScale;
 
       if (isWalking) {
@@ -1258,9 +1326,9 @@ export class OfficeLiveEngine {
         }
         shadowScale = depthScale * (0.94 + bob * 0.08);
       } else if (isSwimming) {
-        const stroke = Math.sin(actor.idlePhase * 1.9);
-        ty = Math.abs(stroke) * 1.8;
-        rot = swimFacing * (8 + stroke * 5);
+        const stroke = Math.sin(actor.idlePhase * 1.7);
+        ty = stroke * 1.1;
+        rot = swimFacing * (stroke * 2.2);
         sy = 1 + stroke * 0.015;
         shadowScale = 0.01;
       } else if (isPraying) {
@@ -1276,10 +1344,11 @@ export class OfficeLiveEngine {
         sy = 1 - Math.abs(wash) * 0.015;
         shadowScale = depthScale * 0.88;
       } else if (isNappingLounger) {
+        // Real horizontal reclining nap sprite (NO awkward rotation hack!)
         const snore = Math.sin(actor.idlePhase * 0.42);
-        ty = snore * 0.55;
-        rot = -28 + snore * 0.8;
-        sy = 0.95 + snore * 0.012;
+        ty = snore * 0.45;
+        rot = snore * 0.6;
+        sy = 1 + snore * 0.012;
         shadowScale = 0.01;
       } else if (isBilliard) {
         const aim = Math.sin(actor.idlePhase * 0.75);

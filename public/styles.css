@@ -782,7 +782,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   animation: lanternBreath 3s ease-in-out infinite;
 }
 
-/* Realistic-Proportion Human Scale, Seated/Praying/Swimming/Napping Poses & Walk-Rig on Tropical Pixel Villa */
+/* Pixel-exact 2.5D Z-sorted Foreground Furniture Occluders (desks, monitors, umbrellas, armrests, Masjid rail) */
+.depth-occluder {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  display: block;
+  transition: filter 450ms ease;
+}
+.office-camera.mode-senja .depth-occluder {
+  filter: brightness(0.88) saturate(1.16) sepia(0.18) hue-rotate(-8deg);
+}
+.office-camera.mode-malam .depth-occluder {
+  filter: brightness(0.54) contrast(1.14) saturate(0.92) hue-rotate(8deg);
+}
+
+/* Realistic-Proportion Human Scale, Multi-Pose Seated/Praying/Swimming/Napping & Walk-Rig on Tropical Pixel Villa */
 .theme-pixel-villa .living-actor {
   height: 8.2%;
 }
@@ -791,40 +806,57 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
   transform: translate(-50%, -78%);
 }
 .theme-pixel-villa .living-actor.is-seated.on-sofa {
-  height: 7.0%;
-  transform: translate(-50%, -74%);
+  height: 7.1%;
+  transform: translate(-50%, -76%);
+}
+.theme-pixel-villa .living-actor.is-seated.on-sofa .sprite-img {
+  /* Remove Clay-Loft soft fade so real 2.5D armchair armrests & cushions frame the pixel sitter crisply! */
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 .theme-pixel-villa .living-actor.is-seated.behind-desk {
-  height: 7.4%;
-  transform: translate(-50%, -66%);
+  height: 7.3%;
+  transform: translate(-50%, -74%);
 }
 .theme-pixel-villa .living-actor.is-seated.behind-desk .sprite-img {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.25) 68%, transparent 76%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.25) 68%, transparent 76%);
+  /* Real 2.5D desk + monitor foreground occluders cleanly hide lower legs — zero fake gradient fade! */
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.theme-pixel-villa .living-actor.is-seated.behind-desk .villa-nameplate {
+  /* Keep back-row desk nameplates 100% readable above the character's head instead of behind the wooden desk! */
+  top: auto;
+  bottom: calc(100% + 2px);
+}
+.theme-pixel-villa .living-actor.is-seated.behind-desk .villa-task-bubble {
+  bottom: calc(100% + 22px);
 }
 .theme-pixel-villa .living-actor.is-praying {
   height: 6.4%;
   transform: translate(-50%, -76%);
 }
 .theme-pixel-villa .living-actor.is-swimming {
-  height: 7.6%;
-  transform: translate(-50%, -56%);
-}
-.theme-pixel-villa .living-actor.is-swimming .villa-nameplate {
-  top: 63%;
+  height: 4.5%;
+  transform: translate(-50%, -62%);
 }
 .theme-pixel-villa .living-actor.is-swimming .sprite-img {
-  clip-path: inset(0 0 46% 0);
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 48%, rgba(0, 0, 0, 0.35) 54%, transparent 56%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 48%, rgba(0, 0, 0, 0.35) 54%, transparent 56%);
+  clip-path: none;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.theme-pixel-villa .living-actor.is-swimming .villa-nameplate {
+  top: calc(100% + 4px);
 }
 .theme-pixel-villa .living-actor.is-napping-lounger {
-  height: 6.9%;
-  transform: translate(-50%, -70%);
+  height: 6.1%;
+  transform: translate(-50%, -64%);
 }
 .theme-pixel-villa .living-actor.is-napping-lounger .sprite-img {
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 80%, rgba(0, 0, 0, 0.4) 92%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 80%, rgba(0, 0, 0, 0.4) 92%, transparent 100%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.theme-pixel-villa .living-actor.is-napping-lounger .villa-nameplate {
+  top: calc(100% + 2px);
 }
 .theme-pixel-villa .living-actor.is-cat {
   height: 4.5%;
@@ -863,16 +895,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 /* Swimming Water Ripple, Sun-Lounger Power-Nap Zzz, & Wudhu Water Splash */
 .swim-ripple {
   position: absolute;
-  bottom: 40%;
+  bottom: -4px;
   left: 50%;
   transform: translateX(-50%);
-  width: 36px;
+  width: 48px;
   height: 15px;
   border-radius: 50%;
   border: 2px solid rgba(255, 255, 255, 0.85);
   background: radial-gradient(ellipse at center, rgba(56, 189, 248, 0.25) 0%, rgba(186, 230, 253, 0.48) 65%, transparent 100%);
   box-shadow: 0 0 8px rgba(186, 230, 253, 0.85);
-  z-index: 4;
+  z-index: 2;
   pointer-events: none;
   animation: swimRipplePulse 1.6s ease-out infinite;
 }
