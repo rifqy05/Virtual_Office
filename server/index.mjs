@@ -16,6 +16,7 @@ import { PersistentJobQueue } from './jobQueue.mjs';
 import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
 import { evaluateContentIntelligence, DEFAULT_SCORING_CONFIG } from './contentIntelligence.mjs';
 import { registerProductionHandlers } from './productionOrchestrator.mjs';
+import { listCuratedSkills, loadSkillContent, classifySecurityOperation } from './skillRegistry.mjs';
 
 const PORT = Number(process.env.HQ_PORT || 4173);
 const HOST = '127.0.0.1';
@@ -115,8 +116,10 @@ wss.on('connection', (ws) => {
         workers: workers.getActiveWorkersList(),
         autopilot: autopilot.getStatus(),
         opuscar: getOpuscarCatalog(),
+        curatedSkills: listCuratedSkills(),
         jobSummary: jobQueue.getQueueSummary(),
         handoffs: jobQueue.listHandoffs(20),
+        knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
         telemetry: getSystemTelemetry()
       }
     })
@@ -137,10 +140,28 @@ app.get('/api/bootstrap', (_req, res) => {
     workers: workers.getActiveWorkersList(),
     autopilot: autopilot.getStatus(),
     opuscar: getOpuscarCatalog(),
+    curatedSkills: listCuratedSkills(),
     jobSummary: jobQueue.getQueueSummary(),
     handoffs: jobQueue.listHandoffs(20),
+    knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
     telemetry: getSystemTelemetry()
   });
+});
+
+// === GATE 3 MODULAR LAZY SKILLS & SECURITY RISK GATE ===
+app.get('/api/skills', (_req, res) => {
+  res.json({ ok: true, ...listCuratedSkills() });
+});
+
+app.get('/api/skills/:domain/:slug', (req, res) => {
+  const loaded = loadSkillContent(req.params.domain, req.params.slug);
+  if (!loaded) return res.status(404).json({ ok: false, error: 'Skill tidak ditemukan' });
+  res.json({ ok: true, skill: loaded });
+});
+
+app.post('/api/security/classify', (req, res) => {
+  const verdict = classifySecurityOperation(req.body || {});
+  res.json({ ok: true, verdict });
 });
 
 // === GATE 1 FOUNDATION APIs: Persistent Job Queue, Resource Guard, Creative Briefs, Knowledge Base ===

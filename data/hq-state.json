@@ -1,8 +1,218 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-25T04:10:26.229Z",
+  "updatedAt": "2026-11-25T04:14:59.262Z",
   "officeMode": "siang",
   "items": [
+    {
+      "id": "anim-brief-chinampa-aztec-floating-gardens",
+      "briefId": "brief-mwvlxsax-8fb6",
+      "sourceJobId": "job-mwvlxpu8-ae3642",
+      "title": "Bagaimana Kebun Terapung Chinampa Aztec Menghasilkan Panen Sepanjang Tahun?",
+      "category": "animasi",
+      "divisionId": "divisi-animasi-ai",
+      "ownerId": "tiara",
+      "brandId": "aicraft",
+      "platform": "TikTok + Instagram Reels + YouTube Shorts",
+      "format": "Opuscar 9:16 (iso-infographic)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "fromAutopilot": true,
+      "viralScore": 100,
+      "topicArea": "Agriculture & Innovation",
+      "sources": [
+        {
+          "title": "Wikipedia — Chinampa",
+          "url": "https://en.wikipedia.org/wiki/Chinampa",
+          "published_at": "2026-10-21",
+          "source_type": "reference_encyclopedia",
+          "verified_live": true
+        },
+        {
+          "title": "Wikipedia ID — Chinampa",
+          "url": "https://id.wikipedia.org/wiki/Chinampa",
+          "published_at": "2022-12-17",
+          "source_type": "reference_encyclopedia_id",
+          "verified_live": true
+        },
+        {
+          "title": "Challenges of Sustainable and Commercial Aquaponics (816 citations)",
+          "url": "https://doi.org/10.3390/su7044199",
+          "published_at": "2015-04-10",
+          "source_type": "peer_reviewed_openalex",
+          "verified_live": true
+        },
+        {
+          "title": "The Grain Amaranths and Their Relatives: A Revised Taxonomic and Geographic Survey (470 citations)",
+          "url": "https://doi.org/10.2307/2394998",
+          "published_at": "1967-01-01",
+          "source_type": "peer_reviewed_openalex",
+          "verified_live": true
+        }
+      ],
+      "scheduledDate": "2026-11-26",
+      "scheduledTime": "18:30 WIB",
+      "summary": "Chinampa is a technique used in Mesoamerican agriculture which relies on small, rectangular areas of fertile arable land to grow crops on the shallow lake beds in the Valley of Mexico. The word chinampa has Nahuatl origins, chinampa meaning “in the fence of reeds.” They are built up on wetlands of a lake or freshwater swamp for agricultural purposes, and their proportions ensure optimal moisture retention. This metho",
+      "animationPack": {
+        "duration": "40 detik (9:16)",
+        "aspectRatio": "9:16",
+        "styleBible": "Lemo-Opuscar style \"iso-infographic\" — deterministic render(t), foley window.EV, -14 LUFS.",
+        "characters": [
+          "Narrator Visual Guide (Lemo-Opuscar)"
+        ],
+        "scenes": [
+          {
+            "no": "01",
+            "time": "00:00-00:08",
+            "shot": "Aerial cutaway pulau kebun terapung Chinampa di danau Xochimilco",
+            "vo": "Di tengah danau Meksiko, petani Aztec membangun pulau kebun terapung yang subur sepanjang tahun.",
+            "sfx": "whoosh"
+          },
+          {
+            "no": "02",
+            "time": "00:08-00:18",
+            "shot": "Penampang isometrik anyaman batang dan akar pohon willow mengunci lumpur subur",
+            "vo": "Rahasianya: tepian pulau ditanami pohon willow agar akarnya mengikat lumpur kaya nutrisi dan kanal air mengairi otomatis.",
+            "sfx": "cut"
+          },
+          {
+            "no": "03",
+            "time": "00:18-00:29",
+            "shot": "Isotype produktivitas panen berulang & data situs UNESCO Xochimilco",
+            "vo": "Sistem pertanian kuno bernama Chinampa ini sanggup menghasilkan banyak panen dalam setahun dan diakui UNESCO.",
+            "sfx": "crystal"
+          },
+          {
+            "no": "04",
+            "time": "00:29-00:38",
+            "shot": "Pull-back ekosistem kanal hijau Xochimilco yang masih dipakai hingga modern",
+            "vo": "Hingga hari ini, petani Xochimilco masih merawat kebun terapung warisan ratusan tahun ini. Hebat kan?",
+            "sfx": "ding"
+          }
+        ]
+      },
+      "script": {
+        "hook": "Bukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!",
+        "body": "Chinampa is a technique used in Mesoamerican agriculture which relies on small, rectangular areas of fertile arable land to grow crops on the shallow lake beds in the Valley of Mexico. The word chinampa has Nahuatl origins, chinampa meaning “in the fence of reeds.” They are built up on wetlands of a lake or freshwater swamp for agricultural purposes, and their proportions ensure optimal moisture retention. This metho",
+        "cta": "Tulis pendapat kamu di komentar & simpan untuk referensi!"
+      },
+      "captions": {
+        "igTiktok": "Bukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!\n\nMekanisme akar pohon willow pengunci pulau & kanal irigasi otomatis. Bukti arkeologi & pengakuan UNESCO Xochimilco.\n\n\nSumber terverifikasi: Wikipedia — Chinampa (2026-10-21)\n\nSimpan video ini & follow @aicraft.studio buat fakta visual keren berikutnya!\n\n#AICraftStudio #FaktaUnik #SainsPopuler #AnimasiEdukasi #AgricultureInnovation",
+        "xThread": "1/ Bukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!\n\n2/ Hook kontras: pulau hijau terapung di atas danau Meksiko → Mekanisme akar pohon willow pengunci pulau & kanal irigasi otomatis → Bukti arkeologi & pengakuan UNESCO Xochimilco → Pelajaran pertanian berkelanjutan untuk masa depan\n\n3/ Referensi primer: https://en.wikipedia.org/wiki/Chinampa (2026-10-21)\n\n4/ Video pendek 9:16 (25.38s, style iso-infographic) siap tayang setelah approval Rifqy.",
+        "youtubeShortsDesc": "Bagaimana Kebun Terapung Chinampa Aztec Menghasilkan Panen Sepanjang Tahun?\n\nBukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!\n\nSumber terverifikasi: Wikipedia — Chinampa (2026-10-21)\n\nStyle: Lemo-Opuscar (iso-infographic) | Loudness: -13.9 LUFS | QC: 100/100\n#AICraftStudio #FaktaUnik #SainsPopuler #AnimasiEdukasi #AgricultureInnovation"
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": null
+      },
+      "revisions": [],
+      "productionExport": {
+        "outputDir": "D:\\ai-studio-hq\\divisi-animasi-ai\\projects\\anim-brief-chinampa-aztec-floating-gardens",
+        "files": [
+          "01-script-vo.txt",
+          "02-subtitles-karaoke.srt",
+          "03-storyboard-prompts.md"
+        ]
+      },
+      "opuscarFilm": {
+        "engine": "lemo-opuscar",
+        "styleSlug": "iso-infographic",
+        "styleTitle": "Isometric Infographic — Style Prompt",
+        "engineFamily": "iso-infographic",
+        "filmDir": "D:\\ai-studio-hq\\divisi-animasi-ai\\films\\anim-brief-chinampa-aztec-floating-gardens-iso-infographic",
+        "videoUrl": "/videos/anim-brief-chinampa-aztec-floating-gardens-iso-infographic-1080x1920.mp4?v=1795580023678",
+        "posterUrl": "/videos/anim-brief-chinampa-aztec-floating-gardens-iso-infographic-poster.jpg?v=1795580023678",
+        "srtUrl": "/videos/anim-brief-chinampa-aztec-floating-gardens-iso-infographic.srt?v=1795580023678",
+        "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-chinampa-aztec-floating-gardens-iso-infographic-1080x1920.mp4",
+        "resolution": "1080×1920 (9:16 • 24fps Deterministik)",
+        "sizeMB": 3.25,
+        "durationSec": 25.38,
+        "totalFrames": 609,
+        "foleyEvents": 15,
+        "voice": "id-ID-ArdiNeural",
+        "loudness": {
+          "integratedLUFS": -13.9,
+          "lraLU": 3,
+          "truePeakDB": -4.6
+        },
+        "renderedAt": "2026-11-25T04:13:43.678Z"
+      },
+      "videoQc": {
+        "reviewer": "Salsa (QA & Video Quality Validator)",
+        "passed": true,
+        "score": 100,
+        "verdict": "LULUS QC PRODUKSI — Siap Handoff ke Bima (Sosmed)",
+        "checks": [
+          {
+            "check": "file_exists",
+            "passed": true,
+            "detail": "3.25 MB"
+          },
+          {
+            "check": "min_size_100kb",
+            "passed": true,
+            "detail": "3331 KB"
+          },
+          {
+            "check": "duration_valid",
+            "passed": true,
+            "detail": "25.38s"
+          },
+          {
+            "check": "frames_nonzero",
+            "passed": true,
+            "detail": "609 frame"
+          },
+          {
+            "check": "ebu_r128_loudness",
+            "passed": true,
+            "detail": "-13.9 LUFS (target -14 ± 2)"
+          },
+          {
+            "check": "true_peak_safe",
+            "passed": true,
+            "detail": "-4.6 dBFS (target <= -1.0)"
+          }
+        ],
+        "checkedAt": "2026-11-25T04:13:43.687Z"
+      },
+      "socialPackage": {
+        "preparedBy": "bima",
+        "briefId": null,
+        "title": "Bagaimana Kebun Terapung Chinampa Aztec Menghasilkan Panen Sepanjang Tahun?",
+        "brandId": "aicraft",
+        "videoPath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-chinampa-aztec-floating-gardens-iso-infographic-1080x1920.mp4",
+        "posterUrl": "/videos/anim-brief-chinampa-aztec-floating-gardens-iso-infographic-poster.jpg?v=1795580023678",
+        "srtUrl": "/videos/anim-brief-chinampa-aztec-floating-gardens-iso-infographic.srt?v=1795580023678",
+        "hashtags": [
+          "#AICraftStudio",
+          "#FaktaUnik",
+          "#SainsPopuler",
+          "#AnimasiEdukasi",
+          "#AgricultureInnovation"
+        ],
+        "captions": {
+          "igTiktok": "Bukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!\n\nMekanisme akar pohon willow pengunci pulau & kanal irigasi otomatis. Bukti arkeologi & pengakuan UNESCO Xochimilco.\n\n\nSumber terverifikasi: Wikipedia — Chinampa (2026-10-21)\n\nSimpan video ini & follow @aicraft.studio buat fakta visual keren berikutnya!\n\n#AICraftStudio #FaktaUnik #SainsPopuler #AnimasiEdukasi #AgricultureInnovation",
+          "xThread": "1/ Bukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!\n\n2/ Hook kontras: pulau hijau terapung di atas danau Meksiko → Mekanisme akar pohon willow pengunci pulau & kanal irigasi otomatis → Bukti arkeologi & pengakuan UNESCO Xochimilco → Pelajaran pertanian berkelanjutan untuk masa depan\n\n3/ Referensi primer: https://en.wikipedia.org/wiki/Chinampa (2026-10-21)\n\n4/ Video pendek 9:16 (25.38s, style iso-infographic) siap tayang setelah approval Rifqy.",
+          "youtubeShortsDesc": "Bagaimana Kebun Terapung Chinampa Aztec Menghasilkan Panen Sepanjang Tahun?\n\nBukan sawah biasa — petani Aztec membangun pulau kebun terapung di tengah danau yang bisa panen berkali-kali setahun!\n\nSumber terverifikasi: Wikipedia — Chinampa (2026-10-21)\n\nStyle: Lemo-Opuscar (iso-infographic) | Loudness: -13.9 LUFS | QC: 100/100\n#AICraftStudio #FaktaUnik #SainsPopuler #AnimasiEdukasi #AgricultureInnovation"
+        },
+        "proposedSlot": {
+          "date": "2026-11-26",
+          "time": "18:30 WIB",
+          "platforms": [
+            "TikTok",
+            "Instagram Reels",
+            "YouTube Shorts"
+          ],
+          "publishStatus": "WAITING_HUMAN_APPROVAL",
+          "autoPublishAllowed": false
+        },
+        "qcSummary": "LULUS QC PRODUKSI — Siap Handoff ke Bima (Sosmed)",
+        "preparedAt": "2026-11-25T04:13:45.622Z",
+        "packageFile": "D:\\ai-studio-hq\\divisi-content-growth\\packages\\social-prep-1e471183eabf8050.json"
+      }
+    },
     {
       "id": "socmed-cyberbyte-01",
       "title": "1 Detik Sebelum Akun Kena Session Hijacking (Dan 4 Cara Kunci Rapat)",
@@ -3883,6 +4093,214 @@
   ],
   "activityLog": [
     {
+      "id": "log-1795580099262-zl1v",
+      "ts": "2026-11-25T04:14:59.262Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580098520-z9m0",
+      "ts": "2026-11-25T04:14:58.520Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580095626-8be2",
+      "ts": "2026-11-25T04:14:55.626Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580091820-ep4s",
+      "ts": "2026-11-25T04:14:51.820Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580083097-dpig",
+      "ts": "2026-11-25T04:14:43.097Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580079601-um5f",
+      "ts": "2026-11-25T04:14:39.601Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580071821-f7ce",
+      "ts": "2026-11-25T04:14:31.821Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580068887-1kxg",
+      "ts": "2026-11-25T04:14:28.887Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580066587-61nn",
+      "ts": "2026-11-25T04:14:26.587Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580043106-7y3k",
+      "ts": "2026-11-25T04:14:03.106Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580029771-mzzy",
+      "ts": "2026-11-25T04:13:49.771Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580029292-i9sy",
+      "ts": "2026-11-25T04:13:49.292Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580028735-j4vs",
+      "ts": "2026-11-25T04:13:48.735Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580028173-qd58",
+      "ts": "2026-11-25T04:13:48.173Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580026520-1kou",
+      "ts": "2026-11-25T04:13:46.520Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580026499-koim",
+      "ts": "2026-11-25T04:13:46.499Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795580025629-f60z",
+      "ts": "2026-11-25T04:13:45.629Z",
+      "source": "approval",
+      "employeeId": "bima",
+      "title": "Siap Approval Rifqy (Butuh Lu): Bagaimana Kebun Terapung Chinampa Aztec Menghasi",
+      "detail": "Video MP4 + Caption IG/TikTok/X/Shorts + Hashtag & Jadwal siap. Publikasi ditahan menunggu persetujuan manual."
+    },
+    {
+      "id": "log-1795580023712-0lcw",
+      "ts": "2026-11-25T04:13:43.712Z",
+      "source": "video",
+      "employeeId": "tiara",
+      "title": "Animasi Selesai & Lulus QC Salsa (3.25 MB • -13.9 LUFS)",
+      "detail": "Otomatis diteruskan ke Bima (Sosmed) untuk persiapan caption & approval Rifqy."
+    },
+    {
+      "id": "log-1795579980456-13el",
+      "ts": "2026-11-25T04:13:00.456Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579979683-a3i7",
+      "ts": "2026-11-25T04:12:59.683Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579974663-mhun",
+      "ts": "2026-11-25T04:12:54.663Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579959183-p2u8",
+      "ts": "2026-11-25T04:12:39.183Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579958915-0ekg",
+      "ts": "2026-11-25T04:12:38.915Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579944616-bmfn",
+      "ts": "2026-11-25T04:12:24.616Z",
+      "source": "handoff",
+      "employeeId": "nadia",
+      "title": "Auto-Handoff Riset → Animasi AI (100/100)",
+      "detail": "Nadia meloloskan \"Bagaimana Kebun Terapung Chinampa Aztec Menghasi\" (terverifikasi 4 sumber) ke Tiara."
+    },
+    {
+      "id": "log-1795579920258-nnrf",
+      "ts": "2026-11-25T04:12:00.258Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579919786-32b1",
+      "ts": "2026-11-25T04:11:59.786Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
       "id": "log-1795579826229-v65t",
       "ts": "2026-11-25T04:10:26.229Z",
       "source": "research",
@@ -4153,214 +4571,6 @@
       "employeeId": "nadia",
       "title": "Hook Tool • Nadia (write_file)",
       "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579522146-ed6z",
-      "ts": "2026-11-25T04:05:22.146Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579520023-yyz1",
-      "ts": "2026-11-25T04:05:20.023Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (edit_file)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579517990-xpzk",
-      "ts": "2026-11-25T04:05:17.990Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (update_steps)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579384050-clcm",
-      "ts": "2026-11-25T04:03:04.050Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579383835-frxw",
-      "ts": "2026-11-25T04:03:03.835Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (run_command)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579379341-yheg",
-      "ts": "2026-11-25T04:02:59.341Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579377710-tk6n",
-      "ts": "2026-11-25T04:02:57.710Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579375814-tkcg",
-      "ts": "2026-11-25T04:02:55.814Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (update_steps)",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579348499-oxww",
-      "ts": "2026-11-25T04:02:28.499Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
-    },
-    {
-      "id": "log-1795579249761-brxj",
-      "ts": "2026-11-25T04:00:49.761Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Stop • Nadia selesai bertugas",
-      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
-    },
-    {
-      "id": "log-1795579232595-0d5d",
-      "ts": "2026-11-25T04:00:32.595Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579232309-8u87",
-      "ts": "2026-11-25T04:00:32.309Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (update_steps)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579222391-5h4e",
-      "ts": "2026-11-25T04:00:22.391Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579222028-1adn",
-      "ts": "2026-11-25T04:00:22.028Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579219768-d3gk",
-      "ts": "2026-11-25T04:00:19.768Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579218044-uxjs",
-      "ts": "2026-11-25T04:00:18.044Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579216248-5nur",
-      "ts": "2026-11-25T04:00:16.248Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (write_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579214564-e4pk",
-      "ts": "2026-11-25T04:00:14.564Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (update_steps)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579093269-gfo1",
-      "ts": "2026-11-25T03:58:13.269Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579092951-rqit",
-      "ts": "2026-11-25T03:58:12.951Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579092658-7qxy",
-      "ts": "2026-11-25T03:58:12.658Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579092406-gew1",
-      "ts": "2026-11-25T03:58:12.406Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579092040-jmbi",
-      "ts": "2026-11-25T03:58:12.040Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579091770-224y",
-      "ts": "2026-11-25T03:58:11.770Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579091452-xouc",
-      "ts": "2026-11-25T03:58:11.452Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (run_command)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579073819-glaz",
-      "ts": "2026-11-25T03:57:53.819Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "oke gas lakukannn"
     }
   ]
 }
