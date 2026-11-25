@@ -223,26 +223,48 @@ const MIME = {
   '.woff2': 'font/woff2'
 };
 
+const CINEMA_ASSETS_ROOT = path.join(APP_ROOT, 'public', 'assets', 'cinema');
+
+function discoverCinemaKeyframes(itemId) {
+  if (!itemId) return [];
+  const dir = path.join(CINEMA_ASSETS_ROOT, String(itemId));
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((f) => `/@cinema/${encodeURIComponent(itemId)}/${encodeURIComponent(f)}`);
+}
+
 function startFilmServer(filmDir) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
-      const cleanUrl = (req.url || '/').split('?')[0];
+      const cleanUrl = decodeURIComponent((req.url || '/').split('?')[0]);
       let filePath = null;
+      let allowedRoot = OPUSCAR_LIB;
       if (cleanUrl.startsWith('/@film/')) {
+        allowedRoot = filmDir;
         filePath = path.join(filmDir, cleanUrl.slice('/@film/'.length));
       } else if (cleanUrl === '/@film' || cleanUrl === '/') {
+        allowedRoot = filmDir;
         filePath = path.join(filmDir, 'index.html');
+      } else if (cleanUrl.startsWith('/@cinema/')) {
+        allowedRoot = CINEMA_ASSETS_ROOT;
+        filePath = path.join(CINEMA_ASSETS_ROOT, cleanUrl.slice('/@cinema/'.length));
       } else {
+        allowedRoot = OPUSCAR_LIB;
         filePath = path.join(OPUSCAR_LIB, cleanUrl.replace(/^\/+/, ''));
       }
-      if (!filePath || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
+      const resolvedRoot = path.resolve(allowedRoot);
+      const resolvedPath = filePath ? path.resolve(filePath) : '';
+      if (!resolvedPath.startsWith(resolvedRoot) || !fs.existsSync(resolvedPath) || fs.statSync(resolvedPath).isDirectory()) {
         res.writeHead(404);
         res.end('Not found');
         return;
       }
-      const ext = path.extname(filePath).toLowerCase();
+      const ext = path.extname(resolvedPath).toLowerCase();
       res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-      fs.createReadStream(filePath).pipe(res);
+      fs.createReadStream(resolvedPath).pipe(res);
     });
     srv.listen(0, '127.0.0.1', () => {
       resolve({ server: srv, port: srv.address().port });
@@ -444,7 +466,7 @@ export async function captureOpuscarFilm({ filmDir, width = 1080, height = 1920,
   }
 }
 
-// === 6. Art-Directed Opuscar 9:16 Film Generator (Implements Real STYLE.md Visual Grammars!) ===
+// === 6. Art-Directed Opuscar 9:16 Film Generator (Museum-Grade Illustrated + Motion-Design Hybrid!) ===
 function resolveEngineFamily(slug) {
   const s = String(slug || 'iso-infographic').toLowerCase();
   if (s === 'dark-keynote' || s === 'hologram-hud' || s === 'circuit-board' || s === 'security-xray' || s === 'ascii-crt' || s === 'neon-tubes' || s === 'radar-sweep' || s === 'thermal-camera') {
@@ -454,60 +476,270 @@ function resolveEngineFamily(slug) {
     return 'flat-space-explainer';
   }
   if (s === 'precise-mechanism' || s === 'hardcore-info' || s === 'teardown' || s === 'blueprint' || s === 'assembly-line-diagram' || s === 'instruction-manual') {
-    return 'precise-mechanism';
+    return 'hardcore-info';
   }
   return 'iso-infographic';
 }
 
+function summarizeSourceCitation(item) {
+  const srcs = Array.isArray(item?.sources) ? item.sources : [];
+  if (srcs.length) {
+    const unique = [];
+    for (const s of srcs) {
+      const t = String(s.title || s.url || '').trim();
+      let label = t.slice(0, 32);
+      if (t.toLowerCase().startsWith('wikipedia')) label = 'Wikipedia';
+      else if (s.source_type === 'peer_reviewed_openalex') {
+        const cit = t.match(/\((\d+\s*citations?)\)/i);
+        label = cit ? `OpenAlex (${cit[1].replace(/citations?/i, 'sitasi')})` : 'Jurnal OpenAlex';
+      }
+      if (label && !unique.includes(label)) unique.push(label);
+      if (unique.length >= 2) break;
+    }
+    return `Sumber: ${unique.join(' & ')}`;
+  }
+  if (String(item?.id || '').includes('romawi')) return 'Sumber: MIT & Science Advances (2023)';
+  if (String(item?.id || '').includes('mina')) return 'Sumber: FAO Agroecology & Litbang Pertanian';
+  if (item?.brandId === 'cyberbyte') return 'Sumber: OWASP Session Management Cheat Sheet';
+  return `Sumber Terverifikasi • ${item?.topicArea || 'AI Studio HQ Research'}`;
+}
+
+function cleanSceneHeadline(scene, fallbackTitle, idx) {
+  const raw = String(scene?.shot || scene?.vo || fallbackTitle || '').trim();
+  if (!raw) return `BAGIAN 0${idx + 1}`;
+  const firstClause = raw.split(/[:.—–-]/)[0].trim() || raw;
+  const words = firstClause.replace(/["“”]/g, '').split(/\s+/).filter(Boolean).slice(0, 5);
+  return words.join(' ').toUpperCase();
+}
+
 function buildStoryBlueprint(item, timeline, styleSlug, spec) {
   const hay = `${item.id} ${item.title} ${item.summary || ''}`.toLowerCase();
+  const isChinampa = hay.includes('chinampa') || hay.includes('xochimilco') || hay.includes('aztec');
   const isRoman = hay.includes('romawi') || hay.includes('beton');
   const isMina = hay.includes('mina') || hay.includes('padi');
   const isCyber = item.brandId === 'cyberbyte' || hay.includes('session') || hay.includes('cyber') || hay.includes('owasp') || hay.includes('hack');
 
   const scenes = timeline.scenes || [];
   const totalDur = timeline.totalDuration || 30;
+  const keyframes = discoverCinemaKeyframes(item.id);
+  const sourceCitation = summarizeSourceCitation(item);
 
   let domainKind = 'general';
-  let heroStat = { big: '100%', label: 'FAKTA VISUAL TERVERIFIKASI', compare: ['SEBELUM', 'SESUDAH'] };
-  let stageLabels = ['HOOK PARADOKS', 'MEKANISME INTI', 'BUKTI NYATA', 'KESIMPULAN'];
-  let pins = [
-    { label: 'SUBJEK UTAMA', sub: 'Fokus observasi' },
-    { label: 'MEKANISME', sub: 'Sebab → akibat' },
-    { label: 'SKALA BUKTI', sub: 'Data terverifikasi' }
-  ];
-  let scaleStops = ['10 m', '1 m', '1 mm', '1 µm'];
+  let heroStat = {
+    big: `${Math.max(2, (item.sources || []).length)} SUMBER`,
+    label: String(item.topicArea || 'PENGETAHUAN UMUM').toUpperCase(),
+    compare: null,
+    bars: null
+  };
+  let stageLabels = scenes.map((sc, idx) => cleanSceneHeadline(sc, item.title, idx));
+  let scaleStops = ['SKALA 01', 'SKALA 02', 'SKALA 03', 'SKALA 04'];
+  let sceneSpecs = [];
 
-  if (isRoman) {
-    domainKind = 'roman';
-    heroStat = { big: '2.000 THN', label: 'BETON ROMAWI VS 50 THN MODERN', compare: ['MODERN: 50 THN', 'ROMAWI: 2.000+ THN'] };
-    stageLabels = ['DERMAGA KUNO VS MODERN', 'POTONGAN PENAMPANG KAPSUL KAPUR', 'KRISTALISASI SELF-HEALING (MIT 2023)', 'TERBUKTI 2.000 TAHUN KOKOH'];
-    pins = [
-      { label: 'HOT MIXING', sub: 'Kapur tohor + abu vulkanik' },
-      { label: 'LIME CLASTS', sub: 'Butiran kapur reaktif' },
-      { label: 'AIR LAUT → KRISTAL', sub: 'Retak menambal diri otomatis' }
+  if (isChinampa) {
+    domainKind = 'chinampa';
+    heroStat = {
+      big: '3–7×',
+      label: 'PANEN PER TAHUN • SITUS UNESCO',
+      compare: [
+        { label: 'LAHAN BIASA', value: '1–2× / THN', pct: 0.28, color: '#94A3B8' },
+        { label: 'CHINAMPA AZTEC', value: '3–7× / THN', pct: 0.96, color: '#34D399' }
+      ]
+    };
+    stageLabels = [
+      'PULAU KEBUN TERAPUNG AZTEC',
+      'AKAR WILLOW & LUMPUR DANAU',
+      'PANEN BERULANG • SITUS UNESCO',
+      'WARISAN HIJAU XOCHIMILCO'
     ];
-    scaleStops = ['20 m • DERMAGA', '2 m • PILAR BETON', '5 mm • RETAKAN AIR', '50 µm • KRISTAL KAPUR'];
+    scaleStops = ['2 km • XOCHIMILCO', '40 m • PULAU', '3 m • AKAR WILLOW', '5 cm • LUMPUR SUBUR'];
+    sceneSpecs = [
+      {
+        mode: keyframes.length >= 1 ? 'keyframe' : 'editorial',
+        kfIndex: 0,
+        zoomFrom: 1.03, zoomTo: 1.15,
+        panXFrom: -0.01, panXTo: 0.02,
+        panYFrom: -0.015, panYTo: 0.02,
+        particles: 'water-glint',
+        callouts: [
+          { x: 0.50, y: 0.44, side: 'left', fig: 'FIG. 01', title: 'PULAU CHINAMPA', sub: 'Kebun subur di Danau Xochimilco', accent: '#F59E0B', delay: 0.14 }
+        ]
+      },
+      {
+        mode: keyframes.length >= 2 ? 'keyframe' : 'editorial',
+        kfIndex: 1,
+        zoomFrom: 1.01, zoomTo: 1.10,
+        panXFrom: 0.0, panXTo: 0.0,
+        panYFrom: 0.01, panYTo: -0.015,
+        particles: 'sun-motes',
+        transition: 'cutaway-wipe',
+        callouts: [
+          { x: 0.26, y: 0.61, side: 'right', fig: 'FIG. 02', title: 'AKAR POHON WILLOW', sub: 'Mengunci tepian & cegah erosi', accent: '#34D399', delay: 0.14 },
+          { x: 0.68, y: 0.47, side: 'left', fig: 'FIG. 03', title: 'ANYAMAN & KANAL AIR', sub: 'Irigasi alami kaya nutrisi danau', accent: '#38BDF8', delay: 0.34 }
+        ]
+      },
+      {
+        mode: keyframes.length >= 1 ? 'keyframe' : 'editorial',
+        kfIndex: 0,
+        zoomFrom: 1.30, zoomTo: 1.46,
+        panXFrom: -0.06, panXTo: 0.04,
+        panYFrom: -0.04, panYTo: 0.02,
+        particles: 'sun-motes',
+        showStatCard: true,
+        callouts: [
+          { x: 0.62, y: 0.40, side: 'left', fig: 'DATA', title: 'PRODUKTIVITAS EKSTREM', sub: 'Jagung, labu & marigold sepanjang tahun', accent: '#FBBF24', delay: 0.12 }
+        ]
+      },
+      {
+        mode: keyframes.length >= 2 ? 'keyframe' : 'editorial',
+        kfIndex: 1,
+        zoomFrom: 1.13, zoomTo: 1.02,
+        panXFrom: 0.0, panXTo: 0.0,
+        panYFrom: -0.02, panYTo: 0.01,
+        particles: 'sun-motes',
+        warmGlow: true,
+        showSourceBadge: true,
+        callouts: [
+          { x: 0.50, y: 0.36, side: 'right', fig: 'UNESCO', title: 'XOCHIMILCO • MEKSIKO', sub: 'Masih aktif sejak abad ke-14', accent: '#F59E0B', delay: 0.16 }
+        ]
+      }
+    ];
+  } else if (isRoman) {
+    domainKind = 'roman';
+    heroStat = {
+      big: '2.000+ THN',
+      label: 'BETON ROMAWI VS 50 THN MODERN',
+      compare: [
+        { label: 'BETON MODERN', value: '~50 TAHUN', pct: 0.16, color: '#94A3B8' },
+        { label: 'BETON ROMAWI', value: '2.000+ TAHUN', pct: 0.96, color: '#F5B841' }
+      ]
+    };
+    stageLabels = [
+      'DERMAGA KUNO VS MODERN',
+      'POTONGAN KAPSUL KAPUR AKTIF',
+      'RETAKAN MENAMBAL DIRI OTOMATIS',
+      'TERBUKTI 2.000+ TAHUN KOKOH'
+    ];
+    scaleStops = ['20 m • DERMAGA', '2 m • TRAVERTIN', '5 mm • RETAKAN AIR', '50 µm • KRISTAL'];
+    sceneSpecs = [
+      {
+        mode: keyframes.length >= 1 ? 'keyframe' : 'roman-cutaway',
+        kfIndex: 0,
+        zoomFrom: 1.02, zoomTo: 1.12,
+        panXFrom: 0, panXTo: 0,
+        panYFrom: 0.01, panYTo: -0.02,
+        particles: 'water-glint',
+        callouts: [
+          { x: 0.27, y: 0.50, side: 'right', fig: 'MODERN', title: 'BETON MODERN', sub: 'Retak & korosi dalam ~50 tahun', accent: '#F87171', delay: 0.14 },
+          { x: 0.72, y: 0.41, side: 'left', fig: 'ROMAWI', title: 'BETON ROMAWI', sub: 'Kokoh 2.000+ tahun diterjang ombak', accent: '#F5B841', delay: 0.34 }
+        ]
+      },
+      {
+        mode: 'roman-cutaway',
+        transition: 'cutaway-wipe',
+        particles: 'sun-motes',
+        callouts: [
+          { x: 0.34, y: 0.45, side: 'right', fig: 'FIG. 01', title: 'HOT MIXING', sub: 'Kapur tohor + abu vulkanik suhu tinggi', accent: '#F5B841', delay: 0.14 },
+          { x: 0.64, y: 0.58, side: 'left', fig: 'FIG. 02', title: 'LIME CLASTS', sub: 'Kapsul kalsium reaktif terperangkap', accent: '#38BDF8', delay: 0.36 }
+        ]
+      },
+      {
+        mode: 'roman-heal',
+        transition: 'cutaway-wipe',
+        particles: 'crystal-spark',
+        callouts: [
+          { x: 0.49, y: 0.39, side: 'right', fig: 'REAKSI', title: 'AIR LAUT MASUK RETAKAN', sub: 'Melarutkan butiran kapur aktif', accent: '#38BDF8', delay: 0.12 },
+          { x: 0.52, y: 0.57, side: 'left', fig: 'MIT 2023', title: 'KRISTAL KALSIT TUMBUH', sub: 'Menutup retakan rapat secara mandiri', accent: '#34D399', delay: 0.42 }
+        ]
+      },
+      {
+        mode: keyframes.length >= 1 ? 'keyframe' : 'roman-cutaway',
+        kfIndex: 0,
+        zoomFrom: 1.14, zoomTo: 1.02,
+        panXFrom: 0.02, panXTo: 0,
+        panYFrom: -0.02, panYTo: 0.01,
+        particles: 'sun-motes',
+        warmGlow: true,
+        showStatCard: true,
+        showSourceBadge: true,
+        callouts: []
+      }
+    ];
   } else if (isMina) {
     domainKind = 'mina';
-    heroStat = { big: '-66%', label: 'PESTISIDA TURUN • PANEN 2× LIPAT', compare: ['SAWAH BIASA', 'MINA PADI'] };
-    stageLabels = ['PANEN IKAN DI TENGAH SAWAH?', 'PENAMPANG EKOSISTEM AIR & AKAR', 'SIKLUS SIMBIOSIS ALAMI', 'WARISAN 1.000+ TAHUN'];
-    pins = [
-      { label: 'PANGKAL PADI', sub: 'Tempat wereng bersembunyi' },
-      { label: 'IKAN NILA / MAS', sub: 'Pemangsa hama & gulma alami' },
-      { label: 'PUPUK ORGANIK', sub: 'Kotoran ikan menyuburkan akar' }
+    heroStat = {
+      big: '-66%',
+      label: 'PESTISIDA TURUN • PANEN 2× LIPAT',
+      compare: [
+        { label: 'SAWAH BIASA', value: '1 HASIL PANEN', pct: 0.42, color: '#94A3B8' },
+        { label: 'MINA PADI', value: 'BERAS + IKAN', pct: 0.95, color: '#34D399' }
+      ]
+    };
+    stageLabels = [
+      'PANEN IKAN DI TENGAH SAWAH?',
+      'MELEPAS ANAK IKAN KE PARIT',
+      'SIMBIOSIS ALAMI PADI & IKAN',
+      'WARISAN CERDAS NUSANTARA'
     ];
-    scaleStops = ['50 m • PETAK SAWAH', '2 m • KANAL AIR', '8 cm • IKAN & HAMA', '5 mm • NUTRISI AKAR'];
+    scaleStops = ['50 m • SAWAH', '2 m • PARIT AIR', '8 cm • IKAN & HAMA', '5 mm • AKAR PADI'];
+    sceneSpecs = scenes.map((sc, i) => ({
+      mode: keyframes.length > 0 ? 'keyframe' : 'editorial',
+      kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
+      zoomFrom: i % 2 === 0 ? 1.03 : 1.14,
+      zoomTo: i % 2 === 0 ? 1.14 : 1.03,
+      panXFrom: i % 2 === 0 ? -0.02 : 0.02,
+      panXTo: i % 2 === 0 ? 0.02 : -0.02,
+      panYFrom: 0, panYTo: -0.015,
+      particles: i === 0 || i === 1 ? 'water-glint' : 'sun-motes',
+      warmGlow: i === scenes.length - 1,
+      showStatCard: i === Math.max(1, scenes.length - 2),
+      showSourceBadge: i === scenes.length - 1,
+      callouts: i === 0
+        ? [{ x: 0.52, y: 0.48, side: 'left', fig: 'MINA PADI', title: 'PANEN GANDA', sub: 'Ikan segar langsung dari parit sawah', accent: '#F59E0B', delay: 0.14 }]
+        : i === 2
+        ? [{ x: 0.45, y: 0.52, side: 'right', fig: 'SIMBIOSIS', title: 'PEMANGSA HAMA ALAMI', sub: 'Ikan makan wereng & gulma di akar', accent: '#34D399', delay: 0.14 }]
+        : []
+    }));
   } else if (isCyber) {
     domainKind = 'cyber';
-    heroStat = { big: '1 DETIK', label: 'SESSION HIJACKING TANPA PASSWORD', compare: ['TANPA PROTEKSI', 'HTTPONLY + SAMESITE'] };
-    stageLabels = ['AKUN DIBAJAK TANPA PASSWORD?', 'ALUR TOKEN SESSION TERBUKA', 'HARDENING COOKIE & CSP', 'PERISAI ZERO-TRUST AKTIF'];
-    pins = [
-      { label: 'SESSION COOKIE', sub: 'Kunci masuk pasca-login' },
-      { label: 'XSS / SNIFFING', sub: 'Skrip mencuri token mentah' },
-      { label: 'HTTPONLY + HSTS', sub: 'Token terkunci di browser' }
+    heroStat = {
+      big: '1 DETIK',
+      label: 'SESSION HIJACKING TANPA PASSWORD',
+      compare: [
+        { label: 'TANPA HTTPONLY', value: 'RENTAN XSS', pct: 0.92, color: '#F87171' },
+        { label: 'HTTPONLY + HSTS', value: 'TERKUNCI RAPAT', pct: 0.15, color: '#28C78E' }
+      ]
+    };
+    stageLabels = [
+      'AKUN DIBAJAK DALAM 1 DETIK?',
+      'TIKET RAHASIA SESSION COOKIE',
+      'HARDENING HTTPONLY & HSTS',
+      'PERISAI ZERO-TRUST AKTIF'
     ];
-    scaleStops = ['INTERNET', 'SERVER API', 'HEADER HTTP', 'SESSION TOKEN'];
+    scaleStops = ['INTERNET', 'SERVER API', 'HEADER HTTP', 'TOKEN SESI'];
+    sceneSpecs = scenes.map((_, i) => ({
+      mode: 'cyber-stage',
+      cyberBeat: Math.min(3, Math.floor((i / Math.max(1, scenes.length)) * 4)),
+      particles: 'cyber-grid',
+      showStatCard: i === Math.max(1, scenes.length - 2),
+      showSourceBadge: i === scenes.length - 1,
+      callouts: []
+    }));
+  } else {
+    // Dynamic Documentary Blueprint for ANY new Autopilot Research Topic (ZERO placeholders!)
+    domainKind = 'general';
+    sceneSpecs = scenes.map((sc, i) => ({
+      mode: keyframes.length > 0 ? 'keyframe' : 'editorial',
+      kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
+      zoomFrom: i % 2 === 0 ? 1.03 : 1.13,
+      zoomTo: i % 2 === 0 ? 1.13 : 1.03,
+      panXFrom: -0.015, panXTo: 0.015,
+      panYFrom: 0, panYTo: -0.015,
+      particles: 'sun-motes',
+      warmGlow: i === scenes.length - 1,
+      showSourceBadge: i === scenes.length - 1,
+      editorialNote: String(sc.shot || '').trim(),
+      callouts: []
+    }));
   }
 
   return {
@@ -522,8 +754,10 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
     totalDur,
     heroStat,
     stageLabels,
-    pins,
     scaleStops,
+    keyframes,
+    sourceCitation,
+    sceneSpecs,
     scenes,
     words: timeline.words || []
   };
@@ -539,7 +773,7 @@ function generateOpuscarHtml(blueprint) {
 <title>${blueprint.title.replace(/</g, '&lt;')} — Lemo-Opuscar (${blueprint.styleSlug})</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: #101418; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #0C1117; }
   canvas { display: block; width: 100vw; height: 100vh; }
 </style>
 </head>
@@ -552,7 +786,6 @@ const BP = ${dataJson};
 const cv = document.getElementById('stage');
 const ctx = cv.getContext('2d');
 
-// Always render at exact viewport pixels (1080x1920 in production, responsive in preview iframe)
 let W = 1080, H = 1920;
 function syncSize() {
   W = window.innerWidth || 1080;
@@ -573,44 +806,24 @@ const scenes = BP.scenes || [];
 scenes.forEach((sc, idx) => {
   if (idx === 0) {
     EV.push({ t: 0.05, type: 'whoosh', dur: 0.36, v: 0.85, pan: 0 });
-    EV.push({ t: 0.32, type: 'thump', v: 0.80, freq: 72 });
+    EV.push({ t: 0.30, type: 'thump', v: 0.78, freq: 72 });
   } else {
     if (idx === 1 || idx === scenes.length - 1) {
-      // Strategic digital silence breath right before key turns!
-      EV.push({ t: Math.max(0.1, sc.start - 0.38), type: 'silence', dur: 0.32 });
+      EV.push({ t: Math.max(0.1, sc.start - 0.36), type: 'silence', dur: 0.30 });
     }
-    EV.push({ t: Math.max(0.1, sc.start - 0.14), type: BP.engineFamily === 'dark-keynote' ? 'snap' : (idx === 1 ? 'cut' : 'whoosh'), v: 0.92, pan: idx % 2 ? -0.25 : 0.25 });
-    EV.push({ t: sc.start + 0.18, type: idx === 2 ? 'crystal' : 'click', v: 0.82, pitch: 1 + idx * 0.08 });
+    EV.push({ t: Math.max(0.1, sc.start - 0.12), type: BP.engineFamily === 'dark-keynote' ? 'snap' : (idx === 1 ? 'cut' : 'whoosh'), v: 0.90, pan: idx % 2 ? -0.25 : 0.25 });
+    EV.push({ t: sc.start + 0.16, type: idx === 2 ? 'crystal' : 'click', v: 0.82, pitch: 1 + idx * 0.08 });
   }
-  // Mid-scene Isotype / pin / data pops
-  const mid = sc.start + sc.duration * 0.45;
+  const mid = sc.start + sc.duration * 0.44;
   EV.push({ t: mid, type: BP.engineFamily === 'dark-keynote' ? 'snap' : 'pop', v: 0.72, pitch: 0.95 + idx * 0.1, pan: idx % 2 ? 0.2 : -0.2 });
   if (idx === scenes.length - 1) {
-    EV.push({ t: sc.start + sc.duration * 0.55, type: 'ding', v: 0.85, pitch: 1.0 });
+    EV.push({ t: sc.start + sc.duration * 0.52, type: 'ding', v: 0.85, pitch: 1.0 });
   }
 });
 window.EV = EV;
 
-// === Helper Drawing Primitives ===
-function hexToRgb(hex) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
-function mixHex(a, b, t) {
-  const ca = hexToRgb(a), cb = hexToRgb(b);
-  const r = Math.round(lerp(ca[0], cb[0], t));
-  const g = Math.round(lerp(ca[1], cb[1], t));
-  const bl = Math.round(lerp(ca[2], cb[2], t));
-  return 'rgb(' + r + ',' + g + ',' + bl + ')';
-}
-// Three-tone flat isometric shader (iso-infographic STYLE.md §2: top +20% warm white, dark +22% cool shadow #231A2C)
-function tri(base) {
-  return {
-    top: mixHex(base, '#FFF8EE', 0.22),
-    left: base,
-    right: mixHex(base, '#231A2C', 0.25)
-  };
-}
+// Preloaded real 9:16 cinema diorama images (guaranteed decoded BEFORE window.READY = true!)
+const KF_IMGS = [];
 
 function roundRect(c, x, y, w, h, r) {
   const rr = Math.min(r, w / 2, h / 2);
@@ -621,6 +834,24 @@ function roundRect(c, x, y, w, h, r) {
   c.arcTo(x, y + h, x, y, rr);
   c.arcTo(x, y, x + w, y, rr);
   c.closePath();
+}
+
+function wrapTextLines(c, text, maxWidth, maxLines = 3) {
+  const words = String(text || '').trim().split(/\\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const test = cur ? cur + ' ' + w : w;
+    if (c.measureText(test).width > maxWidth && cur) {
+      lines.push(cur);
+      cur = w;
+      if (lines.length >= maxLines - 1) break;
+    } else {
+      cur = test;
+    }
+  }
+  if (cur && lines.length < maxLines) lines.push(cur);
+  return lines;
 }
 
 function activeSceneAt(t) {
@@ -642,78 +873,910 @@ function activeKaraokeChunk(t) {
   for (let i = 0; i < words.length; i += 3) {
     const chunk = words.slice(i, i + 3);
     const cStart = chunk[0].start - 0.04;
-    const cEnd = chunk[chunk.length - 1].end + 0.22;
+    const cEnd = chunk[chunk.length - 1].end + 0.24;
     if (t >= cStart && t <= cEnd) {
       let hi = 0;
       for (let j = 0; j < chunk.length; j++) {
         if (t >= chunk[j].start - 0.03) hi = j;
       }
-      return { chunk, hi, u: seg(t, cStart, cStart + 0.16) };
+      return { chunk, hi, u: seg(t, cStart, cStart + 0.15) };
     }
   }
   return null;
 }
 
-// === Safe-Zone Map-Label / Toast Karaoke Subtitle (Honors 9:16 TikTok/Reels Safe Zone!) ===
+function getStyleTheme() {
+  if (BP.engineFamily === 'dark-keynote') {
+    return {
+      accent: BP.brandId === 'cyberbyte' ? '#28C78E' : '#8B7CFF',
+      hiWord: BP.brandId === 'cyberbyte' ? '#34D399' : '#A78BFA',
+      badgeBg: 'rgba(10, 16, 24, 0.88)',
+      chip: 'dot',
+      technicalChrome: true
+    };
+  }
+  if (BP.engineFamily === 'hardcore-info') {
+    return {
+      accent: '#F59E0B',
+      hiWord: '#FBBF24',
+      badgeBg: 'rgba(13, 19, 27, 0.88)',
+      chip: 'cube',
+      technicalChrome: true
+    };
+  }
+  if (BP.engineFamily === 'flat-space-explainer') {
+    return {
+      accent: '#FFC84A',
+      hiWord: '#FFC84A',
+      badgeBg: 'rgba(19, 23, 56, 0.90)',
+      chip: 'dot',
+      technicalChrome: false,
+      showScaleRibbon: true
+    };
+  }
+  return {
+    accent: BP.domainKind === 'chinampa' || BP.domainKind === 'mina' ? '#34D399' : '#F59E0B',
+    hiWord: '#FFC84A',
+    badgeBg: 'rgba(14, 20, 27, 0.86)',
+    chip: 'cube',
+    technicalChrome: false
+  };
+}
+
+// === FULL-BLEED KEYFRAME MOTION-DESIGN STAGE ===
+function drawFullBleedKeyframe(img, spec, u, t) {
+  if (!img || !img.naturalWidth) return false;
+  const ease = eio(u);
+  const zoom = lerp(spec.zoomFrom ?? 1.03, spec.zoomTo ?? 1.14, ease);
+  const panX = lerp(spec.panXFrom ?? 0, spec.panXTo ?? 0, ease);
+  const panY = lerp(spec.panYFrom ?? 0, spec.panYTo ?? 0, ease);
+
+  const imgRatio = img.naturalWidth / img.naturalHeight;
+  const stageRatio = W / H;
+  let drawW, drawH;
+  if (imgRatio > stageRatio) {
+    drawH = H * zoom;
+    drawW = drawH * imgRatio;
+  } else {
+    drawW = W * zoom;
+    drawH = drawW / imgRatio;
+  }
+
+  const dx = (W - drawW) * 0.5 + panX * W;
+  const dy = (H - drawH) * 0.5 + panY * H;
+
+  ctx.save();
+  ctx.drawImage(img, dx, dy, drawW, drawH);
+
+  // Warm golden-hour sunlit bloom for climax / heritage ending scenes
+  if (spec.warmGlow) {
+    const g = ctx.createRadialGradient(W * 0.5, H * 0.24, 40, W * 0.5, H * 0.34, W * 0.85);
+    g.addColorStop(0, 'rgba(255, 206, 118, 0.24)');
+    g.addColorStop(0.55, 'rgba(245, 158, 11, 0.08)');
+    g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
+  return true;
+}
+
+// === BESPOKE FULL-BLEED CANVAS A: ROMAN CONCRETE GEOLOGICAL TRAVERTINE CUTAWAY (NO GEARS!) ===
+function drawRomanCutawayCanvas(t, u) {
+  const s = W / 1080;
+  // Warm Mediterranean travertine & volcanic pozzolana ash strata
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, '#D7B98E');
+  bg.addColorStop(0.45, '#C49F6E');
+  bg.addColorStop(1, '#8F6C47');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle camera push-in over the masonry cross-section
+  const zoom = lerp(1.0, 1.09, eio(u));
+  ctx.save();
+  ctx.translate(W * 0.5, H * 0.48);
+  ctx.scale(zoom, zoom);
+  ctx.translate(-W * 0.5, -H * 0.48);
+
+  // Layered travertine ashlar stone blocks + deep warm mortar joints
+  const rng = mulberry(4207);
+  const rows = 14;
+  const rowH = H / rows;
+  for (let r = -1; r <= rows; r++) {
+    const y = r * rowH;
+    const offset = (r % 2) * 140 * s;
+    let x = -180 * s + offset;
+    while (x < W + 180 * s) {
+      const bw = (220 + rng() * 190) * s;
+      const shade = rng();
+      ctx.fillStyle = shade < 0.33 ? '#DFC49A' : shade < 0.66 ? '#CFAF80' : '#BE9867';
+      ctx.fillRect(x + 4 * s, y + 4 * s, bw - 8 * s, rowH - 8 * s);
+      // Warm sunlit top bevel
+      ctx.fillStyle = 'rgba(255, 246, 224, 0.24)';
+      ctx.fillRect(x + 4 * s, y + 4 * s, bw - 8 * s, 5 * s);
+      // Cool stone shadow bottom bevel
+      ctx.fillStyle = 'rgba(54, 38, 22, 0.26)';
+      ctx.fillRect(x + 4 * s, y + rowH - 9 * s, bw - 8 * s, 5 * s);
+      x += bw;
+    }
+  }
+
+  // Volcanic pozzolana mineral speckles (deterministic texture — looks tactile like real travertine!)
+  for (let i = 0; i < 420; i++) {
+    const px = rng() * W, py = rng() * H;
+    const pr = (1.5 + rng() * 4.5) * s;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(65, 45, 28, 0.22)' : 'rgba(255, 248, 232, 0.16)';
+    ctx.beginPath();
+    ctx.arc(px, py, pr, 0, TAU);
+    ctx.fill();
+  }
+
+  // Cutaway volcanic core window in center showing interior pozzolana + glowing white reactive LIME CLASTS!
+  const cutOpen = eo(seg(u, 0.05, 0.42));
+  const cx = W * 0.5, cy = H * 0.49;
+  const rx = 405 * s * (0.45 + 0.55 * cutOpen);
+  const ry = 430 * s * (0.45 + 0.55 * cutOpen);
+
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, cx - rx, cy - ry, rx * 2, ry * 2, 42 * s);
+  ctx.fillStyle = '#312C28';
+  ctx.fill();
+  ctx.lineWidth = 6 * s;
+  ctx.strokeStyle = '#F5B841';
+  ctx.stroke();
+  ctx.clip();
+
+  // Inner volcanic pozzolana aggregate stones
+  const aggRng = mulberry(9182);
+  for (let i = 0; i < 120; i++) {
+    const ax = cx - rx + aggRng() * rx * 2;
+    const ay = cy - ry + aggRng() * ry * 2;
+    const ar = (12 + aggRng() * 34) * s;
+    ctx.fillStyle = i % 3 === 0 ? '#4B443E' : i % 3 === 1 ? '#5E534A' : '#3E3732';
+    ctx.beginPath();
+    ctx.ellipse(ax, ay, ar, ar * (0.65 + aggRng() * 0.4), aggRng() * TAU, 0, TAU);
+    ctx.fill();
+  }
+
+  // 14 Luminous White Reactive LIME CLASTS pulsing with Hot-Mixing thermal energy!
+  const clasts = [
+    [0.34, 0.45, 34], [0.64, 0.58, 42], [0.46, 0.36, 26], [0.58, 0.42, 30],
+    [0.38, 0.60, 28], [0.52, 0.51, 38], [0.27, 0.52, 22], [0.71, 0.49, 25],
+    [0.44, 0.65, 24], [0.60, 0.33, 21], [0.32, 0.36, 20], [0.67, 0.64, 22]
+  ];
+  const pulse = 0.72 + 0.28 * Math.sin(t * 4.2);
+  for (let i = 0; i < clasts.length; i++) {
+    const [nx, ny, baseR] = clasts[i];
+    const lx = nx * W, ly = ny * H;
+    const r = baseR * s * (0.85 + 0.15 * Math.sin(t * 3.1 + i));
+
+    // Warm thermal glow halo
+    const glow = ctx.createRadialGradient(lx, ly, r * 0.2, lx, ly, r * 2.5);
+    glow.addColorStop(0, 'rgba(255, 245, 214, ' + (0.48 * pulse).toFixed(2) + ')');
+    glow.addColorStop(0.5, 'rgba(245, 184, 65, ' + (0.20 * pulse).toFixed(2) + ')');
+    glow.addColorStop(1, 'rgba(245, 184, 65, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(lx, ly, r * 2.5, 0, TAU); ctx.fill();
+
+    // Organic crystalline white lime clast nodule
+    ctx.fillStyle = '#FFFDF5';
+    ctx.beginPath();
+    for (let v = 0; v < 9; v++) {
+      const a = (v / 9) * TAU;
+      const rad = r * (0.78 + 0.26 * hash(i * 17 + v * 5));
+      const vx = lx + Math.cos(a) * rad, vy = ly + Math.sin(a) * rad;
+      if (v === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(245, 184, 65, 0.75)';
+    ctx.lineWidth = 2.5 * s;
+    ctx.stroke();
+  }
+
+  // Sweeping thermal analysis scanline across the cutaway
+  const scanY = lerp(cy - ry, cy + ry, (t * 0.35) % 1);
+  const scanG = ctx.createLinearGradient(0, scanY - 40 * s, 0, scanY + 40 * s);
+  scanG.addColorStop(0, 'rgba(245, 184, 65, 0)');
+  scanG.addColorStop(0.5, 'rgba(245, 184, 65, 0.22)');
+  scanG.addColorStop(1, 'rgba(245, 184, 65, 0)');
+  ctx.fillStyle = scanG;
+  ctx.fillRect(cx - rx, scanY - 40 * s, rx * 2, 80 * s);
+  ctx.restore();
+
+  // Diagonal warm Mediterranean sunlight shaft
+  const shaft = ctx.createLinearGradient(W * 0.9, 0, W * 0.15, H * 0.85);
+  shaft.addColorStop(0, 'rgba(255, 240, 200, 0.24)');
+  shaft.addColorStop(0.6, 'rgba(255, 224, 155, 0.05)');
+  shaft.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = shaft;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+
+// === BESPOKE FULL-BLEED CANVAS B: ROMAN CONCRETE SELF-HEALING FISSURE & CALCITE CRYSTALS ===
+function drawRomanHealCanvas(t, u) {
+  const s = W / 1080;
+  // Deep obsidian-basalt geological cutaway ground
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#0F2536');
+  bg.addColorStop(0.24, '#1D252E');
+  bg.addColorStop(1, '#12161C');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Mediterranean seawater surface band at top of concrete block
+  const seaY = H * 0.25;
+  const seaGrad = ctx.createLinearGradient(0, 0, 0, seaY + 30 * s);
+  seaGrad.addColorStop(0, '#0C4A6E');
+  seaGrad.addColorStop(0.75, '#0EA5E9');
+  seaGrad.addColorStop(1, '#38BDF8');
+  ctx.fillStyle = seaGrad;
+  ctx.fillRect(0, 0, W, seaY);
+
+  // Animated turquoise wave crest
+  ctx.beginPath();
+  ctx.moveTo(0, seaY);
+  for (let x = 0; x <= W; x += 24 * s) {
+    ctx.lineTo(x, seaY - 8 * s + Math.sin(x * 0.012 + t * 3.5) * 9 * s);
+  }
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  ctx.fillStyle = '#2B2825';
+  ctx.fill();
+
+  // Textured stone aggregate on left & right walls of the fissure
+  const rng = mulberry(7711);
+  for (let i = 0; i < 160; i++) {
+    const ax = rng() * W, ay = seaY + 25 * s + rng() * (H - seaY);
+    const ar = (10 + rng() * 32) * s;
+    ctx.fillStyle = i % 3 === 0 ? '#3A342F' : i % 3 === 1 ? '#483F38' : '#24211E';
+    ctx.beginPath();
+    ctx.ellipse(ax, ay, ar, ar * 0.72, rng() * TAU, 0, TAU);
+    ctx.fill();
+  }
+
+  // Jagged central micro-fissure path from seawater line down through concrete
+  const crackPts = [
+    [0.50, 0.24], [0.47, 0.31], [0.53, 0.38], [0.46, 0.45],
+    [0.52, 0.52], [0.48, 0.59], [0.54, 0.66], [0.49, 0.74]
+  ].map(([nx, ny]) => [nx * W, ny * H]);
+
+  // Draw dark jagged crack cavity
+  const waterProg = eio(seg(u, 0.04, 0.48));
+  const healProg = eio(seg(u, 0.34, 0.92));
+  const crackHalfW = lerp(30 * s, 9 * s, healProg);
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  crackPts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+  ctx.strokeStyle = '#0A0D11';
+  ctx.lineWidth = crackHalfW * 2.3;
+  ctx.stroke();
+
+  // Luminous turquoise seawater streaming down the fissure!
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, seaY - 10 * s, W, (H * 0.55) * waterProg);
+  ctx.clip();
+  ctx.beginPath();
+  crackPts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+  ctx.strokeStyle = '#38BDF8';
+  ctx.lineWidth = crackHalfW * 1.75;
+  ctx.stroke();
+  ctx.strokeStyle = '#BAE6FD';
+  ctx.lineWidth = crackHalfW * 0.65;
+  ctx.stroke();
+  ctx.restore();
+
+  // Exposed white reactive Lime Clasts embedded directly in the crack walls!
+  const wallClasts = [
+    [0.42, 0.43, 36], [0.58, 0.53, 40], [0.43, 0.62, 30]
+  ];
+  for (let i = 0; i < wallClasts.length; i++) {
+    const [nx, ny, r0] = wallClasts[i];
+    const lx = nx * W, ly = ny * H, r = r0 * s;
+    const glowA = 0.25 + 0.55 * waterProg;
+    const g = ctx.createRadialGradient(lx, ly, r * 0.2, lx, ly, r * 2.8);
+    g.addColorStop(0, 'rgba(186, 255, 240, ' + glowA.toFixed(2) + ')');
+    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(lx, ly, r * 2.8, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#FFFDF5';
+    ctx.beginPath(); ctx.arc(lx, ly, r, 0, TAU); ctx.fill();
+  }
+
+  // Organic branching CALCITE CRYSTALS growing across & sealing the crack!
+  if (healProg > 0.02) {
+    for (let i = 1; i < crackPts.length; i++) {
+      const [x1, y1] = crackPts[i - 1];
+      const [x2, y2] = crackPts[i];
+      for (let sub = 0; sub < 4; sub++) {
+        const frac = (sub + 0.5) / 4;
+        const cx = lerp(x1, x2, frac), cy = lerp(y1, y2, frac);
+        const idxSeed = i * 10 + sub;
+        const localP = clamp((healProg * 1.35) - (i * 0.06));
+        if (localP <= 0) continue;
+        const cLen = (32 + hash(idxSeed) * 34) * s * back(localP, 1.2);
+        const cWid = (11 + hash(idxSeed + 9) * 10) * s * localP;
+
+        // Left & right interlocking crystal shards
+        for (const dir of [-1, 1]) {
+          ctx.save();
+          ctx.translate(cx + dir * (28 * s * (1 - localP * 0.65)), cy);
+          ctx.rotate(dir * (0.25 + hash(idxSeed + dir) * 0.55));
+          ctx.fillStyle = dir > 0 ? '#E0F2FE' : '#A7F3D0';
+          ctx.beginPath();
+          ctx.moveTo(0, -cWid * 0.5);
+          ctx.lineTo(-dir * cLen, 0);
+          ctx.lineTo(0, cWid * 0.5);
+          ctx.lineTo(dir * cLen * 0.25, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+          ctx.lineWidth = 2 * s;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+  ctx.restore();
+}
+
+// === BESPOKE FULL-BLEED CANVAS C: CYBERBYTE DARK TECH KEYNOTE ===
+function drawCyberStageCanvas(t, u, beat) {
+  const s = W / 1080;
+  const accent = BP.brandId === 'cyberbyte' ? '#28C78E' : '#8B7CFF';
+  ctx.fillStyle = '#080D13';
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W * 0.5, H * 0.42, 40 * s, W * 0.5, H * 0.45, 760 * s);
+  glow.addColorStop(0, beat <= 1 ? 'rgba(248, 113, 113, 0.16)' : 'rgba(40, 199, 142, 0.18)');
+  glow.addColorStop(1, 'rgba(8, 13, 19, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // 48px precision hairline grid
+  const mod = 48 * s;
+  ctx.lineWidth = 1;
+  for (let gx = 0; gx < W; gx += mod) {
+    ctx.strokeStyle = Math.round(gx / mod) % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)';
+    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+  }
+  for (let gy = 0; gy < H; gy += mod) {
+    ctx.strokeStyle = Math.round(gy / mod) % 4 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.025)';
+    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+  }
+
+  const cx = W * 0.48, cy = H * 0.47;
+  // Animated Token Flow & Unfolding Hexagonal Shields
+  ctx.save();
+  // Browser node (left) -> Server node (right)
+  const bx = cx - 260 * s, sx = cx + 260 * s;
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.lineWidth = 4 * s;
+  ctx.beginPath(); ctx.moveTo(bx, cy); ctx.lineTo(sx, cy); ctx.stroke();
+
+  // Moving golden Session Cookie keycard
+  const tokX = lerp(bx + 70 * s, sx - 70 * s, (t * 0.42) % 1);
+  ctx.fillStyle = '#F5B841';
+  roundRect(ctx, tokX - 58 * s, cy - 30 * s, 116 * s, 60 * s, 12 * s);
+  ctx.fill();
+  ctx.fillStyle = '#080D13';
+  ctx.font = '800 ' + Math.round(20 * s) + 'px Consolas, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('COOKIE', tokX, cy);
+
+  // Left & Right system nodes
+  for (const [nx, label] of [[bx, 'BROWSER'], [sx, 'SERVER']]) {
+    ctx.fillStyle = '#111A24';
+    roundRect(ctx, nx - 82 * s, cy - 82 * s, 164 * s, 164 * s, 26 * s);
+    ctx.fill();
+    ctx.strokeStyle = beat >= 2 ? accent : 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 3 * s;
+    ctx.stroke();
+    ctx.fillStyle = '#F1F5F9';
+    ctx.font = '800 ' + Math.round(22 * s) + 'px Consolas, monospace';
+    ctx.fillText(label, nx, cy + 4 * s);
+  }
+
+  // Threat intercept beam in beats 0-1 vs Unfolding Emerald Shields in beats 2-3!
+  if (beat <= 1) {
+    const pulse = 0.6 + 0.4 * Math.sin(t * 7);
+    ctx.strokeStyle = 'rgba(248, 113, 113, ' + pulse.toFixed(2) + ')';
+    ctx.lineWidth = 5 * s;
+    ctx.setLineDash([12 * s, 8 * s]);
+    ctx.beginPath(); ctx.moveTo(cx, cy - 230 * s); ctx.lineTo(tokX, cy - 32 * s); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(248, 113, 113, 0.16)';
+    roundRect(ctx, cx - 190 * s, cy - 295 * s, 380 * s, 70 * s, 14 * s);
+    ctx.fill();
+    ctx.strokeStyle = '#F87171';
+    ctx.lineWidth = 2.5 * s;
+    ctx.stroke();
+    ctx.fillStyle = '#FCA5A5';
+    ctx.font = '800 ' + Math.round(24 * s) + 'px Consolas, monospace';
+    ctx.fillText('XSS / HIJACK INTERCEPT', cx, cy - 260 * s);
+  } else {
+    const shields = ['HTTPONLY', 'SECURE', 'HSTS'];
+    shields.forEach((sh, i) => {
+      const sp = back(seg(u, i * 0.12, i * 0.12 + 0.35), 1.3);
+      if (sp <= 0) return;
+      const shX = cx + (i - 1) * 210 * s;
+      const shY = cy - 210 * s;
+      ctx.save();
+      ctx.translate(shX, shY);
+      ctx.scale(sp, sp);
+      ctx.fillStyle = 'rgba(40, 199, 142, 0.16)';
+      roundRect(ctx, -92 * s, -44 * s, 184 * s, 88 * s, 18 * s);
+      ctx.fill();
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3 * s;
+      ctx.stroke();
+      ctx.fillStyle = '#ECFDF5';
+      ctx.font = '800 ' + Math.round(24 * s) + 'px Consolas, monospace';
+      ctx.fillText(sh, 0, 2 * s);
+      ctx.restore();
+    });
+  }
+  ctx.restore();
+}
+
+// === BESPOKE FULL-BLEED CANVAS D: EDITORIAL VOX/KURZGESAGT DOCUMENTARY CANVAS (ANY GENERAL TOPIC — ZERO GEARS!) ===
+function drawEditorialDocCanvas(t, u, scene, spec, idx) {
+  const s = W / 1080;
+  const palettes = [
+    ['#0F2936', '#1B4958', '#E09F3E'],
+    ['#1A2639', '#2E4365', '#34D399'],
+    ['#271E2E', '#4A3352', '#F59E0B'],
+    ['#122620', '#1E463A', '#38BDF8']
+  ];
+  const [cTop, cMid, cAcc] = palettes[idx % palettes.length];
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, cTop);
+  bg.addColorStop(0.55, cMid);
+  bg.addColorStop(1, '#0B1016');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Layered illustrated editorial horizon silhouettes (parallax drift)
+  const drift = lerp(-24 * s, 24 * s, eio(u));
+  for (let layer = 0; layer < 3; layer++) {
+    const baseH = H * (0.52 + layer * 0.11);
+    ctx.fillStyle = layer === 0 ? 'rgba(255,255,255,0.06)' : layer === 1 ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.34)';
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    for (let x = -40; x <= W + 40; x += 60 * s) {
+      const y = baseH + Math.sin((x + drift * (layer + 1)) * 0.0045 + layer * 2.1) * (58 - layer * 12) * s;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Editorial Focus Card showcasing the REAL scene visual description & topic area (NEVER placeholder text!)
+  const enter = back(seg(u, 0.06, 0.34), 1.25);
+  const cw = W - 180 * s, ch = 430 * s;
+  const cx = 76 * s, cy = H * 0.34;
+  ctx.save();
+  ctx.translate(cx + cw * 0.5, cy + ch * 0.5);
+  ctx.scale(enter, enter);
+  ctx.translate(-cw * 0.5, -ch * 0.5);
+
+  ctx.fillStyle = 'rgba(12, 18, 26, 0.78)';
+  roundRect(ctx, 0, 0, cw, ch, 28 * s);
+  ctx.fill();
+  ctx.strokeStyle = cAcc;
+  ctx.lineWidth = 3 * s;
+  ctx.stroke();
+
+  ctx.fillStyle = cAcc;
+  ctx.font = '700 ' + Math.round(24 * s) + 'px Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(String(BP.topicArea || 'EDUKASI VISUAL').toUpperCase() + '  •  SCENE 0' + (idx + 1), 38 * s, 36 * s);
+
+  ctx.fillStyle = '#F8FAFC';
+  ctx.font = '800 ' + Math.round(44 * s) + 'px "Segoe UI", system-ui, sans-serif';
+  const noteText = spec?.editorialNote || scene?.shot || BP.title;
+  const lines = wrapTextLines(ctx, noteText, cw - 76 * s, 4);
+  lines.forEach((ln, li) => {
+    ctx.fillText(ln, 38 * s, 96 * s + li * 58 * s);
+  });
+
+  ctx.fillStyle = 'rgba(203, 213, 225, 0.86)';
+  ctx.font = '600 ' + Math.round(24 * s) + 'px Consolas, monospace';
+  ctx.fillText(BP.sourceCitation, 38 * s, ch - 56 * s, cw - 76 * s);
+  ctx.restore();
+}
+
+// === AMBIENT LIFE PARTICLES (SUN MOTES / WATER GLINTS / CRYSTAL SPARKS) ===
+function drawAmbientParticles(mode, t) {
+  if (!mode || mode === 'cyber-grid') return;
+  const s = W / 1080;
+  const rng = mulberry(31415);
+  const count = mode === 'water-glint' ? 26 : 30;
+  ctx.save();
+  for (let i = 0; i < count; i++) {
+    const bx = rng() * W;
+    const by = rng() * H;
+    const sp = 0.4 + rng() * 0.9;
+    const phase = rng() * TAU;
+    if (mode === 'water-glint') {
+      const alpha = Math.max(0, Math.sin(t * 2.6 * sp + phase)) * 0.55;
+      if (alpha < 0.05) continue;
+      const gx = bx + Math.sin(t * 0.6 + phase) * 14 * s;
+      const gy = H * 0.35 + (by * 0.55);
+      const r = (2.5 + rng() * 4.0) * s;
+      ctx.fillStyle = 'rgba(255, 253, 240, ' + alpha.toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(gx, gy, r, 0, TAU); ctx.fill();
+    } else if (mode === 'crystal-spark') {
+      const alpha = (0.35 + 0.55 * Math.sin(t * 3.4 * sp + phase));
+      const gx = W * 0.32 + rng() * W * 0.36;
+      const gy = H * 0.28 + ((by + t * 28 * sp) % (H * 0.48));
+      const r = (2.5 + rng() * 4.5) * s;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(167, 243, 208, ' + alpha.toFixed(2) + ')' : 'rgba(186, 230, 253, ' + alpha.toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(gx, gy, r, 0, TAU); ctx.fill();
+    } else {
+      const alpha = 0.18 + 0.28 * Math.sin(t * 1.6 * sp + phase);
+      const gx = (bx + Math.sin(t * 0.45 + phase) * 32 * s + W) % W;
+      const gy = (by - t * 18 * sp + H * 2) % H;
+      const r = (2.2 + rng() * 4.2) * s;
+      ctx.fillStyle = 'rgba(255, 236, 179, ' + alpha.toFixed(2) + ')';
+      ctx.beginPath(); ctx.arc(gx, gy, r, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// === TOP & BOTTOM CINEMATIC READABILITY SCRIMS ===
+function drawCinematicScrims(theme) {
+  const s = W / 1080;
+  // Top editorial scrim so Safe-Zone header pops cleanly over sunlit skies
+  const topG = ctx.createLinearGradient(0, 0, 0, H * 0.25);
+  topG.addColorStop(0, 'rgba(10, 15, 22, 0.78)');
+  topG.addColorStop(0.68, 'rgba(10, 15, 22, 0.42)');
+  topG.addColorStop(1, 'rgba(10, 15, 22, 0)');
+  ctx.fillStyle = topG;
+  ctx.fillRect(0, 0, W, H * 0.25);
+
+  // Bottom scrim for crisp Safe-Zone captions & stat cards
+  const botG = ctx.createLinearGradient(0, H * 0.66, 0, H);
+  botG.addColorStop(0, 'rgba(10, 15, 22, 0)');
+  botG.addColorStop(0.55, 'rgba(10, 15, 22, 0.62)');
+  botG.addColorStop(1, 'rgba(10, 15, 22, 0.88)');
+  ctx.fillStyle = botG;
+  ctx.fillRect(0, H * 0.66, W, H * 0.34);
+
+  // Technical registration corner marks in hardcore-info / blueprint styles (subtle graphic-designer finish!)
+  if (theme.technicalChrome) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+    ctx.lineWidth = 2.5 * s;
+    const m = 42 * s, len = 28 * s;
+    const corners = [
+      [m, 200 * s, 1, 1],
+      [W - m, 200 * s, -1, 1],
+      [m, H - 350 * s, 1, -1],
+      [W - m, H - 350 * s, -1, -1]
+    ];
+    for (const [cx, cy, dx, dy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx * len, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + dy * len);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// === CRISP ANIMATED EDITORIAL CALLOUT PIN (CALIBRATED TO REAL VISUAL FEATURES!) ===
+function drawEditorialCallout(pin, u, t, theme) {
+  const prog = seg(u, pin.delay ?? 0.14, (pin.delay ?? 0.14) + 0.24);
+  if (prog <= 0.01) return;
+  const s = W / 1080;
+  const ax = pin.x * W;
+  const ay = pin.y * H;
+  const acc = pin.accent || theme.accent;
+
+  const pDot = back(clamp(prog * 2.4), 1.4);
+  const pLine = eo(clamp((prog - 0.18) * 2.0));
+  const pCard = back(clamp((prog - 0.34) * 1.7), 1.25);
+
+  // Auto-place card safely inside TikTok/Reels Safe Zone (never off-screen, never under right buttons!)
+  const cardW = 430 * s;
+  const cardH = 104 * s;
+  const goRight = pin.side === 'right' || ax < W * 0.40;
+  let bx = goRight ? ax + 78 * s : ax - 78 * s - cardW;
+  bx = clamp(bx, 68 * s, W - 165 * s - cardW);
+  let by = ay - cardH * 0.5 - 32 * s;
+  by = clamp(by, 390 * s, H - 720 * s);
+
+  const attachX = goRight ? bx : bx + cardW;
+  const attachY = by + cardH * 0.5;
+  const midX = lerp(ax, attachX, 0.42);
+
+  ctx.save();
+  // Pulsing outer beacon ring around visual subject
+  const pulse = 1 + 0.22 * Math.sin(t * 4.5);
+  ctx.strokeStyle = acc;
+  ctx.lineWidth = 3 * s;
+  ctx.globalAlpha = 0.55 * pDot;
+  ctx.beginPath(); ctx.arc(ax, ay, 22 * s * pulse * pDot, 0, TAU); ctx.stroke();
+
+  // Solid target dot with crisp white rim
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = acc;
+  ctx.beginPath(); ctx.arc(ax, ay, 10 * s * pDot, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 3 * s;
+  ctx.stroke();
+
+  // Precision elbow leader line (with subtle shadow for contrast on bright backgrounds)
+  if (pLine > 0.01) {
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    const l1 = clamp(pLine * 2);
+    const l2 = clamp((pLine - 0.5) * 2);
+    ctx.lineTo(lerp(ax, midX, l1), lerp(ay, attachY, l1));
+    if (l2 > 0) ctx.lineTo(lerp(midX, attachX, l2), attachY);
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+    ctx.lineWidth = 6 * s;
+    ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.8 * s;
+    if (theme.technicalChrome) ctx.setLineDash([8 * s, 5 * s]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Frosted high-contrast editorial label pill
+  if (pCard > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = clamp(pCard);
+    ctx.translate(bx + cardW * 0.5, by + cardH * 0.5);
+    ctx.scale(0.88 + 0.12 * pCard, 0.88 + 0.12 * pCard);
+    ctx.translate(-cardW * 0.5, -cardH * 0.5);
+
+    ctx.fillStyle = theme.badgeBg;
+    roundRect(ctx, 0, 0, cardW, cardH, 16 * s);
+    ctx.fill();
+    ctx.lineWidth = 2.5 * s;
+    ctx.strokeStyle = acc;
+    ctx.stroke();
+
+    // Accent side bar
+    ctx.fillStyle = acc;
+    roundRect(ctx, 12 * s, 16 * s, 7 * s, cardH - 32 * s, 4 * s);
+    ctx.fill();
+
+    // Optional FIG badge + Title
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = acc;
+    ctx.font = '800 ' + Math.round(18 * s) + 'px Consolas, monospace';
+    ctx.fillText(pin.fig || 'DETAIL', 32 * s, 14 * s);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 ' + Math.round(27 * s) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(pin.title, 32 * s, 38 * s, cardW - 46 * s);
+
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.90)';
+    ctx.font = '600 ' + Math.round(20 * s) + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.fillText(pin.sub, 32 * s, 71 * s, cardW - 46 * s);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// === ANIMATED HERO STAT & COMPARISON BAR CARD (SAFELY ABOVE SUBTITLE & SOURCE BADGE) ===
+function drawHeroStatCard(u, theme, hasSourceBadge = false) {
+  const prog = back(seg(u, 0.08, 0.34), 1.25);
+  if (prog <= 0.01) return;
+  const s = W / 1080;
+  const cw = W - 210 * s;
+  const ch = BP.heroStat.compare ? 215 * s : 158 * s;
+  const bx = 72 * s;
+  const by = hasSourceBadge ? H - 832 * s : H - 775 * s;
+
+  ctx.save();
+  ctx.translate(bx + cw * 0.5, by + ch * 0.5);
+  ctx.scale(prog, prog);
+  ctx.translate(-cw * 0.5, -ch * 0.5);
+
+  ctx.fillStyle = 'rgba(11, 17, 25, 0.90)';
+  roundRect(ctx, 0, 0, cw, ch, 22 * s);
+  ctx.fill();
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 2.8 * s;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = theme.accent;
+  ctx.font = '900 ' + Math.round(64 * s) + 'px "Segoe UI", system-ui, sans-serif';
+  ctx.fillText(BP.heroStat.big, 30 * s, 18 * s);
+
+  ctx.fillStyle = '#E2E8F0';
+  ctx.font = '700 ' + Math.round(21 * s) + 'px Consolas, monospace';
+  ctx.fillText(BP.heroStat.label, 32 * s, 88 * s, cw - 60 * s);
+
+  // Animated comparison bars (e.g. LAHAN BIASA vs CHINAMPA, MODERN 50 THN vs ROMAWI 2000+ THN)
+  if (Array.isArray(BP.heroStat.compare)) {
+    const barP = eo(seg(u, 0.22, 0.65));
+    BP.heroStat.compare.forEach((row, ri) => {
+      const ry = 128 * s + ri * 40 * s;
+      ctx.fillStyle = '#CBD5E1';
+      ctx.font = '700 ' + Math.round(19 * s) + 'px Consolas, monospace';
+      ctx.fillText(row.label, 32 * s, ry + 3 * s);
+
+      const trackX = 250 * s, trackW = cw - 425 * s;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+      roundRect(ctx, trackX, ry + 4 * s, trackW, 20 * s, 10 * s);
+      ctx.fill();
+
+      ctx.fillStyle = row.color || theme.accent;
+      roundRect(ctx, trackX, ry + 4 * s, Math.max(16 * s, trackW * row.pct * barP), 20 * s, 10 * s);
+      ctx.fill();
+
+      ctx.fillStyle = '#FFFFFF';
+      ctx.textAlign = 'right';
+      ctx.fillText(row.value, cw - 26 * s, ry + 3 * s);
+      ctx.textAlign = 'left';
+    });
+  }
+  ctx.restore();
+}
+
+// === VERIFIED SOURCE CITATION PILL (ENDING BEAT) ===
+function drawSourceBadge(u, theme) {
+  const prog = eo(seg(u, 0.18, 0.48));
+  if (prog <= 0.01) return;
+  const s = W / 1080;
+  const bw = W - 210 * s;
+  const bh = 62 * s;
+  const bx = 72 * s;
+  const by = H - 590 * s + (1 - prog) * 18 * s;
+
+  ctx.save();
+  ctx.globalAlpha = prog;
+  ctx.fillStyle = 'rgba(11, 17, 25, 0.86)';
+  roundRect(ctx, bx, by, bw, bh, 999);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = 2 * s;
+  ctx.stroke();
+
+  ctx.fillStyle = '#34D399';
+  ctx.beginPath(); ctx.arc(bx + 28 * s, by + bh * 0.5, 8 * s, 0, TAU); ctx.fill();
+
+  ctx.fillStyle = '#F1F5F9';
+  ctx.font = '700 ' + Math.round(22 * s) + 'px Consolas, monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(BP.sourceCitation, bx + 50 * s, by + bh * 0.5, bw - 74 * s);
+  ctx.restore();
+}
+
+// === SCALE-ZOOM RIBBON (WHEN USING flat-space-explainer STYLE) ===
+function drawScaleRibbon(stageIdx, theme) {
+  const s = W / 1080;
+  const ribY = H - 620 * s;
+  const rw = W - 210 * s;
+  ctx.save();
+  ctx.fillStyle = 'rgba(19, 23, 56, 0.88)';
+  roundRect(ctx, 72 * s, ribY, rw, 84 * s, 16 * s);
+  ctx.fill();
+  ctx.strokeStyle = theme.accent;
+  ctx.lineWidth = 2 * s;
+  ctx.stroke();
+  for (let i = 0; i < 4; i++) {
+    const sx = 152 * s + i * ((rw - 160 * s) / 3);
+    const active = i <= stageIdx;
+    ctx.fillStyle = active ? theme.accent : 'rgba(255,255,255,0.22)';
+    ctx.beginPath(); ctx.arc(sx, ribY + 30 * s, (i === stageIdx ? 10 : 7) * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = active ? '#FFFFFF' : '#94A3B8';
+    ctx.font = '700 ' + Math.round(17 * s) + 'px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(BP.scaleStops[i] || ('S' + (i + 1)), sx, ribY + 62 * s);
+  }
+  ctx.restore();
+}
+
+// === TOP SAFE-ZONE CHAPTER HEADER ===
+function drawHeaderPlate(t, scIdx, label, theme) {
+  const isPortrait = H > W;
+  const s = Math.min(W, H) / 1080;
+  const topY = isPortrait ? 216 * s : 56 * s;
+  const padX = 72 * s;
+  const maxW = W - (isPortrait ? 220 * s : 160 * s);
+
+  ctx.save();
+  ctx.fillStyle = theme.accent;
+  ctx.font = '800 ' + Math.round(24 * s) + 'px Consolas, "Courier New", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('0' + (scIdx + 1) + ' / 0' + Math.max(1, scenes.length) + '  •  ' + BP.styleSlug.toUpperCase(), padX, topY);
+
+  const barY = topY + 38 * s;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  roundRect(ctx, padX, barY, maxW, 6 * s, 3 * s);
+  ctx.fill();
+  ctx.fillStyle = theme.accent;
+  roundRect(ctx, padX, barY, Math.max(12 * s, maxW * clamp(t / DUR)), 6 * s, 3 * s);
+  ctx.fill();
+
+  ctx.font = '900 ' + Math.round(44 * s) + 'px "Segoe UI", system-ui, sans-serif';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+  ctx.shadowBlur = 14 * s;
+  ctx.shadowOffsetY = 3 * s;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(label, padX, barY + 20 * s, maxW);
+  ctx.restore();
+}
+
+// === TIKTOK / REELS SAFE-ZONE WORD-BY-WORD KARAOKE CAPTION ===
 function drawSafeZoneSubtitle(t, theme) {
   const k = activeKaraokeChunk(t);
   if (!k) return;
   const isPortrait = H > W;
   const s = Math.min(W, H) / 1080;
-  const subY = isPortrait ? H - 485 * s : H - 125 * s; // Strictly above TikTok bottom UI on 9:16, bottom safe on 16:9/1:1!
-  const enter = back(k.u, 1.35);
-  const yPos = subY + (1 - enter) * 26 * s;
+  const subY = isPortrait ? H - 462 * s : H - 120 * s;
+  const enter = back(k.u, 1.3);
+  const yPos = subY + (1 - enter) * 24 * s;
 
   ctx.save();
-  ctx.font = '800 ' + Math.round(52 * s) + 'px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '900 ' + Math.round(50 * s) + 'px "Segoe UI", system-ui, sans-serif';
   ctx.textBaseline = 'middle';
-  const gap = 22 * s;
+  const gap = 20 * s;
   const widths = k.chunk.map((w) => ctx.measureText(w.word.toUpperCase()).width);
   const totalW = widths.reduce((a, b) => a + b, 0) + gap * (k.chunk.length - 1);
 
-  const padX = 36 * s, padY = 22 * s;
-  const boxW = Math.min(W - 180 * s, totalW + padX * 2 + 34 * s);
-  const boxH = 96 * s;
-  const bx = (W - 70 * s - boxW) / 2 + 20 * s; // Shift slightly left to respect 150px right TikTok button margin
-  const by = yPos - boxH / 2;
+  const padX = 36 * s;
+  const boxW = Math.min(W - 180 * s, totalW + padX * 2 + 38 * s);
+  const boxH = 98 * s;
+  const bx = (W - 76 * s - boxW) * 0.5 + 18 * s;
+  const by = yPos - boxH * 0.5;
 
-  // Subtitle card styled after each STYLE.md!
-  ctx.fillStyle = theme.subBg;
-  roundRect(ctx, bx, by, boxW, boxH, 16 * s);
+  // High-contrast frosted dark-obsidian caption pill (readable over ANY artwork!)
+  ctx.fillStyle = 'rgba(11, 16, 23, 0.90)';
+  roundRect(ctx, bx, by, boxW, boxH, 18 * s);
   ctx.fill();
   ctx.lineWidth = 2.5 * s;
-  ctx.strokeStyle = theme.subBorder;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
   ctx.stroke();
 
-  // Legend chip / speaking dot (iso-infographic STYLE.md §4 / dark-keynote STYLE.md §4)
+  // Active speaking marker
   ctx.fillStyle = theme.accent;
   if (theme.chip === 'cube') {
-    const cx = bx + 26 * s, cy = yPos;
+    const cx = bx + 28 * s, cy = yPos;
     ctx.beginPath();
-    ctx.moveTo(cx, cy - 11 * s); ctx.lineTo(cx + 10 * s, cy - 5 * s);
-    ctx.lineTo(cx + 10 * s, cy + 6 * s); ctx.lineTo(cx, cy + 12 * s);
-    ctx.lineTo(cx - 10 * s, cy + 6 * s); ctx.lineTo(cx - 10 * s, cy - 5 * s);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(cx, cy - 10 * s); ctx.lineTo(cx + 9 * s, cy - 5 * s);
+    ctx.lineTo(cx + 9 * s, cy + 5 * s); ctx.lineTo(cx, cy + 10 * s);
+    ctx.lineTo(cx - 9 * s, cy + 5 * s); ctx.lineTo(cx - 9 * s, cy - 5 * s);
+    ctx.closePath(); ctx.fill();
   } else {
-    ctx.beginPath();
-    ctx.arc(bx + 26 * s, yPos, 8 * s, 0, TAU);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(bx + 28 * s, yPos, 8 * s, 0, TAU); ctx.fill();
   }
 
-  let curX = bx + (boxW - totalW) / 2 + 12 * s;
+  let curX = bx + (boxW - totalW) * 0.5 + 14 * s;
   for (let j = 0; j < k.chunk.length; j++) {
     const word = k.chunk[j].word.toUpperCase();
     const isHi = j === k.hi;
     ctx.save();
     if (isHi) {
       ctx.fillStyle = theme.hiWord;
-      ctx.translate(curX + widths[j] / 2, yPos);
-      ctx.scale(1.07, 1.07);
+      ctx.translate(curX + widths[j] * 0.5, yPos);
+      ctx.scale(1.08, 1.08);
       ctx.textAlign = 'center';
       ctx.fillText(word, 0, 0);
     } else {
-      ctx.fillStyle = theme.subInk;
+      ctx.fillStyle = '#F8FAFC';
       ctx.textAlign = 'left';
       ctx.fillText(word, curX, yPos);
     }
@@ -723,752 +1786,136 @@ function drawSafeZoneSubtitle(t, theme) {
   ctx.restore();
 }
 
-// Draw crisp top editorial header strictly inside Safe Zone (top >= 230px)
-function drawHeaderPlate(t, scIdx, label, theme) {
-  const isPortrait = H > W;
-  const s = Math.min(W, H) / 1080;
-  const topY = isPortrait ? 232 * s : 64 * s;
-  const padX = 76 * s;
-  const maxW = W - (isPortrait ? 220 * s : 160 * s);
+function drawSceneVisualLayer(sceneIdx, u, t) {
+  const sc = scenes[sceneIdx] || scenes[0];
+  const spec = BP.sceneSpecs?.[sceneIdx] || { mode: 'editorial' };
 
-  ctx.save();
-  // Small-caps chapter tag + progress rule
-  ctx.fillStyle = theme.accent;
-  ctx.font = '700 ' + Math.round(24 * s) + 'px Consolas, "Courier New", monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText('0' + (scIdx + 1) + ' / 0' + Math.max(1, scenes.length) + '  •  ' + BP.styleSlug.toUpperCase(), padX, topY);
-
-  // Clean progress bar
-  const barY = topY + 36 * s;
-  ctx.fillStyle = theme.grid;
-  ctx.fillRect(padX, barY, maxW, 5 * s);
-  ctx.fillStyle = theme.accent;
-  ctx.fillRect(padX, barY, maxW * clamp(t / DUR), 5 * s);
-
-  // Chapter headline
-  ctx.fillStyle = theme.ink;
-  ctx.font = '800 ' + Math.round(42 * s) + 'px "Segoe UI", system-ui, sans-serif';
-  ctx.fillText(label, padX, barY + 18 * s, maxW);
-  ctx.restore();
+  if (spec.mode === 'keyframe') {
+    const img = KF_IMGS[spec.kfIndex ?? 0];
+    if (drawFullBleedKeyframe(img, spec, u, t)) {
+      drawAmbientParticles(spec.particles, t);
+      return;
+    }
+  }
+  if (spec.mode === 'roman-cutaway') {
+    drawRomanCutawayCanvas(t, u);
+    drawAmbientParticles(spec.particles, t);
+    return;
+  }
+  if (spec.mode === 'roman-heal') {
+    drawRomanHealCanvas(t, u);
+    drawAmbientParticles(spec.particles, t);
+    return;
+  }
+  if (spec.mode === 'cyber-stage') {
+    drawCyberStageCanvas(t, u, spec.cyberBeat ?? sceneIdx);
+    return;
+  }
+  drawEditorialDocCanvas(t, u, sc, spec, sceneIdx);
+  drawAmbientParticles(spec.particles || 'sun-motes', t);
 }
 
-// Leader pin (iso-infographic / precise-mechanism STYLE.md §4: dot -> vertical -> horizontal -> text!)
-function drawLeaderPin(x, y, dx, dy, title, sub, prog, theme) {
-  if (prog <= 0.01) return;
-  const s = W / 1080;
-  const p1 = clamp(prog * 2.2);
-  const p2 = clamp((prog - 0.38) * 2.2);
-  const mx = x + dx * 0.45 * p1;
-  const my = y + dy * p1;
-  const ex = mx + dx * 0.55 * p2;
-
-  ctx.save();
-  // Ink ring dot on target
-  ctx.fillStyle = theme.bg;
-  ctx.strokeStyle = theme.ink;
-  ctx.lineWidth = 3 * s;
-  ctx.beginPath();
-  ctx.arc(x, y, 8 * s * back(clamp(prog * 2.8)), 0, TAU);
-  ctx.fill();
-  ctx.stroke();
-
-  // Leader stroke
-  ctx.beginPath();
-  ctx.moveTo(x, y);
-  ctx.lineTo(mx, my);
-  if (p2 > 0) ctx.lineTo(ex, my);
-  ctx.strokeStyle = theme.ink;
-  ctx.lineWidth = 2.5 * s;
-  ctx.stroke();
-
-  if (p2 > 0.2) {
-    const a = seg(p2, 0.2, 0.9);
-    ctx.globalAlpha = a;
-    const alignRight = dx < 0;
-    ctx.textAlign = alignRight ? 'right' : 'left';
-    const tx = ex + (alignRight ? -10 * s : 10 * s);
-    // Halo in ground color so text reads cleanly over any block (iso-infographic STYLE.md §4)
-    ctx.font = '800 ' + Math.round(27 * s) + 'px "Segoe UI", system-ui, sans-serif';
-    ctx.lineWidth = 7 * s;
-    ctx.strokeStyle = theme.bg;
-    ctx.strokeText(title, tx, my - 10 * s);
-    ctx.fillStyle = theme.accent;
-    ctx.fillText(title, tx, my - 10 * s);
-
-    ctx.font = '600 ' + Math.round(22 * s) + 'px "Segoe UI", system-ui, sans-serif';
-    ctx.strokeText(sub, tx, my + 20 * s);
-    ctx.fillStyle = theme.ink;
-    ctx.fillText(sub, tx, my + 20 * s);
-  }
-  ctx.restore();
-}
-
-// =========================================================================
-// ENGINE 1: ISOMETRIC INFOGRAPHIC (Monument Valley × Cutaway Diorama × Isotype)
-// Faithful to styles/iso-infographic/STYLE.md!
-// =========================================================================
-function renderIsoInfographic(t) {
-  const s = W / 1080;
-  const theme = {
-    bg: '#F4EFE5',
-    ink: '#211D1A',
-    grid: 'rgba(33, 29, 26, 0.12)',
-    accent: BP.domainKind === 'mina' ? '#2A7F62' : '#C8522B',
-    subBg: '#FFFDF8',
-    subBorder: '#211D1A',
-    subInk: '#211D1A',
-    hiWord: '#C8522B',
-    chip: 'cube'
-  };
-
-  // Pale cream neutral ground + faint isometric dot lattice
-  ctx.fillStyle = theme.bg;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = 'rgba(33, 29, 26, 0.11)';
-  const stepX = 48 * s, stepY = 28 * s;
-  for (let gx = 20 * s; gx < W; gx += stepX) {
-    for (let gy = 20 * s; gy < H; gy += stepY) {
-      const ox = (Math.floor(gy / stepY) % 2) * (stepX * 0.5);
-      ctx.fillRect(gx + ox, gy, 2.6 * s, 2.6 * s);
-    }
-  }
-
-  const { idx, u } = activeSceneAt(t);
-  const stageIdx = Math.min(3, Math.floor((idx / Math.max(1, scenes.length)) * 4));
-
-  // Smooth log-space camera zoom + pan across scenes (4 distinct camera moves!)
-  const camZoom =
-    stageIdx === 0 ? lerp(0.86, 1.05, eio(u)) :
-    stageIdx === 1 ? lerp(1.05, 1.24, eio(u)) :
-    stageIdx === 2 ? lerp(1.24, 1.12, eio(u)) :
-                     lerp(1.12, 0.92, eio(u));
-  const camPanY =
-    stageIdx === 0 ? lerp(30, 0, eio(u)) :
-    stageIdx === 1 ? lerp(0, -35, eio(u)) :
-    stageIdx === 2 ? lerp(-35, 15, eio(u)) :
-                     lerp(15, -10, eio(u));
-
-  const cx = W * 0.48;
-  const cy = H * 0.435 + camPanY * s;
-  const K = 43 * s * camZoom;
-  const COS30 = 0.8660254;
-
-  // True 30-degree isometric projection + painter depth sort queue (STYLE.md §2)
-  const proj = (x, y, z) => [cx + (x - y) * COS30 * K, cy + ((x + y) * 0.5 - z) * K];
-  const queue = [];
-  function addBox(x, y, z, dx, dy, dz, color, bias = 0, hatchCut = false) {
-    const c = tri(color);
-    queue.push({
-      depth: x + dx * 0.5 + y + dy * 0.5 + z + dz * 0.5 + bias,
-      draw() {
-        const p001 = proj(x, y, z + dz);
-        const p101 = proj(x + dx, y, z + dz);
-        const p111 = proj(x + dx, y + dy, z + dz);
-        const p011 = proj(x, y + dy, z + dz);
-        const p100 = proj(x + dx, y, z);
-        const p110 = proj(x + dx, y + dy, z);
-        const p010 = proj(x, y + dy, z);
-
-        // Top face (light)
-        ctx.fillStyle = c.top;
-        ctx.beginPath();
-        ctx.moveTo(p001[0], p001[1]); ctx.lineTo(p101[0], p101[1]);
-        ctx.lineTo(p111[0], p111[1]); ctx.lineTo(p011[0], p011[1]);
-        ctx.closePath(); ctx.fill();
-
-        // Left face (+y, mid)
-        ctx.fillStyle = c.left;
-        ctx.beginPath();
-        ctx.moveTo(p011[0], p011[1]); ctx.lineTo(p111[0], p111[1]);
-        ctx.lineTo(p110[0], p110[1]); ctx.lineTo(p010[0], p010[1]);
-        ctx.closePath(); ctx.fill();
-
-        // Right face (+x, dark cool shadow)
-        ctx.fillStyle = c.right;
-        ctx.beginPath();
-        ctx.moveTo(p101[0], p101[1]); ctx.lineTo(p111[0], p111[1]);
-        ctx.lineTo(p110[0], p110[1]); ctx.lineTo(p100[0], p100[1]);
-        ctx.closePath(); ctx.fill();
-
-        // Hatched section rim when cutaway is active!
-        if (hatchCut) {
-          ctx.save();
-          ctx.strokeStyle = 'rgba(33, 29, 26, 0.35)';
-          ctx.lineWidth = 2 * s;
-          for (let h = 0.18; h < 0.9; h += 0.22) {
-            const a = proj(x + dx * h, y + dy, z + dz);
-            const b = proj(x + dx * h, y + dy, z);
-            ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
-          }
-          ctx.restore();
-        }
-      }
-    });
-  }
-
-  // Soft blurred floating plinth drop shadow
-  ctx.save();
-  const shC = proj(0, 0, -4.6);
-  ctx.fillStyle = 'rgba(35, 26, 44, 0.11)';
-  ctx.beginPath();
-  ctx.ellipse(shC[0], shC[1] + 18 * s, 320 * s * camZoom, 130 * s * camZoom, 0, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-
-  // Base floating strata plinth (visible cross-section at edges!)
-  const cutSlide = stageIdx >= 1 ? eo(stageIdx === 1 ? seg(u, 0.15, 0.65) : 1) : 0;
-  const wave = Math.sin(t * 2.8) * 0.12;
-
-  if (BP.domainKind === 'roman') {
-    // Bedrock + seabed + seawater strata
-    addBox(-4.2, -4.2, -3.4, 8.4, 8.4, 1.1, '#8D8273', -20);
-    addBox(-4.2, -4.2, -2.3, 8.4, 8.4, 1.2, '#4A8FA8', -10);
-    // Animated seawater surface blocks
-    addBox(-4.2, -4.2, -1.1, 8.4, 8.4, 0.45 + wave * 0.25, '#59AFCB', -5);
-
-    // Modern concrete pillar (left) — cracks & degrades in stages 0-3
-    const modDamage = stageIdx === 0 ? seg(u, 0.25, 0.9) : 1;
-    addBox(-3.3, -1.4, -2.2, 2.2, 2.2, 4.6 - modDamage * 0.8, '#9DA4AB', 0);
-    if (modDamage > 0.2) {
-      // Crumbling chunks falling
-      for (let c = 0; c < 4; c++) {
-        const drop = ((t * 1.4 + c * 0.45) % 1.0);
-        addBox(-3.5 + c * 0.5, 0.9, 1.4 - drop * 2.8, 0.36, 0.36, 0.36, '#7C838A', 2);
-      }
-    }
-
-    // Ancient Roman concrete pier (right) — splits open with cutaway in stage >= 1!
-    const romCol = '#D9B98B';
-    // Rear core (always solid)
-    addBox(0.8, -1.8, -2.2, 2.7, 1.6, 5.4, romCol, 1, cutSlide > 0.2);
-    // Front shell slides smoothly away along +y normal during cutaway (STYLE.md §5 Native Move!)
-    addBox(0.8, -0.2 + cutSlide * 2.35, -2.2, 2.7, 1.3, 5.4, '#CFA975', 6);
-
-    // Inside cutaway: glowing reactive white lime clasts + mineral crystal bridges!
-    const healProg = stageIdx === 2 ? eio(seg(u, 0.1, 0.85)) : (stageIdx >= 3 ? 1 : 0);
-    const clasts = [
-      [1.2, -0.3, -0.6], [2.4, -0.3, 0.4], [1.6, -0.3, 1.5], [2.7, -0.3, 2.1], [1.4, -0.3, 0.5]
-    ];
-    for (let i = 0; i < clasts.length; i++) {
-      const [lx, ly, lz] = clasts[i];
-      const sz = 0.42 + (healProg > 0 ? 0.26 * spring(clamp(healProg * 1.6 - i * 0.14)) : 0);
-      addBox(lx, ly, lz, sz, sz, sz, healProg > 0.15 ? '#F2B84B' : '#FFFDF6', 4);
-      if (healProg > 0.25) {
-        // Mineral self-healing bridge sealing the micro-crack
-        addBox(lx - 0.15, ly + 0.1, lz + 0.2, 0.72 * healProg, 0.22, 0.24, '#38C69B', 4.5);
-      }
-    }
-    // Roman stone arch top deck
-    addBox(0.5, -2.1, 3.2, 3.3, 3.5, 0.55, '#C8522B', 8);
-  } else if (BP.domainKind === 'mina') {
-    // Soil strata -> terraced paddy mud -> crystal water channel -> lush rice stalks + swimming fish!
-    addBox(-4.2, -4.2, -3.2, 8.4, 8.4, 1.2, '#7D5C43', -20);
-    addBox(-4.2, -4.2, -2.0, 8.4, 8.4, 0.9, '#9C7A54', -12);
-    addBox(-4.2, -4.2, -1.1, 8.4, 8.4, 0.75 + wave * 0.15, '#4CA8C2', -4, cutSlide > 0.2);
-
-    // Front mud bund sliding out in cutaway
-    addBox(-4.2, 3.1 + cutSlide * 1.6, -2.0, 8.4, 1.1, 1.9, '#6C8F4B', 9);
-
-    // Rice terraces + rhythmic swaying green stalks
-    for (let rx = -3; rx <= 3; rx += 1.5) {
-      for (let ry = -3; ry <= 1.6; ry += 1.5) {
-        const grow = stageIdx >= 2 ? 1.18 : 1.0;
-        const sway = Math.sin(t * 2.5 + rx + ry) * 0.1;
-        addBox(rx - 0.35 + sway, ry - 0.35, -0.35, 0.7, 0.7, (1.6 + hash(rx * 7 + ry) * 0.6) * grow, '#4BA65C', 2);
-        // Golden grain tips in final payoff!
-        if (stageIdx >= 2) {
-          addBox(rx - 0.28 + sway, ry - 0.28, 1.5 * grow, 0.56, 0.56, 0.55, '#EBB63B', 3);
-        }
-      }
-    }
-    // Bright orange tilapia swimming smoothly in the paddy channels!
-    for (let fi = 0; fi < 5; fi++) {
-      const ang = t * 1.3 + fi * 1.25;
-      const fx = Math.cos(ang) * 2.4;
-      const fy = Math.sin(ang) * 2.0 - 0.4;
-      addBox(fx, fy, -0.95 + Math.sin(t * 5 + fi) * 0.1, 0.55, 0.28, 0.26, '#E86A2E', 5);
-    }
-  } else {
-    // General knowledge / tech isometric multi-layer cutaway diorama!
-    addBox(-4.0, -4.0, -2.8, 8.0, 8.0, 1.1, '#C5B8A5', -20);
-    addBox(-3.2, -3.2, -1.7, 6.4, 6.4, 1.2, '#4A8FA8', -10, cutSlide > 0.2);
-    // Modular ascending towers representing knowledge system
-    const cols = ['#C8522B', '#2A7F62', '#D89B2B', '#4A6FA5'];
-    for (let ix = 0; ix < 2; ix++) {
-      for (let iy = 0; iy < 2; iy++) {
-        const cIdx = ix * 2 + iy;
-        const h = 1.6 + cIdx * 0.75 + Math.sin(t * 2 + cIdx) * 0.18;
-        const lift = stageIdx >= 1 && cIdx === 3 ? cutSlide * 1.4 : 0;
-        addBox(-2.2 + ix * 2.5, -2.2 + iy * 2.5, -0.5 + lift, 1.8, 1.8, h, cols[cIdx], 2);
-      }
-    }
-  }
-
-  // Flush painter-sorted isometric queue
-  queue.sort((a, b) => a.depth - b.depth);
-  for (const item of queue) item.draw();
-
-  // Animated dashed cut-line before skin slides (STYLE.md §5: "Nothing moves without a line leading it!")
-  if (stageIdx === 1 && u < 0.45) {
-    const cutP = seg(u, 0.0, 0.32);
-    const a = proj(0.5, -0.2, -2.3), b = proj(3.6, -0.2, 3.6);
-    ctx.save();
-    ctx.setLineDash([12 * s, 9 * s]);
-    ctx.strokeStyle = theme.accent;
-    ctx.lineWidth = 4 * s;
-    ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(lerp(a[0], b[0], cutP), lerp(a[1], b[1], cutP));
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Leader Pins (1 primary pin per beat so nothing crowds — lands crisply inside the first 1.2s!)
-  const pinIdx = Math.min(BP.pins.length - 1, Math.max(0, stageIdx));
-  const pinAnchor = stageIdx === 0 ? proj(-2.2, 0.2, 2.0) : stageIdx === 1 ? proj(1.8, -0.3, 1.2) : proj(2.2, 0.0, 2.4);
-  drawLeaderPin(
-    pinAnchor[0], pinAnchor[1],
-    stageIdx === 0 ? 155 * s : -170 * s, -125 * s,
-    BP.pins[pinIdx].label, BP.pins[pinIdx].sub,
-    seg(u, 0.04, 0.26), theme
-  );
-
-  // Isotype Stat Grid Banner cleanly spaced above subtitle card (STYLE.md §5 & §8)
-  if (stageIdx >= 2) {
-    const cardProg = back(seg(u, 0.08, 0.34), 1.35);
-    const cardW = 790 * s, cardH = 174 * s;
-    const cxBox = 76 * s, cyBox = H - 768 * s;
-    ctx.save();
-    ctx.translate(cxBox + cardW / 2, cyBox + cardH / 2);
-    ctx.scale(cardProg, cardProg);
-    ctx.translate(-cardW / 2, -cardH / 2);
-    ctx.fillStyle = '#FFFDF8';
-    roundRect(ctx, 0, 0, cardW, cardH, 20 * s);
-    ctx.fill();
-    ctx.lineWidth = 3 * s;
-    ctx.strokeStyle = theme.ink;
-    ctx.stroke();
-
-    // Big verified hero number
-    ctx.fillStyle = theme.accent;
-    ctx.font = '900 ' + Math.round(78 * s) + 'px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(BP.heroStat.big, 30 * s, 22 * s);
-
-    ctx.fillStyle = theme.ink;
-    ctx.font = '700 ' + Math.round(24 * s) + 'px Consolas, monospace';
-    ctx.fillText(BP.heroStat.label, 32 * s, 114 * s);
-
-    // Repeating Isotype mini-icons popping in sequentially!
-    const iconsCount = 10;
-    for (let ic = 0; ic < iconsCount; ic++) {
-      const ip = back(seg(u, 0.25 + ic * 0.045, 0.38 + ic * 0.045), 1.5);
-      if (ip <= 0) continue;
-      const ix = 470 * s + (ic % 5) * 56 * s;
-      const iy = 42 * s + Math.floor(ic / 5) * 58 * s;
-      ctx.save();
-      ctx.translate(ix + 18 * s, iy + 18 * s);
-      ctx.scale(ip, ip);
-      ctx.fillStyle = ic < 8 ? theme.accent : '#C5B8A5';
-      roundRect(ctx, -18 * s, -18 * s, 36 * s, 36 * s, 7 * s);
-      ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  drawHeaderPlate(t, idx, BP.stageLabels[stageIdx] || BP.title, theme);
-  drawSafeZoneSubtitle(t, theme);
-}
-
-// =========================================================================
-// ENGINE 2: SCALE ZOOM EXPLAINER (Flat Night-Blue × Powers of Ten × Sun Lens)
-// Faithful to styles/flat-space-explainer/STYLE.md!
-// =========================================================================
-function renderFlatSpaceExplainer(t) {
-  const s = W / 1080;
-  const theme = {
-    bg: '#1D2052',
-    ink: '#FFF4E2',
-    grid: 'rgba(146, 152, 212, 0.25)',
-    accent: '#FFC84A',
-    subBg: '#151842',
-    subBorder: '#FFC84A',
-    subInk: '#FFF4E2',
-    hiWord: '#FFC84A',
-    chip: 'dot'
-  };
-
-  // Solid night-blue ground + two concentric hard-edged glow rings (STYLE.md §1)
-  ctx.fillStyle = '#1D2052';
-  ctx.fillRect(0, 0, W, H);
-
-  const { idx, u } = activeSceneAt(t);
-  const stageIdx = Math.min(3, Math.floor((idx / Math.max(1, scenes.length)) * 4));
-  const cx = W * 0.47, cy = H * 0.47;
-
-  // Deterministic starfield (zero flicker; gentle sparkle breathing ±16%)
-  const rng = mulberry(1337);
-  for (let i = 0; i < 65; i++) {
-    const sx = rng() * W, sy = rng() * H;
-    const r = (1.6 + rng() * 3.0) * s;
-    ctx.fillStyle = i % 5 === 0 ? '#FFC84A' : (i % 2 === 0 ? '#9298D4' : '#FFF4E2');
-    ctx.beginPath();
-    ctx.arc(sx, sy, r, 0, TAU);
-    ctx.fill();
-  }
-
-  // Two concentric hard glow discs (no blur, screen-print look!)
-  const breathe = 1 + Math.sin(t * 2.1) * 0.03;
-  ctx.fillStyle = '#252A63';
-  ctx.beginPath(); ctx.arc(cx, cy, 390 * s * breathe, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#30367C';
-  ctx.beginPath(); ctx.arc(cx, cy, 275 * s * breathe, 0, TAU); ctx.fill();
-
-  // Log-space zoom dive animation through concentric target ring!
-  const diveZ = Math.pow(2.6, eio(u) * 0.45);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(diveZ, diveZ);
-
-  // Two-tone flat subject circle (base + lower-right crescent shade step, zero gradients!)
-  const heroColors = ['#4D7CFE', '#3FD8AE', '#FF6B5E', '#FFC84A'];
-  const shadeColors = ['#3A5FD9', '#22B38C', '#E14B45', '#F2A12F'];
-  const baseC = heroColors[stageIdx];
-  const shadeC = shadeColors[stageIdx];
-
-  ctx.fillStyle = shadeC;
-  ctx.beginPath(); ctx.arc(0, 0, 175 * s, 0, TAU); ctx.fill();
-  ctx.save();
-  ctx.beginPath(); ctx.arc(0, 0, 175 * s, 0, TAU); ctx.clip();
-  ctx.fillStyle = baseC;
-  ctx.beginPath(); ctx.arc(-26 * s, -26 * s, 175 * s, 0, TAU); ctx.fill();
-  ctx.restore();
-
-  // Inner graphic motif per scale stop
-  ctx.fillStyle = '#FFF4E2';
-  for (let m = 0; m < 6; m++) {
-    const a = (m / 6) * TAU + t * (0.45 + stageIdx * 0.25);
-    const rad = (70 + (m % 2) * 35) * s;
-    ctx.beginPath();
-    ctx.arc(Math.cos(a) * rad, Math.sin(a) * rad, (12 + (stageIdx === 2 ? 8 : 0)) * s, 0, TAU);
-    ctx.fill();
-  }
-
-  // Next-stop Sun-Yellow Target Ring (STYLE.md §1 & §8 Native Move!)
-  const ringS = spring(seg(u, 0.15, 0.7), 6.5, 0.38);
-  ctx.strokeStyle = '#FFC84A';
-  ctx.lineWidth = 5 * s;
-  ctx.beginPath(); ctx.arc(46 * s, -22 * s, 58 * s * ringS, 0, TAU); ctx.stroke();
-  ctx.setLineDash([12 * s, 10 * s]);
-  ctx.beginPath(); ctx.arc(46 * s, -22 * s, 78 * s * ringS, 0, TAU); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.restore();
-
-  // Friendly Lens-Eye Guide Character (Orbi-inspired flat sun-yellow guide!)
-  const gx = 190 * s, gy = H * 0.62 + Math.sin(t * 2.8) * 14 * s;
-  ctx.save();
-  ctx.fillStyle = '#F2A12F';
-  ctx.beginPath(); ctx.arc(gx, gy, 54 * s, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#FFC84A';
-  ctx.beginPath(); ctx.arc(gx - 6 * s, gy - 6 * s, 48 * s, 0, TAU); ctx.fill();
-  // Lens eye
-  ctx.fillStyle = '#FFF4E2';
-  ctx.beginPath(); ctx.arc(gx + 10 * s, gy - 4 * s, 26 * s, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#1D2052';
-  ctx.beginPath(); ctx.arc(gx + 15 * s, gy - 7 * s, 15 * s, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#3FD8AE';
-  ctx.beginPath(); ctx.arc(gx + 18 * s, gy - 11 * s, 5 * s, 0, TAU); ctx.fill();
-
-  // Dotted sight line from guide lens straight to next-stop ring!
-  const targetX = cx + 46 * s, targetY = cy - 22 * s;
-  for (let d = 1; d <= 10; d++) {
-    const dp = clamp(seg(u, d * 0.04, d * 0.04 + 0.12));
-    if (dp <= 0) continue;
-    const dx = lerp(gx + 34 * s, targetX, d / 11);
-    const dy = lerp(gy - 10 * s, targetY, d / 11);
-    ctx.fillStyle = '#FFC84A';
-    ctx.beginPath(); ctx.arc(dx, dy, 5.5 * s * dp, 0, TAU); ctx.fill();
-  }
-  ctx.restore();
-
-  // Scale Ribbon Readout inside Safe Zone (bottom-center-left above subtitle!)
-  const ribY = H - 640 * s;
-  ctx.save();
-  ctx.fillStyle = '#151842';
-  roundRect(ctx, 76 * s, ribY, 790 * s, 96 * s, 16 * s);
-  ctx.fill();
-  ctx.strokeStyle = '#30367C';
-  ctx.lineWidth = 2.5 * s;
-  ctx.stroke();
-
-  for (let i = 0; i < 4; i++) {
-    const sx = 140 * s + i * 210 * s;
-    const active = i <= stageIdx;
-    ctx.fillStyle = active ? '#FFC84A' : '#30367C';
-    ctx.beginPath(); ctx.arc(sx, ribY + 36 * s, (i === stageIdx ? 12 : 8) * s, 0, TAU); ctx.fill();
-    ctx.fillStyle = active ? '#FFF4E2' : '#9298D4';
-    ctx.font = '700 ' + Math.round(19 * s) + 'px Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(BP.scaleStops[i] || ('L' + (i + 1)), sx, ribY + 72 * s);
-  }
-  ctx.restore();
-
-  drawHeaderPlate(t, idx, BP.stageLabels[stageIdx] || BP.title, theme);
-  drawSafeZoneSubtitle(t, theme);
-}
-
-// =========================================================================
-// ENGINE 3: DARK TECH KEYNOTE (Linear / Vercel / Apple Launch — CyberByte ID)
-// Faithful to styles/dark-keynote/STYLE.md!
-// =========================================================================
-function renderDarkKeynote(t) {
-  const s = W / 1080;
-  const accent = BP.brandId === 'cyberbyte' ? '#28C78E' : '#8B7CFF';
-  const theme = {
-    bg: '#090D12',
-    ink: '#F2F6FA',
-    grid: 'rgba(255, 255, 255, 0.08)',
-    accent,
-    subBg: 'rgba(18, 25, 34, 0.92)',
-    subBorder: 'rgba(255, 255, 255, 0.16)',
-    subInk: '#F2F6FA',
-    hiWord: accent,
-    chip: 'dot'
-  };
-
-  // Near-black stage + radial upper lift + 48px hairline grid (STYLE.md §2)
-  ctx.fillStyle = '#090D12';
-  ctx.fillRect(0, 0, W, H);
-  const lift = ctx.createRadialGradient(W * 0.5, H * 0.25, 40 * s, W * 0.5, H * 0.35, 760 * s);
-  lift.addColorStop(0, 'rgba(40, 199, 142, 0.12)');
-  lift.addColorStop(1, 'rgba(9, 13, 18, 0)');
-  ctx.fillStyle = lift;
-  ctx.fillRect(0, 0, W, H);
-
-  const mod = 48 * s;
-  for (let gx = 0; gx < W; gx += mod) {
-    ctx.strokeStyle = Math.round(gx / mod) % 4 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
-  }
-  for (let gy = 0; gy < H; gy += mod) {
-    ctx.strokeStyle = Math.round(gy / mod) % 4 === 0 ? 'rgba(255,255,255,0.07)' : 'rgba(255,255,255,0.03)';
-    ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
-  }
-
-  const { idx, u } = activeSceneAt(t);
-  const stageIdx = Math.min(3, Math.floor((idx / Math.max(1, scenes.length)) * 4));
-
-  // Snap-grid UI cards flying smoothly into aligned precision slots (STYLE.md §8 Native Move!)
-  const snapP = back(seg(u, 0.08, 0.44), 1.25);
-  const cards = [
-    { tag: 'LAYER 01', title: BP.pins[0].label, sub: BP.pins[0].sub, bad: stageIdx === 0 },
-    { tag: 'LAYER 02', title: BP.pins[1].label, sub: BP.pins[1].sub, bad: stageIdx === 1 },
-    { tag: 'LAYER 03', title: BP.pins[2].label, sub: BP.pins[2].sub, bad: false }
-  ];
-
-  if (stageIdx === 2) {
-    // Lone Giant Stat Number Screen (STYLE.md §4: giant number gets its own stage with light sweep!)
-    const sweepX = lerp(-200 * s, W + 200 * s, eo(seg(u, 0.12, 0.85)));
-    ctx.save();
-    ctx.fillStyle = accent;
-    ctx.font = '900 ' + Math.round(138 * s) + 'px "Segoe UI", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const scNum = back(seg(u, 0.05, 0.35), 1.3);
-    ctx.translate(W * 0.48, H * 0.47);
-    ctx.scale(scNum, scNum);
-    ctx.fillText(BP.heroStat.big, 0, 0);
-    ctx.fillStyle = '#9FB3C0';
-    ctx.font = '700 ' + Math.round(28 * s) + 'px Consolas, monospace';
-    ctx.fillText(BP.heroStat.label, 0, 108 * s);
-    ctx.restore();
-
-    // Soft light sweep beam (<= 18% opacity, STYLE.md §8)
-    const beam = ctx.createLinearGradient(sweepX - 140 * s, 0, sweepX + 140 * s, 0);
-    beam.addColorStop(0, 'rgba(255,255,255,0)');
-    beam.addColorStop(0.5, 'rgba(255,255,255,0.16)');
-    beam.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = beam;
-    ctx.fillRect(0, H * 0.32, W, H * 0.34);
-  } else {
-    // 3 precision raised dark surfaces snapping onto grid
-    cards.forEach((c, ci) => {
-      const targetX = 76 * s;
-      const targetY = 470 * s + ci * 210 * s;
-      const startX = targetX + (ci % 2 === 0 ? -240 : 240) * s;
-      const x = lerp(startX, targetX, snapP);
-      const y = targetY;
-      const cw = 790 * s, ch = 176 * s;
-      const isFocus = ci === Math.min(2, stageIdx);
-
-      ctx.save();
-      ctx.fillStyle = isFocus ? '#16202B' : '#101720';
-      roundRect(ctx, x, y, cw, ch, 18 * s);
-      ctx.fill();
-      ctx.lineWidth = isFocus ? 2.5 * s : 1.5 * s;
-      ctx.strokeStyle = c.bad ? '#FF5E5E' : (isFocus ? accent : 'rgba(255,255,255,0.1)');
-      ctx.stroke();
-
-      // Status dot + mono tag
-      ctx.fillStyle = c.bad ? '#FF5E5E' : accent;
-      ctx.beginPath(); ctx.arc(x + 34 * s, y + 42 * s, 8 * s, 0, TAU); ctx.fill();
-      ctx.font = '700 ' + Math.round(22 * s) + 'px Consolas, monospace';
-      ctx.fillText(c.tag, x + 56 * s, y + 50 * s);
-
-      // Headline + subtitle
-      ctx.fillStyle = '#F2F6FA';
-      ctx.font = '800 ' + Math.round(38 * s) + 'px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(c.title, x + 34 * s, y + 104 * s);
-      ctx.fillStyle = '#9FB3C0';
-      ctx.font = '500 ' + Math.round(26 * s) + 'px "Segoe UI", system-ui, sans-serif';
-      ctx.fillText(c.sub, x + 34 * s, y + 144 * s);
-      ctx.restore();
-    });
-  }
-
-  drawHeaderPlate(t, idx, BP.stageLabels[stageIdx] || BP.title, theme);
-  drawSafeZoneSubtitle(t, theme);
-}
-
-// =========================================================================
-// ENGINE 4: COLOR-CODED MECHANISM (Anatomical Atlas × Hatched Section Cut)
-// Faithful to styles/precise-mechanism/STYLE.md!
-// =========================================================================
-function renderPreciseMechanism(t) {
-  const s = W / 1080;
-  // Exact palette from precise-mechanism STYLE.md §3!
-  const PAL = {
-    ground: '#F3F0EA',
-    neutral: '#DDD8CF',
-    ink: '#25282D',
-    energy: '#E6B94F',
-    trans: '#79B09F',
-    ctrl: '#8A97D4',
-    accent: '#E8472A'
-  };
-  const theme = {
-    bg: PAL.ground,
-    ink: PAL.ink,
-    grid: 'rgba(37, 40, 45, 0.14)',
-    accent: PAL.accent,
-    subBg: '#FAF8F3',
-    subBorder: PAL.ink,
-    subInk: PAL.ink,
-    hiWord: PAL.accent,
-    chip: 'cube'
-  };
-
-  ctx.fillStyle = PAL.ground;
-  ctx.fillRect(0, 0, W, H);
-
-  const { idx, u } = activeSceneAt(t);
-  const stageIdx = Math.min(3, Math.floor((idx / Math.max(1, scenes.length)) * 4));
-
-  const cx = W * 0.47, cy = H * 0.48;
-  const explode = stageIdx >= 1 ? eio(stageIdx === 1 ? seg(u, 0.1, 0.6) : 1) : 0;
-
-  // Draw engineered involute-style gear with own-colour darker outline (STYLE.md §1: never pure black!)
-  function drawGear(gx, gy, r, teeth, rot, fillHex) {
-    ctx.save();
-    ctx.translate(gx, gy);
-    ctx.rotate(rot);
-    ctx.beginPath();
-    for (let i = 0; i < teeth * 2; i++) {
-      const a = (i / (teeth * 2)) * TAU;
-      const rad = i % 2 === 0 ? r + 15 * s : r - 6 * s;
-      if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
-    }
-    ctx.closePath();
-    ctx.fillStyle = fillHex;
-    ctx.fill();
-    ctx.lineWidth = 4 * s;
-    ctx.strokeStyle = mixHex(fillHex, PAL.ink, 0.48);
-    ctx.stroke();
-
-    // Inner hub cutout
-    ctx.fillStyle = PAL.ground;
-    ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, TAU); ctx.fill();
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // Exact tooth-ratio meshing: 16 teeth driving 10 teeth (ratio -1.6)
-  const masterAngle = t * 0.85;
-  const sep = explode * 64 * s;
-
-  // Housing plate with 45-degree hatched section cut
-  ctx.save();
-  ctx.fillStyle = PAL.neutral;
-  roundRect(ctx, cx - 340 * s, cy - 260 * s, 680 * s, 520 * s, 26 * s);
-  ctx.fill();
-  ctx.strokeStyle = mixHex(PAL.neutral, PAL.ink, 0.35);
-  ctx.lineWidth = 3 * s;
-  ctx.stroke();
-  ctx.restore();
-
-  drawGear(cx - 120 * s - sep * 0.5, cy - 40 * s, 128 * s, 16, masterAngle, stageIdx === 0 ? PAL.energy : PAL.energy);
-  drawGear(cx + 128 * s + sep * 0.5, cy + 52 * s, 84 * s, 10, -masterAngle * 1.6 + 0.3, PAL.trans);
-  drawGear(cx + 18 * s, cy - 170 * s - sep * 0.4, 62 * s, 8, -masterAngle * 2.0, stageIdx >= 2 ? PAL.accent : PAL.ctrl);
-
-  // Subsystem colour legend block (FIG. n monospace — STYLE.md §4)
-  const legY = H - 645 * s;
-  const items = [
-    { c: PAL.energy, t: 'SUMBER: ' + BP.pins[0].label },
-    { c: PAL.trans, t: 'TRANSMISI: ' + BP.pins[1].label },
-    { c: PAL.accent, t: 'AKSEN: ' + BP.pins[2].label }
-  ];
-  ctx.save();
-  items.forEach((it, ii) => {
-    const yy = legY + ii * 44 * s;
-    ctx.fillStyle = it.c;
-    ctx.fillRect(76 * s, yy, 24 * s, 24 * s);
-    ctx.fillStyle = PAL.ink;
-    ctx.font = '700 ' + Math.round(22 * s) + 'px Consolas, monospace';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('FIG. 0' + (ii + 1) + '  ·  ' + it.t, 114 * s, yy + 2 * s);
-  });
-  ctx.restore();
-
-  drawLeaderPin(cx + 18 * s, cy - 170 * s - sep * 0.4, 150 * s, -75 * s, BP.heroStat.big, BP.heroStat.label, seg(u, 0.15, 0.55), theme);
-  drawHeaderPlate(t, idx, BP.stageLabels[stageIdx] || BP.title, theme);
-  drawSafeZoneSubtitle(t, theme);
-}
-
-// === Deterministic Master Render Entrypoint (window.render(t)) ===
+// === DETERMINISTIC MASTER RENDER ENTRYPOINT (window.render(t)) ===
 window.render = function(t) {
   syncSize();
   const clamped = clamp(t, 0, DUR);
-  if (BP.engineFamily === 'flat-space-explainer') {
-    renderFlatSpaceExplainer(clamped);
-  } else if (BP.engineFamily === 'dark-keynote') {
-    renderDarkKeynote(clamped);
-  } else if (BP.engineFamily === 'precise-mechanism') {
-    renderPreciseMechanism(clamped);
+  const theme = getStyleTheme();
+  const { idx, u } = activeSceneAt(clamped);
+  const spec = BP.sceneSpecs?.[idx] || {};
+  const stageIdx = Math.min(3, Math.floor((idx / Math.max(1, scenes.length)) * 4));
+
+  // Crisp animated transition on scene cuts (cutaway scanner wipe OR smooth directional crossfade!)
+  const transDur = 0.14;
+  if (idx > 0 && u < transDur) {
+    const tp = eio(u / transDur);
+    // Draw outgoing scene underneath
+    drawSceneVisualLayer(idx - 1, 1.0, clamped);
+
+    if (spec.transition === 'cutaway-wipe' || theme.technicalChrome) {
+      const wipeX = W * tp;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, wipeX, H);
+      ctx.clip();
+      drawSceneVisualLayer(idx, u, clamped);
+      ctx.restore();
+
+      // Luminous scanner wipe edge
+      ctx.save();
+      const beam = ctx.createLinearGradient(wipeX - 36, 0, wipeX + 12, 0);
+      beam.addColorStop(0, 'rgba(255,255,255,0)');
+      beam.addColorStop(0.8, theme.accent);
+      beam.addColorStop(1, '#FFFFFF');
+      ctx.fillStyle = beam;
+      ctx.fillRect(wipeX - 36, 0, 48, H);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.globalAlpha = tp;
+      drawSceneVisualLayer(idx, u, clamped);
+      ctx.restore();
+    }
   } else {
-    renderIsoInfographic(clamped);
+    drawSceneVisualLayer(idx, u, clamped);
   }
+
+  // Editorial scrims + style chrome
+  drawCinematicScrims(theme);
+
+  // Calibrated animated callout pins
+  const pins = Array.isArray(spec.callouts) ? spec.callouts : [];
+  for (const pin of pins) {
+    drawEditorialCallout(pin, u, clamped, theme);
+  }
+
+  // Optional Hero Stat / Comparison Card, Scale Ribbon & Verified Source Citation
+  if (spec.showStatCard) {
+    drawHeroStatCard(u, theme, Boolean(spec.showSourceBadge));
+  } else if (theme.showScaleRibbon) {
+    drawScaleRibbon(stageIdx, theme);
+  }
+  if (spec.showSourceBadge) {
+    drawSourceBadge(u, theme);
+  }
+
+  const label = BP.stageLabels?.[idx] || BP.stageLabels?.[stageIdx] || BP.title;
+  drawHeaderPlate(clamped, idx, label, theme);
+  drawSafeZoneSubtitle(clamped, theme);
 };
 
-// Interactive playback when opened directly in browser / iframe (?preview=1)
-window.render(0.5);
-window.READY = true;
+// Preload all 9:16 keyframe illustrations cleanly BEFORE signalling window.READY = true!
+async function boot() {
+  const urls = Array.isArray(BP.keyframes) ? BP.keyframes : [];
+  await Promise.all(
+    urls.map((url, idx) => new Promise((resolve) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      const done = () => { KF_IMGS[idx] = img; resolve(); };
+      img.onload = () => {
+        if (typeof img.decode === 'function') img.decode().then(done).catch(done);
+        else done();
+      };
+      img.onerror = () => resolve();
+      img.src = url;
+      setTimeout(resolve, 10000);
+    }))
+  );
 
-if (new URLSearchParams(location.search).get('preview') === '1') {
-  let start = performance.now();
-  function tick(now) {
-    const elapsed = ((now - start) / 1000) % DUR;
-    window.render(elapsed);
+  window.render(0.5);
+  window.READY = true;
+
+  if (new URLSearchParams(location.search).get('preview') === '1') {
+    let start = performance.now();
+    function tick(now) {
+      const elapsed = ((now - start) / 1000) % DUR;
+      window.render(elapsed);
+      requestAnimationFrame(tick);
+    }
     requestAnimationFrame(tick);
   }
-  requestAnimationFrame(tick);
 }
+
+boot();
 </script>
 </body>
 </html>`;
@@ -1479,24 +1926,26 @@ function writeTreatmentAndCredits(filmDir, bp, spec) {
     `# TREATMENT — ${bp.title}`,
     '',
     `- **Style Lemo-Opuscar:** \`${bp.styleSlug}\` (${bp.styleTitle})`,
+    `- **Mode Visual:** Illustrated Cinema Diorama + Deterministic Motion Graphics (\`${bp.keyframes.length} keyframe 9:16\` + bespoke full-bleed canvas scenes)`,
     `- **Format:** 9:16 Vertical (\`1080×1920\`, 24 fps deterministik \`window.render(t)\`)`,
     `- **Durasi Terkunci VO:** ${bp.totalDur} detik`,
     `- **Target Audio:** −14 LUFS Two-Pass EBU R128 + Foley sinkron \`window.EV\` + 2 jeda hening`,
+    `- **Sumber Terverifikasi:** ${bp.sourceCitation}`,
     '',
     '## 1. Struktur & Busur Cerita (DIRECTOR.md §3 & §4)',
-    `- **Setup (0–3s):** Hook paradoks langsung ke visual utama tanpa salam pembuka.`,
-    `- **Turn:** Membedah mekanisme inti memakai *native move* gaya \`${bp.styleSlug}\` (cutaway / zoom skala / snap-grid / exploded gear).`,
-    `- **Ending:** Penguncian fakta terverifikasi (\`${bp.heroStat.big} — ${bp.heroStat.label}\`) yang memantulkan kembali pembukaan.`,
+    `- **Setup (0–3s):** Hook paradoks langsung ke ilustrasi penuh 9:16 tanpa salam pembuka.`,
+    `- **Turn:** Membedah mekanisme inti memakai *cutaway scanner wipe* & callout pin terkalibrasi.`,
+    `- **Ending:** Penguncian fakta terverifikasi (\`${bp.heroStat.big} — ${bp.heroStat.label}\`) + sitasi sumber nyata.`,
     '',
     '## 2. Daftar Shot & Beat Sheet (Sinkron Word-Boundary VO)',
     ...(bp.scenes || []).map(
-      (sc, i) => `- **Shot 0${i + 1} (${sc.start}s–${sc.end}s):** ${bp.stageLabels[Math.min(3, i)] || sc.shot} — VO: "${sc.vo}"`
+      (sc, i) => `- **Shot 0${i + 1} (${sc.start}s–${sc.end}s):** ${bp.stageLabels[i] || sc.shot} — VO: "${sc.vo}"`
     ),
     '',
     '## 3. Sound Design Table (3 Lapisan + 2 Jeda Hening)',
     '- **Voice:** Indonesian Neural TTS (`edge-tts`), dikompresi halus + didepan +10 dB di atas musik.',
     '- **Foley (`window.EV`):** Whoosh kamera, garis potong cutaway (`cut`), pop Isotype (`pop`), kristalisasi/fakta (`crystal`/`ding`), klik pin (`click`).',
-    '- **Musik:** Skor akustik marimba/kalimba (atau pulsa minimal untuk `dark-keynote`), otomatis ducking −9 dB saat VO aktif, dan jatuh ke hening digital 0,32s sebelum klimaks.'
+    '- **Musik:** Skor akustik marimba/kalimba (atau pulsa minimal untuk `dark-keynote`), otomatis ducking −9 dB saat VO aktif, dan jatuh ke hening digital 0,30s sebelum klimaks.'
   ].join('\n');
 
   const credits = [

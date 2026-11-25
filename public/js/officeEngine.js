@@ -1,122 +1,113 @@
 import { icon } from './icons.js';
 
-// Walkable isometric corridor graph matching office-loft-empty.jpg doorways & aisles
-// so characters walk naturally through doors & walkways (NEVER clipping through walls!)
+// Obstacle-free isometric corridor graph calibrated pixel-by-pixel against office-loft-empty.jpg!
+// Every corridor link traces strictly over open floor (NEVER cutting through Strategy desk clusters,
+// Creative monitor rows, glass SOC walls, espresso counter, or the round coffee table).
 const WAYPOINTS = {
-  hall_center:    { x: 50.5, y: 54.5, room: 'all',      links: ['strategy_door', 'soc_door', 'creative_door', 'lounge_entry'] },
-  strategy_door:  { x: 42.5, y: 46.5, room: 'strategy', links: ['hall_center', 'strategy_west', 'strategy_north', 'desk_ayu'] },
-  strategy_west:  { x: 26.5, y: 41.0, room: 'strategy', links: ['strategy_door', 'desk_raka', 'whiteboard'] },
-  strategy_north: { x: 38.0, y: 34.0, room: 'strategy', links: ['strategy_door', 'desk_nadia', 'desk_arif'] },
-  whiteboard:     { x: 22.0, y: 31.5, room: 'strategy', links: ['strategy_west'] },
-  desk_raka:      { x: 18.8, y: 37.2, room: 'strategy', links: ['strategy_west'], facing: 1, seated: true, behindDesk: true },
-  desk_nadia:     { x: 34.0, y: 27.0, room: 'strategy', links: ['strategy_north'], facing: 1, seated: true, behindDesk: true },
-  desk_ayu:       { x: 32.0, y: 49.4, room: 'strategy', links: ['strategy_door'], facing: -1, seated: true },
-  desk_arif:      { x: 44.0, y: 38.6, room: 'strategy', links: ['strategy_north'], facing: -1, seated: true },
+  // === Open Central Hallway ===
+  hall_center:          { x: 50.8, y: 53.5, room: 'all',      links: ['hall_north', 'hall_soc', 'hall_creative', 'hall_lounge'] },
+  hall_north:           { x: 48.2, y: 46.8, room: 'strategy', links: ['hall_center', 'strategy_entry', 'strategy_aisle_east'] },
+  hall_soc:             { x: 56.8, y: 49.6, room: 'soc',      links: ['hall_center', 'soc_door'] },
+  hall_creative:        { x: 48.2, y: 62.0, room: 'creative', links: ['hall_center', 'creative_entry'] },
+  hall_lounge:          { x: 55.6, y: 61.2, room: 'lounge',   links: ['hall_center', 'lounge_west_1', 'espresso_front_1'] },
 
-  soc_door:       { x: 60.5, y: 47.0, room: 'soc',      links: ['hall_center', 'soc_inside'] },
-  soc_inside:     { x: 68.5, y: 36.5, room: 'soc',      links: ['soc_door', 'desk_fajar', 'desk_dimas', 'soc_server'] },
-  desk_fajar:     { x: 63.2, y: 33.2, room: 'soc',      links: ['soc_inside'], facing: -1, seated: true, behindDesk: true },
-  desk_dimas:     { x: 78.6, y: 33.4, room: 'soc',      links: ['soc_inside'], facing: 1, seated: true, behindDesk: true },
-  soc_server:     { x: 70.5, y: 27.5, room: 'soc',      links: ['soc_inside'], facing: 1 },
+  // === Strategy & Bisnis Loft (Top-Left Warm Parquet — strictly around BOTH desk clusters!) ===
+  strategy_entry:       { x: 43.2, y: 48.2, room: 'strategy', links: ['hall_north', 'strategy_aisle_south', 'strategy_aisle_mid'] },
+  strategy_aisle_east:  { x: 47.6, y: 39.8, room: 'strategy', links: ['hall_north', 'desk_arif'] },
+  strategy_aisle_south: { x: 36.2, y: 48.6, room: 'strategy', links: ['strategy_entry', 'desk_ayu'] },
+  strategy_aisle_mid:   { x: 34.8, y: 42.2, room: 'strategy', links: ['strategy_entry', 'strategy_aisle_center'] },
+  strategy_aisle_center:{ x: 29.8, y: 33.8, room: 'strategy', links: ['strategy_aisle_mid', 'strategy_aisle_north', 'strategy_aisle_west'] },
+  strategy_aisle_north: { x: 31.2, y: 27.6, room: 'strategy', links: ['strategy_aisle_center', 'desk_nadia'] },
+  strategy_aisle_west:  { x: 22.8, y: 33.2, room: 'strategy', links: ['strategy_aisle_center', 'desk_raka', 'whiteboard'] },
+  whiteboard:           { x: 21.2, y: 30.8, room: 'strategy', links: ['strategy_aisle_west'], facing: -1 },
+  desk_raka:            { x: 18.6, y: 36.4, room: 'strategy', links: ['strategy_aisle_west'], facing: 1,  seated: true, behindDesk: true },
+  desk_ayu:             { x: 31.2, y: 47.6, room: 'strategy', links: ['strategy_aisle_south'], facing: -1, seated: true, behindDesk: false },
+  desk_nadia:           { x: 34.1, y: 26.4, room: 'strategy', links: ['strategy_aisle_north'], facing: 1,  seated: true, behindDesk: true },
+  desk_arif:            { x: 43.4, y: 36.6, room: 'strategy', links: ['strategy_aisle_east'], facing: -1, seated: true, behindDesk: false },
 
-  creative_door:  { x: 45.0, y: 63.0, room: 'creative', links: ['hall_center', 'creative_aisle'] },
-  creative_aisle: { x: 34.5, y: 71.5, room: 'creative', links: ['creative_door', 'desk_tiara', 'desk_bima', 'desk_kirana', 'desk_salsa'] },
-  desk_tiara:     { x: 42.2, y: 78.4, room: 'creative', links: ['creative_aisle'], facing: -1, seated: true },
-  desk_bima:      { x: 33.8, y: 85.0, room: 'creative', links: ['creative_aisle'], facing: -1, seated: true },
-  desk_kirana:    { x: 22.3, y: 76.2, room: 'creative', links: ['creative_aisle'], facing: -1, seated: true },
-  desk_salsa:     { x: 30.0, y: 69.4, room: 'creative', links: ['creative_aisle'], facing: -1, seated: true },
+  // === Dark Glass Cyber SOC Pod (Top-Right — strictly through open glass door at x:61.8, y:47.5) ===
+  soc_door:             { x: 61.8, y: 47.5, room: 'soc',      links: ['hall_soc', 'soc_inside'] },
+  soc_inside:           { x: 67.2, y: 39.2, room: 'soc',      links: ['soc_door', 'desk_fajar', 'soc_right_walk'] },
+  soc_right_walk:       { x: 73.2, y: 37.6, room: 'soc',      links: ['soc_inside', 'desk_dimas'] },
+  desk_fajar:           { x: 64.0, y: 35.0, room: 'soc',      links: ['soc_inside'], facing: -1, seated: true, behindDesk: false },
+  desk_dimas:           { x: 76.2, y: 34.4, room: 'soc',      links: ['soc_right_walk'], facing: 1, seated: true, behindDesk: true },
 
-  lounge_entry:   { x: 58.0, y: 66.0, room: 'lounge',   links: ['hall_center', 'espresso_left', 'espresso_front', 'monstera_spot', 'coffee_table'] },
-  espresso_left:  { x: 61.5, y: 65.5, room: 'lounge',   links: ['lounge_entry', 'espresso_front'], facing: 1 },
-  espresso_front: { x: 67.5, y: 72.0, room: 'lounge',   links: ['lounge_entry', 'espresso_left', 'coffee_table'], facing: 1 },
-  monstera_spot:  { x: 53.5, y: 76.5, room: 'lounge',   links: ['lounge_entry', 'deck_south'], facing: 1 },
-  deck_south:     { x: 63.5, y: 83.0, room: 'lounge',   links: ['monstera_spot', 'coffee_table', 'cat_cushion'], facing: 1 },
-  coffee_table:   { x: 74.5, y: 76.5, room: 'lounge',   links: ['lounge_entry', 'espresso_front', 'deck_south', 'sofa_left', 'sofa_mid', 'sofa_front'] },
-  sofa_left:      { x: 80.2, y: 72.4, room: 'lounge',   links: ['coffee_table', 'sofa_mid'], facing: -1, seated: true },
-  sofa_mid:       { x: 85.2, y: 77.0, room: 'lounge',   links: ['coffee_table', 'sofa_left', 'sofa_front'], facing: -1, seated: true },
-  sofa_front:     { x: 82.6, y: 82.6, room: 'lounge',   links: ['coffee_table', 'sofa_mid'], facing: -1, seated: true },
-  cat_cushion:    { x: 71.5, y: 89.2, room: 'lounge',   links: ['deck_south', 'coffee_table'] }
+  // === Creative & Engineering Loft (Bottom-Left — TWO separate aisles so nobody EVER walks over monitors!) ===
+  creative_entry:       { x: 46.8, y: 67.2, room: 'creative', links: ['hall_creative', 'creative_aisle_back_1', 'creative_aisle_front_1'] },
+  // Upper aisle strictly between back row chairs & front row monitors
+  creative_aisle_back_1:{ x: 35.0, y: 69.8, room: 'creative', links: ['creative_entry', 'creative_aisle_back_2', 'desk_salsa'] },
+  creative_aisle_back_2:{ x: 25.8, y: 75.5, room: 'creative', links: ['creative_aisle_back_1', 'desk_kirana'] },
+  // Lower aisle strictly behind front row chairs (southeast side of front desks)
+  creative_aisle_front_1:{ x: 44.8, y: 76.0, room: 'creative', links: ['creative_entry', 'desk_tiara', 'creative_aisle_front_2'] },
+  creative_aisle_front_2:{ x: 37.4, y: 83.4, room: 'creative', links: ['creative_aisle_front_1', 'desk_bima'] },
+  desk_salsa:           { x: 29.8, y: 68.5, room: 'creative', links: ['creative_aisle_back_1'], facing: -1, seated: true, behindDesk: false },
+  desk_kirana:          { x: 21.8, y: 74.2, room: 'creative', links: ['creative_aisle_back_2'], facing: -1, seated: true, behindDesk: false },
+  desk_tiara:           { x: 41.2, y: 76.8, room: 'creative', links: ['creative_aisle_front_1'], facing: -1, seated: true, behindDesk: false },
+  desk_bima:            { x: 33.8, y: 82.8, room: 'creative', links: ['creative_aisle_front_2'], facing: -1, seated: true, behindDesk: false },
+
+  // === Botanical Coffee Lounge (Bottom-Right — strictly AROUND espresso counter & round coffee table!) ===
+  // Both espresso spots sit cleanly on the open beige floor northwest of the marble counter!
+  espresso_front_1:     { x: 60.4, y: 62.6, room: 'lounge',   links: ['hall_lounge', 'espresso_front_2', 'lounge_west_1'], facing: 1, isCoffeeSpot: true },
+  espresso_front_2:     { x: 65.2, y: 59.6, room: 'lounge',   links: ['espresso_front_1'], facing: 1, isCoffeeSpot: true },
+  lounge_west_1:        { x: 57.8, y: 76.0, room: 'lounge',   links: ['hall_lounge', 'espresso_front_1', 'lounge_west_2'], facing: 1 },
+  lounge_west_2:        { x: 62.2, y: 83.2, room: 'lounge',   links: ['lounge_west_1', 'lounge_deck_south', 'lounge_rug_west'], facing: 1 },
+  lounge_deck_south:    { x: 66.8, y: 87.0, room: 'lounge',   links: ['lounge_west_2', 'lounge_rug_south', 'cat_cushion'], facing: 1 },
+  lounge_rug_west:      { x: 70.6, y: 78.6, room: 'lounge',   links: ['lounge_west_2', 'lounge_north_sofa', 'lounge_rug_south'], facing: 1 },
+  lounge_north_sofa:    { x: 76.0, y: 70.2, room: 'lounge',   links: ['lounge_rug_west', 'sofa_left'], facing: 1 },
+  lounge_rug_south:     { x: 77.2, y: 87.2, room: 'lounge',   links: ['lounge_deck_south', 'lounge_rug_west', 'sofa_front_walk'], facing: -1 },
+  sofa_front_walk:      { x: 80.6, y: 82.6, room: 'lounge',   links: ['lounge_rug_south', 'sofa_front', 'sofa_mid'], facing: -1 },
+
+  // 3 Exclusive Terracotta Sofa Cushions (strictly 1 occupant each, centered squarely on cushions!)
+  sofa_left:            { x: 79.4, y: 71.8, room: 'lounge',   links: ['lounge_north_sofa'], facing: -1, seated: true, onSofa: true },
+  sofa_mid:             { x: 83.2, y: 74.8, room: 'lounge',   links: ['sofa_front_walk'], facing: -1, seated: true, onSofa: true },
+  sofa_front:           { x: 83.8, y: 80.2, room: 'lounge',   links: ['sofa_front_walk'], facing: -1, seated: true, onSofa: true },
+
+  // Studio Cat Mochi's Exclusive Cushion
+  cat_cushion:          { x: 71.6, y: 88.6, room: 'lounge',   links: ['lounge_deck_south'] }
 };
 
-const LOUNGE_SPOTS = ['espresso_left', 'espresso_front', 'monstera_spot', 'deck_south', 'coffee_table', 'sofa_left', 'sofa_mid', 'sofa_front'];
+// 12 exclusive open lounge/corridor spots (more spots than 10 employees -> ZERO double-sitting ever!)
+const EXCLUSIVE_LOUNGE_SPOTS = [
+  'sofa_left',
+  'sofa_mid',
+  'sofa_front',
+  'espresso_front_1',
+  'espresso_front_2',
+  'lounge_west_1',
+  'lounge_west_2',
+  'lounge_deck_south',
+  'lounge_rug_west',
+  'lounge_rug_south',
+  'hall_lounge',
+  'hall_soc'
+];
 
 const WORK_HOLO_MAP = {
   raka:   { glyph: 'TREND', label: 'Scan Tren AI', color: '#8FA368' },
   nadia:  { glyph: 'PLAN',  label: 'Sprint 7 Divisi', color: '#D4683E' },
-  tiara:  { glyph: '9:16',  label: 'Storyboard Veo', color: '#E07A52' },
+  tiara:  { glyph: '9:16',  label: 'Opuscar Film', color: '#E07A52' },
   bima:   { glyph: '7 PNG', label: 'Carousel Brand', color: '#C4552D' },
   kirana: { glyph: '{ }',   label: 'Code Micro-SaaS', color: '#4B8BB2' },
   salsa:  { glyph: 'QC 97', label: 'Audit Desain', color: '#C9953B' },
-  fajar:  { glyph: 'OWASP', label: 'Scan Cyber SOC', color: '#28C78E' },
-  dimas:  { glyph: 'DIFF',  label: 'Security Review', color: '#38B89A' },
+  fajar:  { glyph: 'OWASP', label: 'Blue Team SOC', color: '#28C78E' },
+  dimas:  { glyph: 'DIFF',  label: 'Red/AppSec', color: '#38B89A' },
   ayu:    { glyph: 'Rp59k', label: 'Funnel Lynk.id', color: '#D27750' },
   arif:   { glyph: 'DEAL',  label: 'Outreach UMKM', color: '#4B8A6E' }
 };
 
-// Realistic autonomous multi-agent collaboration & handoff scenarios across the 7 divisions
 const AGENTIC_SCENARIOS = [
-  {
-    from: 'fajar',
-    to: 'tiara',
-    fromLine: 'Tiara! Ada pola CVE Session Cookie baru — cocok buat Pilot Ep.01!',
-    toLine: 'Keren Fajar! Langsung kupasang di Scene 03 storyboard 9:16.',
-    packetLabel: 'CVE Brief',
-    color: '#28C78E'
-  },
-  {
-    from: 'raka',
-    to: 'nadia',
-    fromLine: 'Nadia, sinyal demand micro-tool Security Header naik tajam minggu ini.',
-    toLine: 'Siap Raka! Aku prioritasin ke Kirana & Arif buat jalur cuan.',
-    packetLabel: 'Trend Report',
-    color: '#C4552D'
-  },
-  {
-    from: 'tiara',
-    to: 'bima',
-    fromLine: 'Bima, render frame Kiro Ep.01 beres. Siap buat hook carousel!',
-    toLine: 'Mantap Tiara! Langsung kuracik 7 slide 1080×1350 buat CyberByte ID.',
-    packetLabel: 'Render Frame',
-    color: '#D4683E'
-  },
-  {
-    from: 'ayu',
-    to: 'bima',
-    fromLine: 'Bima, selipin jembatan halus ke Kit Prompt Rp59k di slide 7 ya.',
-    toLine: 'Beres Ayu! Copy CTA-nya udah rapi buat Lynk.id & Gumroad.',
-    packetLabel: 'Offer CTA',
-    color: '#C46E4B'
-  },
-  {
-    from: 'kirana',
-    to: 'salsa',
-    fromLine: 'Salsa, validasi anti-SSRF Header Checker baru naik. Bantu QA ya!',
-    toLine: 'Oke Kirana! Aku jalankan 14 test case & cek kontras UI sekarang.',
-    packetLabel: 'MVP Build',
-    color: '#3B6E8C'
-  },
-  {
-    from: 'arif',
-    to: 'fajar',
-    fromLine: 'Fajar, 3 klinik lokal butuh mini-audit header web secara white-hat.',
-    toLine: 'Kirim daftarnya Arif, kita siapkan laporan risiko 1 halaman gratis.',
-    packetLabel: 'Client Lead',
-    color: '#28C78E'
-  },
-  {
-    from: 'dimas',
-    to: 'kirana',
-    fromLine: 'Kirana, security diff bersih! Tambahin header HSTS ketat satu baris lagi.',
-    toLine: 'Noted Dimas, langsung ku-patch sekarang!',
-    packetLabel: 'Sec Review',
-    color: '#28C78E'
-  }
+  { from: 'fajar', to: 'tiara', fromLine: 'Tiara! Ada pola CVE baru — cocok buat Pilot!', toLine: 'Siap Fajar! Kupasang di storyboard 9:16.', packetLabel: 'CVE Brief', color: '#28C78E' },
+  { from: 'raka', to: 'nadia', fromLine: 'Nadia, sumber primer riset baru sudah terverifikasi.', toLine: 'Oke Raka! Aku skor & teruskan ke Tiara.', packetLabel: 'Research KB', color: '#C4552D' },
+  { from: 'tiara', to: 'bima', fromLine: 'Bima, render 9:16 lulus QC Salsa (-14 LUFS).', toLine: 'Mantap Tiara! Siap racik caption & jadwal.', packetLabel: 'MP4 Master', color: '#D4683E' },
+  { from: 'kirana', to: 'salsa', fromLine: 'Salsa, update Header Checker siap dites QA.', toLine: 'Oke Kirana! Aku cek seluruh edge-case sekarang.', packetLabel: 'MVP Build', color: '#3B6E8C' }
 ];
 
-function findNearestNode(x, y) {
+function findNearestNode(x, y, allowSeats = true) {
   let best = 'hall_center';
   let bestD = Infinity;
   for (const [id, n] of Object.entries(WAYPOINTS)) {
+    if (id === 'cat_cushion') continue;
+    if (!allowSeats && (n.seated || id.startsWith('desk_'))) continue;
     const d = (n.x - x) ** 2 + (n.y - y) ** 2;
     if (d < bestD) {
       bestD = d;
@@ -127,7 +118,7 @@ function findNearestNode(x, y) {
 }
 
 function findPath(startNode, endNode) {
-  if (startNode === endNode) return [WAYPOINTS[endNode]];
+  if (startNode === endNode) return [{ id: endNode, ...WAYPOINTS[endNode] }];
   const queue = [[startNode]];
   const visited = new Set([startNode]);
   while (queue.length) {
@@ -160,19 +151,41 @@ export class OfficeLiveEngine {
     this.mountEl = null;
     this.stageEl = null;
     this.fxLayerEl = null;
-    this.actors = new Map(); // id -> simulation state + DOM refs
+    this.actors = new Map();
+    this.reservedNodes = new Map(); // nodeId -> empId (STRICT capacity = 1, prevents ALL double-sitting!)
     this.mochi = null;
     this.rafId = null;
     this.lastTs = 0;
-    this.autonomousMode = false; // Default: LIVE BACKEND mode (Idle Lounge + Real Backend Jobs; toggle explicitly for SIMULATION)
-    this.scenarioCooldown = 4.5;
+    this.autonomousMode = false; // Default: LIVE BACKEND (Idle Lounge + Real Jobs; toggle for explicit SIMULATION)
+    this.scenarioCooldown = 5.5;
     this.scenarioIdx = 0;
-    this.activeHandoff = null;
     this.roomFilter = 'all';
     this.selectedEmployeeId = 'nadia';
     this.compact = false;
     this.initialized = false;
     this.onAutonomousEvent = null;
+  }
+
+  _releaseReservation(empId) {
+    for (const [nodeId, owner] of this.reservedNodes.entries()) {
+      if (owner === empId) this.reservedNodes.delete(nodeId);
+    }
+  }
+
+  _isNodeFree(nodeId, empId) {
+    const owner = this.reservedNodes.get(nodeId);
+    return !owner || owner === empId;
+  }
+
+  _reserveNode(empId, nodeId) {
+    this._releaseReservation(empId);
+    if (nodeId) this.reservedNodes.set(nodeId, empId);
+  }
+
+  _pickFreeLoungeSpot(empId, excludeNode = null) {
+    const free = EXCLUSIVE_LOUNGE_SPOTS.filter((id) => id !== excludeNode && this._isNodeFree(id, empId));
+    if (!free.length) return excludeNode || 'hall_lounge';
+    return free[Math.floor(Math.random() * free.length)];
   }
 
   initActors(employees, serverStates, studioCat) {
@@ -181,29 +194,36 @@ export class OfficeLiveEngine {
       return;
     }
     this.initialized = true;
+    this.reservedNodes.clear();
 
-    // Default IDLE LOUNGE composition: all idle employees relax naturally in Botanical Coffee Lounge
-    // until a REAL backend job/hook assigns them to their desk (or operator enables explicit SIMULATION).
-    const idleLoungeLayout = [
-      { mode: 'coffee', node: 'espresso_left' },
-      { mode: 'lounge', node: 'sofa_left' },
-      { mode: 'coffee', node: 'espresso_front' },
-      { mode: 'lounge', node: 'sofa_mid' },
-      { mode: 'lounge', node: 'coffee_table' },
-      { mode: 'lounge', node: 'sofa_front' },
-      { mode: 'lounge', node: 'monstera_spot' },
-      { mode: 'lounge', node: 'deck_south' },
-      { mode: 'coffee', node: 'lounge_entry' },
-      { mode: 'lounge', node: 'coffee_table' }
+    // Assign EVERY single employee to a STRICTLY UNIQUE exclusive spot (spread naturally across lounge + atrium!)
+    const initialExclusiveSpots = [
+      'espresso_front_1', // raka
+      'sofa_left',        // nadia
+      'hall_lounge',      // tiara (open sunlit atrium entrance — uncrowded lounge!)
+      'sofa_mid',         // bima
+      'lounge_rug_west',  // kirana
+      'sofa_front',       // salsa
+      'espresso_front_2', // fajar
+      'lounge_west_2',    // dimas
+      'lounge_deck_south',// ayu
+      'hall_soc'          // arif (open central walkway — keeps coffee table 100% clear!)
     ];
 
     employees.forEach((emp, idx) => {
       const serverSt = serverStates[emp.id] || { status: 'idle' };
-      const preset = idleLoungeLayout[idx % idleLoungeLayout.length];
-      const startNodeId = serverSt.status === 'working'
+      const isWorkingNow = serverSt.status === 'working';
+      const startNodeId = isWorkingNow
         ? `desk_${emp.id}`
-        : preset.node;
-      const startPt = WAYPOINTS[startNodeId] || WAYPOINTS.lounge_entry;
+        : initialExclusiveSpots[idx % initialExclusiveSpots.length];
+      const startPt = WAYPOINTS[startNodeId] || WAYPOINTS.hall_lounge;
+      this._reserveNode(emp.id, startNodeId);
+
+      const initialAct = isWorkingNow
+        ? 'hook_work'
+        : startPt.isCoffeeSpot
+        ? 'coffee'
+        : 'lounge';
 
       const actor = {
         emp,
@@ -211,20 +231,23 @@ export class OfficeLiveEngine {
         x: startPt.x,
         y: startPt.y,
         currentNode: startNodeId,
+        targetNode: startNodeId,
         facing: startPt.facing || 1,
         path: [],
-        speed: 9.2 + (idx % 3) * 1.1,
-        walkPhase: idx * 1.3,
-        idlePhase: idx * 0.9,
-        activity: serverSt.status === 'working' ? 'hook_work' : preset.mode,
+        baseSpeed: 5.4 + (idx % 3) * 0.35, // Natural relaxed human walking speed (no frantic ice-skating!)
+        curSpeed: 0,
+        walkPhase: idx * 1.1,
+        idlePhase: idx * 0.85,
+        activity: initialAct,
         nextActivity: null,
-        serverWorking: serverSt.status === 'working',
+        serverWorking: isWorkingNow,
         liveJob: null,
-        attentionState: null, // 'approval' | 'failed' | null
-        taskLabel: serverSt.status === 'working' ? (serverSt.taskLabel || emp.defaultWorkTask) : '',
+        attentionState: null,
+        attentionJob: null,
+        taskLabel: isWorkingNow ? (serverSt.taskLabel || emp.defaultWorkTask) : '',
         bubbleText: '',
         bubbleTimer: 0,
-        stateTimer: 8 + (idx * 2.3) % 12,
+        stateTimer: 10 + ((idx * 3.1) % 14),
         stepFxTimer: 0,
         el: null
       };
@@ -232,7 +255,6 @@ export class OfficeLiveEngine {
       this.actors.set(emp.id, actor);
     });
 
-    // Initialize full-body Studio Cat Mochi
     const startCat = WAYPOINTS.cat_cushion;
     this.mochi = {
       cat: studioCat,
@@ -241,25 +263,36 @@ export class OfficeLiveEngine {
       currentNode: 'cat_cushion',
       facing: -1,
       path: [],
-      speed: 7.4,
+      speed: 4.8,
       walkPhase: 0,
       idlePhase: 0,
-      activity: 'napping', // 'napping' | 'walking' | 'visiting'
-      stateTimer: 5.5,
+      activity: 'napping',
+      stateTimer: 7.5,
       bubbleText: 'Mrrr... Zzz',
-      bubbleTimer: 4.5,
+      bubbleTimer: 4.2,
       el: null
     };
   }
 
-  _routeActor(actor, targetNodeId, arrivalActivity, taskLabel = null) {
-    const startId = findNearestNode(actor.x, actor.y);
+  _routeActor(actor, requestedNodeId, arrivalActivity, taskLabel = null, { urgent = false } = {}) {
+    let targetNodeId = requestedNodeId;
+    // Enforce strict seat lock: if another employee already holds a non-desk spot, pick nearest free spot!
+    if (!targetNodeId.startsWith('desk_') && !this._isNodeFree(targetNodeId, actor.id)) {
+      targetNodeId = this._pickFreeLoungeSpot(actor.id, actor.currentNode);
+      const pt = WAYPOINTS[targetNodeId];
+      arrivalActivity = pt?.isCoffeeSpot ? 'coffee' : 'lounge';
+    }
+
+    this._reserveNode(actor.id, targetNodeId);
+    const startId = WAYPOINTS[actor.currentNode] ? actor.currentNode : findNearestNode(actor.x, actor.y, false);
     const waypoints = findPath(startId, targetNodeId);
+
     actor.path = waypoints;
     actor.targetNode = targetNodeId;
+    actor.targetSpeed = urgent ? 8.2 : actor.baseSpeed;
     actor.activity = 'walking';
     actor.nextActivity = arrivalActivity;
-    if (taskLabel) actor.taskLabel = taskLabel;
+    if (taskLabel !== null) actor.taskLabel = taskLabel;
   }
 
   syncServerStates(serverStates) {
@@ -275,33 +308,33 @@ export class OfficeLiveEngine {
         actor.taskLabel = st.taskLabel || actor.emp.defaultWorkTask;
         const deskId = `desk_${empId}`;
         if (!wasWorking || (actor.activity !== 'hook_work' && actor.targetNode !== deskId)) {
-          actor.speed = 15.5; // Hurry briskly when real Antigravity hook/worker activates!
-          this._routeActor(actor, deskId, 'hook_work', actor.taskLabel);
-          actor.bubbleText = `Siap! OTW meja: ${actor.taskLabel.slice(0, 28)}`;
-          actor.bubbleTimer = 3.2;
+          this._routeActor(actor, deskId, 'hook_work', actor.taskLabel, { urgent: true });
+          // Cap simultaneous hallway speech bubbles at 2 so sprint walks stay clean & cinematic!
+          let activeBubbles = 0;
+          for (const other of this.actors.values()) {
+            if (other.bubbleTimer > 0) activeBubbles++;
+          }
+          if (activeBubbles < 2) {
+            actor.bubbleText = `Menuju meja: ${actor.taskLabel.slice(0, 24)}`;
+            actor.bubbleTimer = 2.6;
+          }
         }
-      } else if (wasWorking && !nowWorking) {
-        actor.speed = 9.8;
-        const loungeSpot = LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
-        this._routeActor(actor, loungeSpot, 'coffee', '');
-        actor.bubbleText = 'Tugas beres! Ngopi dulu di Lounge.';
-        actor.bubbleTimer = 4.2;
+      } else if (wasWorking && !nowWorking && !actor.liveJob) {
+        const spot = this._pickFreeLoungeSpot(empId);
+        const pt = WAYPOINTS[spot];
+        this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : 'lounge', '');
+        actor.bubbleText = 'Tugas beres! Istirahat di Lounge.';
+        actor.bubbleTimer = 3.6;
       }
     }
   }
 
-  /**
-   * Synchronize 2.5D office actors with REAL persistent SQLite Job Queue state (Charter V2 §12).
-   * Active RUNNING/VALIDATING jobs drive desk work; WAITING_APPROVAL & FAILED set clear attention badges.
-   */
   syncBackendJobs(jobSummary) {
     if (!jobSummary) return;
     const activeByEmp = new Map();
     const attentionByEmp = new Map();
 
-    for (const j of jobSummary.activeJobs || []) {
-      activeByEmp.set(j.employee_id, j);
-    }
+    for (const j of jobSummary.activeJobs || []) activeByEmp.set(j.employee_id, j);
     for (const j of jobSummary.waitingApproval || []) {
       if (!attentionByEmp.has(j.employee_id)) attentionByEmp.set(j.employee_id, { kind: 'approval', job: j });
     }
@@ -324,23 +357,19 @@ export class OfficeLiveEngine {
         actor.taskLabel = `${liveJob.stage || liveJob.job_type}`;
         const deskId = `desk_${actor.id}`;
         if (!hadJob || (actor.activity !== 'hook_work' && actor.targetNode !== deskId)) {
-          actor.speed = 15.5;
-          this._routeActor(actor, deskId, 'hook_work', actor.taskLabel);
-          actor.bubbleText = `[${liveJob.job_id.slice(0, 10)}] ${actor.taskLabel.slice(0, 28)}`;
-          actor.bubbleTimer = 3.5;
+          this._routeActor(actor, deskId, 'hook_work', actor.taskLabel, { urgent: true });
+          actor.bubbleText = `[${liveJob.job_id.slice(0, 10)}] ${actor.taskLabel.slice(0, 26)}`;
+          actor.bubbleTimer = 3.4;
         }
       } else if (hadJob && !liveJob) {
         actor.serverWorking = false;
-        actor.speed = 9.8;
-        const spot = LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
-        this._routeActor(actor, spot, 'coffee', '');
+        const spot = this._pickFreeLoungeSpot(actor.id);
+        const pt = WAYPOINTS[spot];
+        this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : 'lounge', '');
       }
     }
   }
 
-  /**
-   * Play a real backend SQLite handoff packet animation between two employees!
-   */
   playRealHandoff(handoff) {
     if (!handoff) return;
     const fromActor = this.actors.get(handoff.from_employee);
@@ -349,25 +378,22 @@ export class OfficeLiveEngine {
     this._spawnHandoffPacket(fromActor, toActor, handoff.packet_label || 'Handoff', '#28C78E');
     fromActor.bubbleText = `Kirim ${handoff.packet_label || 'Brief'} → ${toActor.emp.name}`;
     fromActor.bubbleTimer = 3.4;
-    toActor.bubbleText = `Diterima! Siap proses (${handoff.packet_label || 'Task'})`;
+    toActor.bubbleText = `Diterima! (${handoff.packet_label || 'Task'})`;
     toActor.bubbleTimer = 3.6;
   }
 
   setAutonomousMode(enabled) {
     this.autonomousMode = Boolean(enabled);
     if (!this.autonomousMode) {
-      // Send all non-hook employees gently to Botanical Coffee Lounge
-      let i = 0;
       for (const actor of this.actors.values()) {
-        if (!actor.serverWorking) {
-          const spot = LOUNGE_SPOTS[i % LOUNGE_SPOTS.length];
-          this._routeActor(actor, spot, 'lounge', '');
-          i++;
+        if (!actor.serverWorking && !actor.liveJob) {
+          const spot = this._pickFreeLoungeSpot(actor.id);
+          const pt = WAYPOINTS[spot];
+          this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : 'lounge', '');
         }
       }
     } else {
-      // Immediately kick off lively autonomous studio rhythm
-      this.scenarioCooldown = 1.5;
+      this.scenarioCooldown = 2.0;
       for (const id of ['tiara', 'fajar', 'kirana', 'ayu']) {
         const a = this.actors.get(id);
         if (a && !a.serverWorking) {
@@ -382,16 +408,17 @@ export class OfficeLiveEngine {
     if (!actor) return;
     if (destType === 'desk') {
       this._routeActor(actor, `desk_${empId}`, 'auto_work', WORK_HOLO_MAP[empId]?.label || actor.emp.defaultWorkTask);
-      actor.bubbleText = 'Oke, langsung fokus di meja!';
-      actor.bubbleTimer = 3.2;
+      actor.bubbleText = 'Oke, langsung ke meja kerja!';
+      actor.bubbleTimer = 2.8;
     } else if (destType === 'coffee') {
-      this._routeActor(actor, 'espresso_front', 'coffee', '');
-      actor.bubbleText = 'Bikin espresso dulu sebentar~';
-      actor.bubbleTimer = 3.4;
+      const coffeeNode = this._isNodeFree('espresso_front_1', empId) ? 'espresso_front_1' : 'espresso_front_2';
+      this._routeActor(actor, coffeeNode, 'coffee', '');
+      actor.bubbleText = 'Ambil kopi dulu sebentar~';
+      actor.bubbleTimer = 3.0;
     } else if (destType === 'whiteboard') {
-      this._routeActor(actor, 'whiteboard', 'whiteboard', 'Brainstorming strategi');
-      actor.bubbleText = 'Cek peta strategi di whiteboard...';
-      actor.bubbleTimer = 3.6;
+      this._routeActor(actor, 'whiteboard', 'whiteboard', 'Brainstorming');
+      actor.bubbleText = 'Cek papan strategi...';
+      actor.bubbleTimer = 3.2;
     } else if (destType === 'handoff') {
       const sc = AGENTIC_SCENARIOS.find((s) => s.from === empId) || AGENTIC_SCENARIOS[0];
       this._triggerHandoffScenario(sc);
@@ -401,45 +428,43 @@ export class OfficeLiveEngine {
   walkSelectedToPoint(xPct, yPct) {
     const actor = this.actors.get(this.selectedEmployeeId);
     if (!actor || actor.serverWorking) return;
-    const nearest = findNearestNode(xPct, yPct);
+    const nearest = findNearestNode(xPct, yPct, true);
+    const pt = WAYPOINTS[nearest];
     const arrival = nearest.startsWith('desk_')
       ? 'auto_work'
-      : nearest.startsWith('espresso')
+      : pt?.isCoffeeSpot
       ? 'coffee'
       : nearest === 'whiteboard'
       ? 'whiteboard'
       : 'lounge';
     this._routeActor(actor, nearest, arrival);
-    actor.bubbleText = 'Meluncur!';
-    actor.bubbleTimer = 2.0;
   }
 
   petCat() {
     if (!this.mochi) return;
-    const targets = ['cat_cushion', 'coffee_table', 'hall_center', 'creative_aisle', 'soc_door', 'strategy_door'];
+    const targets = ['cat_cushion', 'lounge_deck_south', 'lounge_west_2', 'hall_lounge', 'hall_center'];
     const next = targets[Math.floor(Math.random() * targets.length)];
-    const start = findNearestNode(this.mochi.x, this.mochi.y);
+    const start = WAYPOINTS[this.mochi.currentNode] ? this.mochi.currentNode : 'cat_cushion';
     this.mochi.path = findPath(start, next);
-    this.mochi.targetNode = next;
     this.mochi.activity = 'walking';
-    this.mochi.bubbleText = 'Mrrr~ meow! Patroli studio!';
-    this.mochi.bubbleTimer = 4.2;
+    this.mochi.bubbleText = 'Mrrr~ patroli studio!';
+    this.mochi.bubbleTimer = 3.6;
   }
 
   _triggerHandoffScenario(sc) {
     const sender = this.actors.get(sc.from);
     const receiver = this.actors.get(sc.to);
     if (!sender || !receiver || sender.serverWorking || receiver.serverWorking) return;
-
-    // Make sure receiver is at their desk, and sender physically walks over to receiver's desk!
     const recvDesk = `desk_${receiver.id}`;
     if (receiver.currentNode !== recvDesk) {
       this._routeActor(receiver, recvDesk, 'auto_work', WORK_HOLO_MAP[receiver.id]?.label);
     }
-    this._routeActor(sender, recvDesk, 'handoff_deliver', `Handoff → ${receiver.emp.name}`);
+    // Sender walks to the aisle node right beside receiver's desk (NEVER overlapping on top of receiver's chair!)
+    const adjacentNode = WAYPOINTS[recvDesk]?.links?.[0] || 'hall_center';
+    this._routeActor(sender, adjacentNode, 'handoff_deliver', `Demo → ${receiver.emp.name}`);
     sender.handoffMeta = { scenario: sc, receiverId: receiver.id };
     sender.bubbleText = `Bawa ${sc.packetLabel} ke ${receiver.emp.name}...`;
-    sender.bubbleTimer = 3.2;
+    sender.bubbleTimer = 3.0;
   }
 
   _spawnHandoffPacket(fromActor, toActor, label, color) {
@@ -451,23 +476,12 @@ export class OfficeLiveEngine {
     pkt.style.setProperty('--pkt-color', color || '#C4552D');
     pkt.textContent = label;
     this.fxLayerEl.appendChild(pkt);
-
     requestAnimationFrame(() => {
       pkt.style.left = `${toActor.x}%`;
       pkt.style.top = `${toActor.y - 6}%`;
       pkt.classList.add('arriving');
     });
     setTimeout(() => pkt.remove(), 1450);
-  }
-
-  _spawnFootstep(x, y) {
-    if (!this.fxLayerEl) return;
-    const dot = document.createElement('span');
-    dot.className = 'footstep-ripple';
-    dot.style.left = `${x}%`;
-    dot.style.top = `${y}%`;
-    this.fxLayerEl.appendChild(dot);
-    setTimeout(() => dot.remove(), 650);
   }
 
   getActiveDeskCount() {
@@ -492,7 +506,6 @@ export class OfficeLiveEngine {
     this.fxLayerEl = fxLayer;
     actorsLayer.innerHTML = '';
 
-    // Create persistent DOM node for every full-body 3D clay employee
     for (const actor of this.actors.values()) {
       const holo = WORK_HOLO_MAP[actor.id] || { glyph: 'AI', color: actor.emp.accent };
       const btn = document.createElement('button');
@@ -501,6 +514,7 @@ export class OfficeLiveEngine {
       btn.dataset.selectEmployee = actor.id;
       btn.style.setProperty('--actor-accent', actor.emp.accent);
       btn.style.setProperty('--holo-color', holo.color);
+      // 3-layer articulated walking rig + single clean seated sprite + cozy sofa ceramic mug!
       btn.innerHTML = `
         <div class="living-bubble hidden" data-bubble></div>
         <div class="living-work-tag hidden" data-work-tag>
@@ -516,7 +530,13 @@ export class OfficeLiveEngine {
         <div class="actor-floor-ring" data-ring></div>
         <div class="actor-ground-shadow" data-shadow></div>
         <div class="sprite-rig" data-rig>
-          <img class="sprite-img" src="/assets/sprites/${actor.id}.png" alt="${escapeHtml(actor.emp.name)}" draggable="false" />
+          <img class="sprite-img sprite-single" src="/assets/sprites/${actor.id}.png" alt="${escapeHtml(actor.emp.name)}" draggable="false" />
+          <div class="walk-rig hidden" data-walk-rig>
+            <img class="walk-part walk-leg-l" src="/assets/sprites/${actor.id}.png" alt="" draggable="false" />
+            <img class="walk-part walk-leg-r" src="/assets/sprites/${actor.id}.png" alt="" draggable="false" />
+            <img class="walk-part walk-upper" src="/assets/sprites/${actor.id}.png" alt="" draggable="false" />
+          </div>
+          <span class="sofa-mug hidden" data-sofa-mug aria-hidden="true"></span>
         </div>
         <span class="living-nameplate" data-nameplate>${escapeHtml(actor.emp.name)}</span>
       `;
@@ -529,13 +549,17 @@ export class OfficeLiveEngine {
         holo: btn.querySelector('[data-holo]'),
         steam: btn.querySelector('[data-steam]'),
         rig: btn.querySelector('[data-rig]'),
-        img: btn.querySelector('.sprite-img'),
+        img: btn.querySelector('.sprite-single'),
+        walkRig: btn.querySelector('[data-walk-rig]'),
+        legL: btn.querySelector('.walk-leg-l'),
+        legR: btn.querySelector('.walk-leg-r'),
+        upper: btn.querySelector('.walk-upper'),
+        sofaMug: btn.querySelector('[data-sofa-mug]'),
         shadow: btn.querySelector('[data-shadow]')
       };
       actor.currentSpriteMode = 'stand';
     }
 
-    // Create persistent DOM node for full-body Studio Cat Mochi
     if (this.mochi) {
       const catBtn = document.createElement('button');
       catBtn.type = 'button';
@@ -591,20 +615,18 @@ export class OfficeLiveEngine {
   }
 
   _stepSimulation(dt) {
-    // 1. Periodic autonomous cross-division agentic handoff scenario
     if (this.autonomousMode) {
       this.scenarioCooldown -= dt;
       if (this.scenarioCooldown <= 0) {
         const sc = AGENTIC_SCENARIOS[this.scenarioIdx % AGENTIC_SCENARIOS.length];
         this.scenarioIdx++;
         this._triggerHandoffScenario(sc);
-        this.scenarioCooldown = 14 + Math.random() * 8;
+        this.scenarioCooldown = 16 + Math.random() * 8;
       }
     }
 
-    // 2. Step each of the 10 employees
     for (const actor of this.actors.values()) {
-      actor.idlePhase += dt * 2.8;
+      actor.idlePhase += dt * 2.2;
       if (actor.bubbleTimer > 0) {
         actor.bubbleTimer = Math.max(0, actor.bubbleTimer - dt);
         if (actor.bubbleTimer === 0) actor.bubbleText = '';
@@ -616,15 +638,16 @@ export class OfficeLiveEngine {
         const dy = nextPt.y - actor.y;
         const dist = Math.hypot(dx, dy);
 
-        if (Math.abs(dx) > 0.3) actor.facing = dx >= 0 ? 1 : -1;
-        actor.walkPhase += dt * (actor.serverWorking ? 14 : 11);
-        actor.stepFxTimer -= dt;
-        if (actor.stepFxTimer <= 0) {
-          this._spawnFootstep(actor.x, actor.y);
-          actor.stepFxTimer = 0.34;
-        }
+        // Smooth facing with hysteresis (prevents jarring rapid left/right snapping)
+        if (Math.abs(dx) > 0.6) actor.facing = dx >= 0 ? 1 : -1;
 
-        const step = actor.speed * dt;
+        // Smooth human ease-in / ease-out velocity
+        const isLastLeg = actor.path.length === 1;
+        const desiredSpd = isLastLeg && dist < 3.5 ? Math.max(2.2, (dist / 3.5) * (actor.targetSpeed || actor.baseSpeed)) : (actor.targetSpeed || actor.baseSpeed);
+        actor.curSpeed += (desiredSpd - actor.curSpeed) * Math.min(1, dt * 7);
+        actor.walkPhase += dt * (actor.curSpeed * 1.45);
+
+        const step = actor.curSpeed * dt;
         if (dist <= step) {
           actor.x = nextPt.x;
           actor.y = nextPt.y;
@@ -632,48 +655,31 @@ export class OfficeLiveEngine {
           actor.path.shift();
 
           if (actor.path.length === 0) {
-            // Arrived at destination!
+            actor.curSpeed = 0;
             if (nextPt.facing) actor.facing = nextPt.facing;
             if (actor.nextActivity === 'handoff_deliver' && actor.handoffMeta) {
               const { scenario, receiverId } = actor.handoffMeta;
               const recv = this.actors.get(receiverId);
               actor.activity = 'chatting';
-              actor.stateTimer = 5.4;
+              actor.stateTimer = 5.5;
               actor.bubbleText = scenario.fromLine;
               actor.bubbleTimer = 3.2;
               if (recv) {
                 actor.facing = recv.x >= actor.x ? 1 : -1;
-                recv.facing = actor.x >= recv.x ? 1 : -1;
                 this._spawnHandoffPacket(actor, recv, scenario.packetLabel, scenario.color);
                 setTimeout(() => {
                   if (recv) {
                     recv.bubbleText = scenario.toLine;
-                    recv.bubbleTimer = 3.4;
-                    if (!recv.serverWorking) {
-                      recv.activity = 'auto_work';
-                      recv.taskLabel = WORK_HOLO_MAP[recv.id]?.label || recv.emp.defaultWorkTask;
-                      recv.stateTimer = 18;
-                    }
+                    recv.bubbleTimer = 3.2;
                   }
-                }, 1700);
-                if (this.onAutonomousEvent) {
-                  this.onAutonomousEvent({
-                    from: actor.emp.name,
-                    to: recv.emp.name,
-                    packet: scenario.packetLabel,
-                    line: scenario.fromLine
-                  });
-                }
+                }, 1500);
               }
               actor.handoffMeta = null;
             } else {
               actor.activity = actor.nextActivity || (actor.serverWorking ? 'hook_work' : 'lounge');
-              actor.stateTimer = actor.activity === 'auto_work' ? 14 + Math.random() * 12 : 7 + Math.random() * 8;
+              actor.stateTimer = actor.activity === 'auto_work' ? 16 + Math.random() * 12 : 11 + Math.random() * 12;
               if (actor.activity === 'coffee') {
                 actor.bubbleText = actor.emp.idleBubbles[Math.floor(Math.random() * actor.emp.idleBubbles.length)];
-                actor.bubbleTimer = 4.2;
-              } else if (actor.activity === 'whiteboard') {
-                actor.bubbleText = 'Memetakan peluang cuan minggu ini...';
                 actor.bubbleTimer = 4.0;
               }
             }
@@ -683,58 +689,42 @@ export class OfficeLiveEngine {
           actor.y += (dy / dist) * step;
         }
       } else if (!actor.serverWorking && !this.autonomousMode) {
-        // IDLE LOUNGE natural ambient behavior (alive in Botanical Coffee Lounge, NEVER faking desk work!)
+        // IDLE LOUNGE natural relaxed behavior — ONLY moves to STRICTLY FREE lounge spots!
         actor.stateTimer -= dt;
         if (actor.stateTimer <= 0) {
           const roll = Math.random();
-          if (roll < 0.45) {
-            const nextSpot = LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
-            this._routeActor(actor, nextSpot, nextSpot.startsWith('espresso') ? 'coffee' : 'lounge', '');
+          if (roll < 0.32) {
+            const nextSpot = this._pickFreeLoungeSpot(actor.id, actor.currentNode);
+            const pt = WAYPOINTS[nextSpot];
+            this._routeActor(actor, nextSpot, pt?.isCoffeeSpot ? 'coffee' : 'lounge', '');
           } else {
-            actor.stateTimer = 10 + Math.random() * 10;
+            actor.stateTimer = 11 + Math.random() * 12;
             actor.bubbleText = actor.emp.idleBubbles[Math.floor(Math.random() * actor.emp.idleBubbles.length)];
-            actor.bubbleTimer = 4.2;
+            actor.bubbleTimer = 4.0;
           }
         }
       } else if (!actor.serverWorking && this.autonomousMode) {
-        // Autonomous FSM transitions when not locked by a real Antigravity hook/worker
         actor.stateTimer -= dt;
         if (actor.stateTimer <= 0) {
-          const roll = Math.random();
           if (actor.activity === 'auto_work') {
-            // Take a coffee break or stroll to lounge / whiteboard
-            if (roll < 0.55) {
-              const spot = Math.random() < 0.45 ? 'espresso_front' : LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
-              this._routeActor(actor, spot, spot.startsWith('espresso') ? 'coffee' : 'lounge', '');
-            } else if (roll < 0.72 && ['raka', 'nadia', 'ayu', 'arif'].includes(actor.id)) {
-              this._routeActor(actor, 'whiteboard', 'whiteboard', 'Brainstorming');
-            } else {
-              // Stay focused at desk with a fresh micro-thought
-              actor.stateTimer = 11 + Math.random() * 9;
-              actor.bubbleText = `Progres ${WORK_HOLO_MAP[actor.id]?.label || 'divisi'} lancar!`;
-              actor.bubbleTimer = 3.0;
-            }
+            const spot = this._pickFreeLoungeSpot(actor.id);
+            const pt = WAYPOINTS[spot];
+            this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : 'lounge', '');
+          } else if (Math.random() < 0.5) {
+            this._routeActor(actor, `desk_${actor.id}`, 'auto_work', WORK_HOLO_MAP[actor.id]?.label);
           } else {
-            // Currently in lounge/coffee/chatting/whiteboard -> return to desk OR move to another lounge spot
-            if (roll < 0.52) {
-              this._routeActor(actor, `desk_${actor.id}`, 'auto_work', WORK_HOLO_MAP[actor.id]?.label || actor.emp.defaultWorkTask);
-            } else if (roll < 0.8) {
-              const nextSpot = LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
-              this._routeActor(actor, nextSpot, nextSpot.startsWith('espresso') ? 'coffee' : 'lounge', '');
-            } else {
-              actor.stateTimer = 6 + Math.random() * 6;
-              actor.bubbleText = actor.emp.idleBubbles[Math.floor(Math.random() * actor.emp.idleBubbles.length)];
-              actor.bubbleTimer = 4.0;
-            }
+            const spot = this._pickFreeLoungeSpot(actor.id, actor.currentNode);
+            const pt = WAYPOINTS[spot];
+            this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : 'lounge', '');
           }
         }
       }
     }
 
-    // 3. Step Studio Cat Mochi
+    // Step Studio Cat Mochi
     if (this.mochi) {
       const m = this.mochi;
-      m.idlePhase += dt * 3.4;
+      m.idlePhase += dt * 3.0;
       if (m.bubbleTimer > 0) {
         m.bubbleTimer = Math.max(0, m.bubbleTimer - dt);
         if (m.bubbleTimer === 0) m.bubbleText = '';
@@ -744,8 +734,8 @@ export class OfficeLiveEngine {
         const dx = nextPt.x - m.x;
         const dy = nextPt.y - m.y;
         const dist = Math.hypot(dx, dy);
-        if (Math.abs(dx) > 0.25) m.facing = dx >= 0 ? 1 : -1;
-        m.walkPhase += dt * 15;
+        if (Math.abs(dx) > 0.3) m.facing = dx >= 0 ? 1 : -1;
+        m.walkPhase += dt * 11;
         const step = m.speed * dt;
         if (dist <= step) {
           m.x = nextPt.x;
@@ -754,9 +744,9 @@ export class OfficeLiveEngine {
           m.path.shift();
           if (m.path.length === 0) {
             m.activity = m.currentNode === 'cat_cushion' ? 'napping' : 'visiting';
-            m.stateTimer = 8 + Math.random() * 8;
-            m.bubbleText = m.currentNode === 'cat_cushion' ? 'Mrrr... Zzz di bantal terakota' : 'Meow~ ngecek kerjaan tim!';
-            m.bubbleTimer = 4.0;
+            m.stateTimer = 10 + Math.random() * 10;
+            m.bubbleText = m.currentNode === 'cat_cushion' ? 'Mrrr... Zzz' : 'Meow~';
+            m.bubbleTimer = 3.5;
           }
         } else {
           m.x += (dx / dist) * step;
@@ -765,9 +755,9 @@ export class OfficeLiveEngine {
       } else {
         m.stateTimer -= dt;
         if (m.stateTimer <= 0) {
-          const spots = ['cat_cushion', 'cat_cushion', 'coffee_table', 'hall_center', 'creative_aisle', 'soc_door', 'strategy_door'];
+          const spots = ['cat_cushion', 'cat_cushion', 'lounge_deck_south', 'lounge_west_2', 'hall_lounge'];
           const pick = spots[Math.floor(Math.random() * spots.length)];
-          const start = findNearestNode(m.x, m.y);
+          const start = WAYPOINTS[m.currentNode] ? m.currentNode : 'cat_cushion';
           m.path = findPath(start, pick);
           m.activity = 'walking';
         }
@@ -785,15 +775,27 @@ export class OfficeLiveEngine {
 
       const isWalking = actor.activity === 'walking';
       const isWorking = actor.serverWorking || actor.activity === 'auto_work' || actor.activity === 'hook_work';
-      const isCoffee = actor.activity === 'coffee';
       const curNodeObj = WAYPOINTS[actor.currentNode];
+      const isOnSofa = !isWalking && Boolean(curNodeObj?.onSofa);
       const isSeatedPose = !isWalking && (isWorking || Boolean(curNodeObj?.seated));
       const isBehindDesk = isSeatedPose && Boolean(curNodeObj?.behindDesk);
-      const curRoom = WAYPOINTS[findNearestNode(actor.x, actor.y)]?.room || 'all';
+      const isCoffee = !isWalking && (actor.activity === 'coffee' || isOnSofa);
+      const curRoom = WAYPOINTS[findNearestNode(actor.x, actor.y, true)]?.room || 'all';
       const dimmed = !this.compact && this.roomFilter !== 'all' && curRoom !== 'all' && curRoom !== this.roomFilter;
       const selected = !this.compact && this.selectedEmployeeId === actor.id;
 
-      // Dynamically swap between TRUE Seated 3D sprite (<id>-sit.png) & Standing/Walking sprite (<id>.png)
+      // Isometric depth perspective scale: people at the back wall are naturally smaller than foreground!
+      const depthScale = 0.84 + (actor.y / 100) * 0.24;
+
+      // Toggle articulated 3-part walking rig vs clean standing/seated sprite
+      if (r.walkRig && r.img) {
+        r.walkRig.classList.toggle('hidden', !isWalking);
+        r.img.classList.toggle('hidden', isWalking);
+      }
+      if (r.sofaMug) {
+        r.sofaMug.classList.toggle('hidden', !isOnSofa);
+      }
+
       const desiredSpriteMode = isSeatedPose ? 'sit' : 'stand';
       if (actor.currentSpriteMode !== desiredSpriteMode && r.img) {
         actor.currentSpriteMode = desiredSpriteMode;
@@ -802,13 +804,13 @@ export class OfficeLiveEngine {
           : `/assets/sprites/${actor.id}.png`;
       }
 
-      // Exact isometric depth-sorted position
       btn.style.left = `${actor.x.toFixed(2)}%`;
       btn.style.top = `${actor.y.toFixed(2)}%`;
       btn.style.zIndex = String(selected ? 950 : Math.round(actor.y * 10));
 
       btn.classList.toggle('is-walking', isWalking);
       btn.classList.toggle('is-seated', isSeatedPose);
+      btn.classList.toggle('on-sofa', isOnSofa);
       btn.classList.toggle('behind-desk', isBehindDesk);
       btn.classList.toggle('is-working', isWorking);
       btn.classList.toggle('is-hook-live', actor.serverWorking);
@@ -818,48 +820,53 @@ export class OfficeLiveEngine {
       btn.classList.toggle('dimmed', dimmed);
       btn.classList.toggle('selected', selected);
 
-      // Natural human kinematics: calm breathing, realistic typing bursts (NOT metronome cardboard rocking!)
+      // Seated & standing sprites natively face LEFT (-1); flip horizontally when facing RIGHT (+1)
       const flipX = -actor.facing;
-      let tx = 0;
       let ty = 0;
       let rot = 0;
-      let skewX = 0;
-      let sx = flipX;
       let sy = 1;
-      let shadowScale = 1;
+      let shadowScale = depthScale;
 
       if (isWalking) {
-        // Restrained natural human stride (gentle lift, subtle lean, zero cartoon pendulum wobble)
-        const hop = Math.abs(Math.sin(actor.walkPhase));
+        // Articulated bipedal stride: opposing hip-pivoted legs + subtle head/torso bob!
         const stride = Math.sin(actor.walkPhase);
-        ty = -hop * 2.6;
-        rot = stride * 1.45 + actor.facing * 1.2;
-        skewX = stride * 1.2;
-        sy = 1 + (hop - 0.5) * 0.025;
-        sx = flipX;
-        shadowScale = 1 - hop * 0.14;
+        const bob = Math.abs(Math.cos(actor.walkPhase));
+        ty = -bob * 1.1;
+        rot = actor.facing * 0.8;
+        if (r.legL && r.legR && r.upper) {
+          const swing = stride * 12;
+          r.legL.style.transform = `rotate(${swing.toFixed(1)}deg) translateY(${Math.min(0, stride * 1.4).toFixed(1)}px)`;
+          r.legR.style.transform = `rotate(${(-swing).toFixed(1)}deg) translateY(${Math.min(0, -stride * 1.4).toFixed(1)}px)`;
+          r.upper.style.transform = `rotate(${(stride * -1.4).toFixed(2)}deg) translateY(${(-bob * 0.8).toFixed(2)}px)`;
+        }
+        shadowScale = depthScale * (0.94 + bob * 0.08);
+      } else if (isOnSofa) {
+        // Relaxed lounge sofa lean-back holding warm coffee cup!
+        const breath = Math.sin(actor.idlePhase * 0.55);
+        ty = breath * 0.45;
+        rot = -2.2 * flipX;
+        sy = 1 + breath * 0.008;
+        shadowScale = 0.01; // legs tucked inside sofa cushion
       } else if (isSeatedPose) {
-        // Natural human seated rhythm: steady calm reading alternating with realistic subtle typing bursts
-        const breath = Math.sin(actor.idlePhase * 0.65);
-        const burstCycle = Math.sin(actor.idlePhase * 0.25); // alternates typing vs reading pause
-        const isTypingBurst = isWorking && burstCycle > 0.1;
-        const typeMicro = isTypingBurst ? Math.sin(actor.idlePhase * 6.5) * 0.45 : 0;
-        ty = breath * 0.55 + Math.abs(typeMicro) * 0.4;
-        rot = isTypingBurst ? typeMicro * 0.45 : breath * 0.35;
-        sy = 1 + breath * 0.01;
-        shadowScale = isBehindDesk ? 0.01 : 0.84;
-      } else {
-        // Relaxed natural standing weight-shift (espresso bar, whiteboard, chat)
         const breath = Math.sin(actor.idlePhase * 0.6);
-        ty = -breath * 0.65;
-        rot = actor.activity === 'chatting' ? Math.sin(actor.idlePhase * 1.4) * 1.1 : breath * 0.45;
-        sy = 1 + breath * 0.009;
+        const isTyping = isWorking && Math.sin(actor.idlePhase * 0.28) > 0.05;
+        const typeMicro = isTyping ? Math.sin(actor.idlePhase * 5.8) * 0.35 : 0;
+        ty = breath * 0.45 + Math.abs(typeMicro) * 0.3;
+        rot = isTyping ? typeMicro * 0.4 : breath * 0.25;
+        sy = 1 + breath * 0.008;
+        shadowScale = isBehindDesk ? 0.01 : depthScale * 0.78;
+      } else {
+        const breath = Math.sin(actor.idlePhase * 0.55);
+        ty = -breath * 0.45;
+        rot = breath * 0.35;
+        sy = 1 + breath * 0.007;
       }
 
-      r.rig.style.transform = `translate3d(${tx}px, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) skewX(${skewX.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${sy.toFixed(3)})`;
+      const sx = flipX * depthScale;
+      const finalSy = sy * depthScale;
+      r.rig.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${sx.toFixed(3)}, ${finalSy.toFixed(3)})`;
       r.shadow.style.transform = `translateX(-50%) scale(${shadowScale.toFixed(2)})`;
 
-      // Floating holographic monitor work tag & live status badge
       r.holo.classList.toggle('hidden', !isWorking);
       r.steam.classList.toggle('hidden', !isCoffee);
 
@@ -888,10 +895,9 @@ export class OfficeLiveEngine {
       }
     }
 
-    // Render full-body Studio Cat Mochi
     if (this.mochi && this.mochi.el) {
       const m = this.mochi;
-      const curRoom = WAYPOINTS[findNearestNode(m.x, m.y)]?.room || 'lounge';
+      const curRoom = WAYPOINTS[findNearestNode(m.x, m.y, true)]?.room || 'lounge';
       const dimmed = !this.compact && this.roomFilter !== 'all' && curRoom !== 'all' && curRoom !== this.roomFilter;
       m.el.style.left = `${m.x.toFixed(2)}%`;
       m.el.style.top = `${m.y.toFixed(2)}%`;
@@ -905,19 +911,17 @@ export class OfficeLiveEngine {
       }
       m.el.classList.toggle('is-napping', m.activity === 'napping');
 
-      let ty = 0;
-      let rot = 0;
-      let sy = 1;
+      const depthS = 0.85 + (m.y / 100) * 0.2;
+      let ty = 0, rot = 0, sy = 1;
       if (m.activity === 'walking') {
         const hop = Math.abs(Math.sin(m.walkPhase));
-        ty = -hop * 4.5;
-        rot = Math.sin(m.walkPhase) * 5;
+        ty = -hop * 2.2;
+        rot = Math.sin(m.walkPhase) * 3.2;
       } else if (m.activity === 'napping') {
-        const purr = Math.sin(m.idlePhase * 0.85);
-        sy = 1 + purr * 0.032;
+        sy = 1 + Math.sin(m.idlePhase * 0.85) * 0.025;
         ty = 1;
       }
-      m.refs.rig.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${-m.facing}, ${sy.toFixed(3)})`;
+      m.refs.rig.style.transform = `translate3d(0, ${ty.toFixed(2)}px, 0) rotate(${rot.toFixed(2)}deg) scale(${(-m.facing * depthS).toFixed(3)}, ${(sy * depthS).toFixed(3)})`;
       if (m.bubbleText) {
         m.refs.bubble.textContent = m.bubbleText;
         m.refs.bubble.classList.remove('hidden');
@@ -934,7 +938,7 @@ export class OfficeLiveEngine {
     const labelMap = {
       hook_work: a.liveJob ? `LIVE JOB (${a.liveJob.job_id.slice(0, 10)})` : 'LIVE Antigravity di Meja',
       auto_work: 'SIMULATION — Meja Kerja',
-      walking: 'Sedang Berjalan di Koridor',
+      walking: 'Berjalan di Koridor',
       coffee: 'IDLE LOUNGE — Espresso Bar',
       chatting: 'Diskusi / Handoff',
       whiteboard: 'SIMULATION — Whiteboard',
