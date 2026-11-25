@@ -3065,3 +3065,248 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .living-actor.has-error-badge .work-live-dot {
   background: #EF4444;
 }
+
+
+/* === Safe Zone TikTok / Reels Overlay on Opuscar 9:16 Video Player === */
+.opuscar-video-frame {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.video-safezone-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  z-index: 4;
+}
+.opuscar-video-frame.show-safezone .video-safezone-overlay {
+  opacity: 1;
+}
+.video-safezone-overlay .sz-top {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 14%;
+  background: rgba(239, 68, 68, 0.24);
+  border-bottom: 1.5px dashed rgba(248, 113, 113, 0.92);
+  color: #FEE2E2;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.video-safezone-overlay .sz-right {
+  position: absolute;
+  top: 40%; right: 0; bottom: 24%;
+  width: 18%;
+  background: rgba(245, 158, 11, 0.24);
+  border-left: 1.5px dashed rgba(251, 191, 36, 0.92);
+  color: #FEF3C7;
+  font-size: 8.5px;
+  font-weight: 700;
+  writing-mode: vertical-rl;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+.video-safezone-overlay .sz-bottom {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 24%;
+  background: rgba(239, 68, 68, 0.24);
+  border-top: 1.5px dashed rgba(248, 113, 113, 0.92);
+  color: #FEE2E2;
+  font-size: 9px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+/* === Cyber SOC Authorized Bug Bounty & White-Hat Workbench (YesWeHack / HackerOne / UMKM) === */
+.soc-workbench {
+  background: linear-gradient(155deg, #0D161E 0%, #111F2A 100%);
+  border: 1px solid rgba(40, 199, 142, 0.28);
+  border-radius: 18px;
+  padding: 18px;
+  margin-bottom: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  color: var(--soc-ink);
+  box-shadow: 0 14px 36px rgba(8, 14, 20, 0.22);
+}
+.soc-wb-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.soc-wb-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: 12px;
+}
+.soc-subcard {
+  background: rgba(14, 24, 33, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  border-radius: 13px;
+  padding: 13px 14px;
+}
+.soc-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--soc-emerald);
+}
+.soc-input {
+  background: rgba(7, 13, 19, 0.85) !important;
+  border-color: rgba(148, 163, 184, 0.24) !important;
+  color: #F1F5F9 !important;
+}
+.soc-input::placeholder {
+  color: #64748B;
+}
+.soc-scope-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.soc-scope-pill.in {
+  background: rgba(40, 199, 142, 0.16);
+  color: #34D399;
+  border: 1px solid rgba(40, 199, 142, 0.42);
+}
+.soc-scope-pill.out {
+  background: rgba(239, 68, 68, 0.16);
+  color: #FCA5A5;
+  border: 1px solid rgba(239, 68, 68, 0.42);
+}
+.cvss-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px 10px;
+}
+.cvss-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cvss-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--soc-muted);
+  text-transform: uppercase;
+}
+.cvss-btns {
+  display: flex;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.cvss-btn {
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(255, 255, 255, 0.04);
+  color: #CBD5E1;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 140ms ease;
+}
+.cvss-btn:hover {
+  border-color: rgba(40, 199, 142, 0.55);
+  color: #FFF;
+}
+.cvss-btn.active {
+  background: rgba(40, 199, 142, 0.24);
+  border-color: #28C78E;
+  color: #6EE7B7;
+}
+.soc-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(255, 255, 255, 0.025);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.soc-check-row:hover {
+  border-color: rgba(40, 199, 142, 0.4);
+  background: rgba(40, 199, 142, 0.06);
+}
+.soc-mini-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #CBD5E1;
+}
+
+/* === Enhanced Villa Senja/Malam Lantern Glows (Pergola + Meeting Loft + Masjid + SOC) === */
+.pergola-lantern-glow {
+  position: absolute;
+  left: 50.2%;
+  top: 7.2%;
+  width: 11%;
+  height: 11%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 224, 118, 0.42) 0%, rgba(254, 224, 118, 0) 70%);
+  opacity: 0.45;
+  animation: lanternBreath 3.6s ease-in-out infinite;
+}
+.loft-lamp-glow {
+  position: absolute;
+  left: 24%;
+  top: 25%;
+  width: 16%;
+  height: 14%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 210, 120, 0.34) 0%, rgba(255, 210, 120, 0) 70%);
+  opacity: 0.35;
+  animation: lanternBreath 4.4s ease-in-out infinite;
+}
+.office-camera.mode-senja .pergola-lantern-glow,
+.office-camera.mode-senja .loft-lamp-glow,
+.office-camera.mode-senja .masjid-lantern-glow {
+  opacity: 0.9;
+  filter: brightness(1.25);
+}
+.office-camera.mode-malam .pergola-lantern-glow,
+.office-camera.mode-malam .loft-lamp-glow,
+.office-camera.mode-malam .masjid-lantern-glow {
+  opacity: 1;
+  filter: brightness(1.6) saturate(1.25);
+}
+.office-camera.mode-malam .soc-pulse-glow {
+  opacity: 1;
+  background: radial-gradient(circle, rgba(40, 199, 142, 0.44) 0%, rgba(40, 199, 142, 0) 70%);
+}
+
+/* === Clean Showcase Mode for Personal Brand Content Recording === */
+.office-workspace.showcase-mode {
+  grid-template-columns: 1fr !important;
+  max-width: 1320px;
+  margin: 0 auto;
+}
+body.showcase-clean .topbar {
+  opacity: 0.92;
+}

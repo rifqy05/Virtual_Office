@@ -222,7 +222,14 @@ function renderOpuscarStudioPanel(item, ctx) {
           ? `
         <div class="opuscar-result-grid">
           <div style="max-width:270px;width:100%;">
-            <video controls playsinline preload="metadata" poster="${film.posterUrl || ''}" src="${film.videoUrl}" style="width:100%;aspect-ratio:9/16;border-radius:14px;background:#090D12;border:2px solid var(--border-strong);object-fit:cover;"></video>
+            <div class="opuscar-video-frame ${ctx?.showVideoSafeZone ? 'show-safezone' : ''}">
+              <video controls playsinline preload="metadata" poster="${film.posterUrl || ''}" src="${film.videoUrl}" style="width:100%;aspect-ratio:9/16;border-radius:14px;background:#090D12;border:2px solid var(--border-strong);object-fit:cover;display:block;"></video>
+              <div class="video-safezone-overlay" aria-hidden="true">
+                <span class="sz-top">Area Status &amp; Tab TikTok/Reels (Hindari Teks)</span>
+                <span class="sz-right">Like / Komen / Share</span>
+                <span class="sz-bottom">Area Caption &amp; Audio TikTok/Reels</span>
+              </div>
+            </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:10px;min-width:0;flex:1;">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
@@ -257,8 +264,11 @@ function renderOpuscarStudioPanel(item, ctx) {
             </div>
 
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a class="btn btn-sage btn-sm" href="${film.videoUrl}" download="${item.id}-${film.styleSlug}-1080x1920.mp4">Unduh Film Opuscar .MP4</a>
-              ${film.srtUrl ? `<a class="btn btn-secondary btn-sm" href="${film.srtUrl}" download="${item.id}-${film.styleSlug}.srt">Unduh Subtitle .SRT</a>` : ''}
+              <a class="btn btn-primary btn-sm" href="/api/export/pack/${encodeURIComponent(item.id)}" download="${item.id}-upload-pack.zip">${icon('layers')} Unduh Paket Siap Upload (.ZIP)</a>
+              <a class="btn btn-sage btn-sm" href="${film.videoUrl}" download="${item.id}-${film.styleSlug}-1080x1920.mp4">Unduh .MP4</a>
+              ${film.srtUrl ? `<a class="btn btn-secondary btn-sm" href="${film.srtUrl}" download="${item.id}-${film.styleSlug}.srt">Unduh .SRT</a>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-text="${escapeHtml(item.captions?.igTiktok || `${item.script?.hook || item.title}\n\n${item.script?.body || ''}\n\n${item.script?.cta || ''}`)}">${icon('copy')} Salin Caption</button>
+              <button type="button" class="btn ${ctx?.showVideoSafeZone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-toggle-video-safezone>Safe Zone TikTok/Reels</button>
             </div>
           </div>
         </div>
@@ -386,7 +396,10 @@ function renderDomainSpecificBlocks(item, isCyber, ctx) {
       <section style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
           <h3 class="panel-title">Blueprint Monetisasi &amp; Penawaran Bisnis</h3>
-          <button type="button" class="btn btn-sage btn-sm" data-export-sales="${item.id}">${icon('check')} Ekspor Sales Page ke Drive D:</button>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a class="btn btn-primary btn-sm" href="/api/export/pack/${encodeURIComponent(item.id)}" download="${item.id}-bundle-lynk-id.zip">${icon('layers')} Unduh Bundle Produk PDF + Cover (.ZIP)</a>
+            <button type="button" class="btn btn-sage btn-sm" data-export-sales="${item.id}">${icon('check')} Ekspor Sales Page ke Drive D:</button>
+          </div>
         </div>
         <div class="script-grid">
           <div class="script-block">
@@ -616,11 +629,18 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
                 }
               </div>
             </div>
-            ${
-              activeItem.carousel?.outputDir
-                ? `<span class="mono" style="font-size:11px;color:var(--accent-sage);">${escapeHtml(activeItem.carousel.outputDir)}</span>`
-                : ''
-            }
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              ${
+                slides.length
+                  ? `<a class="btn btn-primary btn-sm" href="/api/export/pack/${encodeURIComponent(activeItem.id)}" download="${activeItem.id}-carousel-pack.zip">${icon('layers')} Unduh Paket 7 Slide + Caption (.ZIP)</a>`
+                  : ''
+              }
+              ${
+                activeItem.carousel?.outputDir
+                  ? `<span class="mono" style="font-size:11px;color:var(--accent-sage);">${escapeHtml(activeItem.carousel.outputDir)}</span>`
+                  : ''
+              }
+            </div>
           </div>
 
           ${

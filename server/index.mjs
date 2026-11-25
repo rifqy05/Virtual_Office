@@ -17,6 +17,16 @@ import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
 import { evaluateContentIntelligence, DEFAULT_SCORING_CONFIG } from './contentIntelligence.mjs';
 import { registerProductionHandlers } from './productionOrchestrator.mjs';
 import { listCuratedSkills, loadSkillContent, classifySecurityOperation } from './skillRegistry.mjs';
+import { buildReadyPackForItem } from './exportPackager.mjs';
+import {
+  loadBugBountyWorkspace,
+  upsertProgram,
+  toggleChecklistItem,
+  checkScopeCompliance,
+  calculateCvss31,
+  runPassiveBugBountyInspect,
+  generateSecurityAuditPdf
+} from './bugBountyToolkit.mjs';
 
 const PORT = Number(process.env.HQ_PORT || 4173);
 const HOST = '127.0.0.1';
@@ -167,6 +177,7 @@ wss.on('connection', (ws) => {
         handoffs: jobQueue.listHandoffs(20),
         knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
         officeLayout: loadOfficeLayout(),
+        bugBountyWorkspace: loadBugBountyWorkspace(),
         telemetry: getSystemTelemetry()
       }
     })
@@ -192,6 +203,7 @@ app.get('/api/bootstrap', (_req, res) => {
     handoffs: jobQueue.listHandoffs(20),
     knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
     officeLayout: loadOfficeLayout(),
+    bugBountyWorkspace: loadBugBountyWorkspace(),
     telemetry: getSystemTelemetry()
   });
 });
@@ -605,6 +617,143 @@ app.post('/api/tools/check-headers', async (req, res) => {
     res.json({ ok: true, report });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// === 1-CLICK READY-TO-UPLOAD / READY-TO-SELL ZIP EXPORT PACK ===
+app.get('/api/export/pack/:id', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan' });
+  const ownerEmp = item.category === 'cuan' ? 'ayu' : item.category === 'sosmed' ? 'bima' : 'tiara';
+  workers.setEmployeeWorking(ownerEmp, {
+    taskLabel: `Membungkus paket ZIP: ${item.title.slice(0, 22)}`,
+    toolName: 'export-pack',
+    source: 'worker',
+    autoIdleMs: 12000
+  });
+  try {
+    const pack = await buildReadyPackForItem(item);
+    store.addActivity({
+      source: 'export',
+      employeeId: ownerEmp,
+      title: `Paket Siap Upload/Jual (${pack.fileCount} file) diunduh`,
+      detail: `${pack.filename}${pack.savedDir ? ` • tersimpan di ${pack.savedDir}` : ''}`
+    });
+    workers.setEmployeeIdle(ownerEmp);
+    broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${pack.filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(pack.buffer);
+  } catch (err) {
+    workers.setEmployeeIdle(ownerEmp);
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// === AUTHORIZED BUG BOUNTY (YESWEHACK) & PASSIVE CYBER SOC WORKBENCH ===
+app.get('/api/soc/workspace', (_req, res) => {
+  res.json({ ok: true, workspace: loadBugBountyWorkspace() });
+});
+
+app.post('/api/soc/programs', (req, res) => {
+  try {
+    const out = upsertProgram(req.body || {});
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/checklist/:id', (req, res) => {
+  try {
+    const workspace = toggleChecklistItem(req.params.id, req.body?.status);
+    broadcast({ type: 'soc_workspace_sync', payload: workspace });
+    res.json({ ok: true, workspace });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/scope-check', (req, res) => {
+  const ws = loadBugBountyWorkspace();
+  const program = ws.programs.find((p) => p.id === req.body?.programId) || null;
+  const raw = String(req.body?.domain || '').trim();
+  const hostname = raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
+  res.json({ ok: true, hostname, result: checkScopeCompliance(hostname, program) });
+});
+
+app.post('/api/soc/cvss', (req, res) => {
+  res.json({ ok: true, cvss: calculateCvss31(req.body || {}) });
+});
+
+app.post('/api/soc/passive-inspect', async (req, res) => {
+  const target = req.body?.url || req.body?.domain || '';
+  const programId = req.body?.programId || null;
+  const enforceScope = Boolean(req.body?.enforceScope);
+  workers.setEmployeeWorking('fajar', {
+    taskLabel: `Passive SOC Audit: ${String(target).slice(0, 20)}`,
+    toolName: 'passive-soc-inspector',
+    source: 'worker',
+    autoIdleMs: 14000
+  });
+  workers.setEmployeeWorking('dimas', {
+    taskLabel: 'Review CSP, Cookie & DMARC',
+    toolName: 'posture-review',
+    source: 'worker',
+    autoIdleMs: 14000
+  });
+  try {
+    const report = await runPassiveBugBountyInspect(target, { programId, enforceScope });
+    store.addActivity({
+      source: 'soc',
+      employeeId: 'fajar',
+      title: `Passive Bug Bounty Audit ${report.hostname}: ${report.grade} (${report.score}/100)`,
+      detail: `Scope: ${report.scopeCheck.status} • CSP: ${report.cspAudit.grade} • DMARC: ${report.dnsHygiene.dmarcPolicy}`
+    });
+    workers.setEmployeeIdle('fajar');
+    workers.setEmployeeIdle('dimas');
+    broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+    res.json({ ok: true, report });
+  } catch (err) {
+    workers.setEmployeeIdle('fajar');
+    workers.setEmployeeIdle('dimas');
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/export-pdf', async (req, res) => {
+  workers.setEmployeeWorking('fajar', {
+    taskLabel: 'Mencetak Laporan Audit PDF...',
+    toolName: 'soc-pdf-export',
+    source: 'worker',
+    autoIdleMs: 18000
+  });
+  try {
+    const pdfBuf = await generateSecurityAuditPdf(req.body || {});
+    const host = String(req.body?.report?.hostname || 'authorized-target').replace(/[^a-z0-9.-]/gi, '_');
+    const filename = `CyberByte-Audit-${host}-${new Date().toISOString().slice(0, 10)}.pdf`;
+    const outDir = path.join('D:\\ai-studio-hq', 'divisi-cyber-soc', 'reports');
+    const fsMod = await import('node:fs');
+    fsMod.mkdirSync(outDir, { recursive: true });
+    fsMod.writeFileSync(path.join(outDir, filename), pdfBuf);
+
+    store.addActivity({
+      source: 'soc',
+      employeeId: 'fajar',
+      title: `Laporan Audit PDF selesai: ${filename}`,
+      detail: `Tersimpan di ${outDir}\\${filename}`
+    });
+    workers.setEmployeeIdle('fajar');
+    broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(pdfBuf);
+  } catch (err) {
+    workers.setEmployeeIdle('fajar');
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 

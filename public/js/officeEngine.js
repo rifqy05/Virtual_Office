@@ -624,11 +624,36 @@ export class OfficeLiveEngine {
     const fromActor = this.actors.get(handoff.from_employee);
     const toActor = this.actors.get(handoff.to_employee);
     if (!fromActor || !toActor) return;
+    const wps = this.getWaypoints();
+    // Visually bring receiver to their desk if currently lounging so the pipeline relay is unmistakable!
+    if (!toActor.serverWorking && wps[`desk_${toActor.id}`] && toActor.currentNode !== `desk_${toActor.id}`) {
+      this._routeActor(toActor, `desk_${toActor.id}`, 'auto_work', handoff.packet_label || toActor.emp.defaultWorkTask);
+    }
     this._spawnHandoffPacket(fromActor, toActor, handoff.packet_label || 'Handoff', '#28C78E');
     fromActor.bubbleText = `Kirim ${handoff.packet_label || 'Brief'} → ${toActor.emp.name}`;
-    fromActor.bubbleTimer = 3.4;
+    fromActor.bubbleTimer = 3.8;
     toActor.bubbleText = `Diterima! (${handoff.packet_label || 'Task'})`;
-    toActor.bubbleTimer = 3.6;
+    toActor.bubbleTimer = 4.2;
+  }
+
+  triggerPrayerTimeRotation(mode) {
+    if (this.themeId !== 'pixel-villa') return;
+    if (mode !== 'senja' && mode !== 'malam') return;
+    const wps = this.getWaypoints();
+    const prayerSpots = ['masjid_sajadah_1', 'masjid_sajadah_2', 'masjid_sajadah_3', 'masjid_sajadah_4', 'masjid_wudhu'].filter((id) => wps[id]);
+    if (!prayerSpots.length) return;
+    const label = mode === 'senja' ? 'Maghrib berjamaah di Masjid~' : 'Sholat Isya berjamaah dulu~';
+    let dispatched = 0;
+    for (const actor of this.actors.values()) {
+      if (dispatched >= 3) break;
+      if (actor.serverWorking || actor.liveJob || actor.activity === 'masjid') continue;
+      const freeSpot = prayerSpots.find((id) => this._isNodeFree(id, actor.id));
+      if (!freeSpot) break;
+      this._routeActor(actor, freeSpot, 'masjid', '');
+      actor.bubbleText = freeSpot === 'masjid_wudhu' ? 'Ambil wudhu dulu di Masjid...' : label;
+      actor.bubbleTimer = 3.6;
+      dispatched++;
+    }
   }
 
   setAutonomousMode(enabled) {

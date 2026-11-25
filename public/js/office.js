@@ -59,7 +59,10 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
           ${
             compact
               ? `<button type="button" class="btn btn-primary btn-sm" data-goto-tab="kantor">Buka Kantor Penuh</button>`
-              : `<button type="button" class="btn ${officeEngine.editMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-toggle-edit-office title="Tambah & geser (drag & drop) prop dekorasi di atas peta kantor">${officeEngine.editMode ? 'Selesai Edit' : 'Edit Isi'}</button>`
+              : `
+                <button type="button" class="btn ${officeEngine.editMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-toggle-edit-office title="Tambah & geser (drag & drop) prop dekorasi di atas peta kantor">${officeEngine.editMode ? 'Selesai Edit' : 'Edit Isi'}</button>
+                <button type="button" class="btn ${ctx.showcaseMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-toggle-showcase title="Sembunyikan panel samping agar Villa bersih untuk direkam jadi konten Reels/TikTok">${ctx.showcaseMode ? 'Keluar Showcase' : 'Mode Showcase'}</button>
+              `
           }
         </div>
       </div>
@@ -102,6 +105,8 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
               <span class="pool-shimmer s1"></span>
               <span class="pool-shimmer s2"></span>
               <span class="pool-shimmer s3"></span>
+              <span class="pergola-lantern-glow"></span>
+              <span class="loft-lamp-glow"></span>
               <span class="masjid-lantern-glow"></span>
               <span class="soc-pulse-glow"></span>
             </div>
@@ -325,23 +330,36 @@ export function renderInspectorHtml(ctx) {
 
 export function renderKantorTab(ctx) {
   const theme = officeEngine.getTheme();
+  const isShowcase = Boolean(ctx.showcaseMode);
   return `
-    <div class="section-header" style="margin-bottom:12px;">
-      <div>
-        <h1 class="page-title">Kantor Live — ${escapeHtml(theme.label)}</h1>
-        <p class="page-sub">Kantor virtual isometrik ultra-detail (Meeting Loft, Cyber SOC Pod, Studio Desk, Biliar &amp; Pool, serta Masjid Al-Studio) dengan Pan/Zoom, Mode Edit Isi, dan sinkronisasi real-time Antigravity.</p>
+    ${
+      isShowcase
+        ? ''
+        : `
+      <div class="section-header" style="margin-bottom:12px;">
+        <div>
+          <h1 class="page-title">Kantor Live — ${escapeHtml(theme.label)}</h1>
+          <p class="page-sub">Kantor virtual isometrik ultra-detail (Executive Pergola, Meeting Loft, Cyber SOC Pod, Studio Desk, Biliar &amp; Pool, serta Masjid Al-Studio) dengan Pan/Zoom, Mode Edit Isi, Mode Showcase, dan sinkronisasi real-time Antigravity.</p>
+        </div>
+        <div class="toolbar-group">
+          <span class="pill-tag sage">Hook Antigravity: Aktif</span>
+          <span class="pill-tag">Drive D:\\ai-studio-hq</span>
+        </div>
       </div>
-      <div class="toolbar-group">
-        <span class="pill-tag sage">Hook Antigravity: Aktif</span>
-        <span class="pill-tag">Drive D:\ai-studio-hq</span>
-      </div>
-    </div>
+    `
+    }
 
-    <div class="office-workspace">
+    <div class="office-workspace ${isShowcase ? 'showcase-mode' : ''}">
       ${renderOfficeStageHtml(ctx, { compact: false })}
-      <aside class="inspector-column" id="office-inspector-mount">
-        ${renderInspectorHtml(ctx)}
-      </aside>
+      ${
+        isShowcase
+          ? ''
+          : `
+        <aside class="inspector-column" id="office-inspector-mount">
+          ${renderInspectorHtml(ctx)}
+        </aside>
+      `
+      }
     </div>
   `;
 }

@@ -3,6 +3,7 @@ import { escapeHtml, renderInspectorHtml, renderKantorTab, renderOfficeStageHtml
 import { officeEngine } from './officeEngine.js';
 import { renderHitlWorkspace } from './hitl.js';
 import { cgiStudio3d } from './cgiStudio3d.js';
+import { renderBugBountyWorkbench, computeCvss31Local } from './cyberSoc.js';
 
 const ctx = {
   tab: 'ringkasan',
@@ -34,6 +35,17 @@ const ctx = {
   renderingOpuscarId: null,
   scanResult: null,
   scanningHeaders: false,
+  bugBountyWorkspace: { programs: [], checklist: [], reports: [] },
+  socSelectedProgramId: null,
+  socEnforceScope: true,
+  socShowAddProgram: false,
+  socInspectResult: null,
+  socInspecting: false,
+  socExportingPdf: false,
+  socCvss: { AV: 'N', AC: 'L', PR: 'N', UI: 'R', S: 'U', C: 'L', I: 'L', A: 'N' },
+  socReportDraft: { title: '', impact: '', steps: '' },
+  showVideoSafeZone: false,
+  showcaseMode: false,
   lightbox: { itemId: null, index: 0 }
 };
 
@@ -218,9 +230,12 @@ function renderLiveHeaderScannerWidget() {
 
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
                 <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Draf Outreach Personal Arif (Siap Kirim WA/Email)</span>
-                <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.outreachDraft)}">${icon('copy')} Salin Outreach</button>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>${icon('check')} Unduh Laporan Audit PDF</button>
+                  <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.outreachDraft)}">${icon('copy')} Salin Outreach</button>
+                </div>
               </div>
               <div style="font-size:12px;color:var(--soc-muted);line-height:1.5;">${escapeHtml(r.outreachDraft)}</div>
             </div>
@@ -563,11 +578,11 @@ function renderCurrentView() {
       });
   } else if (ctx.tab === 'cyber') {
     mainEl.innerHTML =
-      renderLiveHeaderScannerWidget() +
+      renderBugBountyWorkbench(ctx) +
       renderHitlWorkspace(ctx, {
         category: 'cyber',
         title: 'Cyber Security SOC — Fajar & Dimas',
-        subtitle: 'Scanner header white-hat pasif live, audit AppSec OWASP Top 10 berizin, digest CVE mingguan, dan handoff ide cerita ke Animasi AI.',
+        subtitle: 'Workbench Bug Bounty Berizin (YesWeHack / HackerOne / Audit UMKM), Scope Guard, Inspektor Pasif (Header/CSP/Cookie/CORS/DNS), Kalkulator CVSS v3.1, & Ekspor PDF Resmi.',
         showCalendar: false
       });
   }
@@ -607,6 +622,9 @@ function applyModeClassInPlace(mode) {
   document.querySelectorAll('[data-office-mode]').forEach((b) => {
     b.classList.toggle('active', b.dataset.officeMode === mode);
   });
+  if (mode === 'senja' || mode === 'malam') {
+    officeEngine.triggerPrayerTimeRotation(mode);
+  }
 }
 
 function applyRoomFilterInPlace(roomId) {
@@ -1016,6 +1034,114 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.hasAttribute('data-toggle-video-safezone')) {
+    ctx.showVideoSafeZone = !ctx.showVideoSafeZone;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-showcase')) {
+    ctx.showcaseMode = !ctx.showcaseMode;
+    document.body.classList.toggle('showcase-clean', ctx.showcaseMode);
+    renderCurrentView();
+    if (ctx.showcaseMode) showToast('Mode Showcase aktif — layar Villa bersih siap direkam untuk konten!', 'success');
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-add-program')) {
+    ctx.socShowAddProgram = !ctx.socShowAddProgram;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.cvssKey && target.dataset.cvssVal) {
+    ctx.socCvss = { ...ctx.socCvss, [target.dataset.cvssKey]: target.dataset.cvssVal };
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.socChecklistId) {
+    try {
+      const res = await api(`/api/soc/checklist/${encodeURIComponent(target.dataset.socChecklistId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ status: target.dataset.socChecklistNext })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-copy-soc-report-md')) {
+    const title = document.getElementById('soc-rpt-title')?.value?.trim() || `Evaluasi Keamanan — ${ctx.socInspectResult?.hostname || 'Target Berizin'}`;
+    const impact = document.getElementById('soc-rpt-impact')?.value?.trim() || 'Ringkasan dampak terverifikasi secara sah.';
+    const steps = document.getElementById('soc-rpt-steps')?.value?.trim() || '1. Observasi pasif pada URL berizin.';
+    ctx.socReportDraft = { title, impact, steps };
+    const cvss = computeCvss31Local(ctx.socCvss);
+    const baseMd = ctx.socInspectResult?.yesWeHackMarkdown || '';
+    const fullMd = `# ${title}\n\n**CVSS v3.1:** ${cvss.score.toFixed(1)} (${cvss.severity}) — \`${cvss.vector}\`\n\n## Dampak Keamanan\n${impact}\n\n## Langkah Verifikasi Aman\n${steps}\n\n${baseMd}`;
+    try {
+      await navigator.clipboard.writeText(fullMd);
+      showToast('Draft Laporan Markdown YesWeHack disalin ke clipboard!', 'success');
+    } catch {
+      showToast('Gagal menyalin otomatis.', 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-export-soc-pdf')) {
+    const report = ctx.socInspectResult || ctx.scanResult;
+    if (!report) {
+      showToast('Jalankan Audit Pasif dulu pada 1 domain berizin sebelum ekspor PDF.', 'error');
+      return;
+    }
+    const title = document.getElementById('soc-rpt-title')?.value?.trim() || '';
+    const impact = document.getElementById('soc-rpt-impact')?.value?.trim() || '';
+    const steps = document.getElementById('soc-rpt-steps')?.value?.trim() || '';
+    ctx.socReportDraft = { title, impact, steps };
+    const activeProg = (ctx.bugBountyWorkspace?.programs || []).find((p) => p.id === ctx.socSelectedProgramId);
+    const cvss = computeCvss31Local(ctx.socCvss);
+    ctx.socExportingPdf = true;
+    renderCurrentView();
+    showToast('Fajar sedang mencetak Laporan Audit PDF (CyberByte ID) via Chrome headless...');
+    try {
+      const resp = await fetch('/api/soc/export-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          report,
+          cvss,
+          customTitle: title,
+          customImpact: impact,
+          customSteps: steps,
+          programName: activeProg ? `${activeProg.platform} — ${activeProg.name}` : undefined
+        })
+      });
+      if (!resp.ok) {
+        const j = await resp.json().catch(() => ({}));
+        throw new Error(j.error || `HTTP ${resp.status}`);
+      }
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `CyberByte-Audit-${report.hostname || 'target'}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      showToast('Laporan Audit PDF berhasil diunduh & diarsipkan ke D:\\ai-studio-hq\\divisi-cyber-soc\\reports!', 'success');
+    } catch (err) {
+      showToast(`Gagal cetak PDF: ${err.message}`, 'error');
+    } finally {
+      ctx.socExportingPdf = false;
+      renderCurrentView();
+    }
+    return;
+  }
+
   if (target.dataset.toggleFullscreen !== undefined || target.hasAttribute('data-toggle-fullscreen')) {
     const shell = document.getElementById('office-shell-main') || document.getElementById('office-shell-compact');
     if (shell) {
@@ -1204,6 +1330,19 @@ document.addEventListener('click', async (ev) => {
 });
 
 document.addEventListener('change', async (ev) => {
+  const progSel = ev.target.closest('[data-select-soc-program]');
+  if (progSel) {
+    ctx.socSelectedProgramId = progSel.value;
+    renderCurrentView();
+    return;
+  }
+
+  const scopeChk = ev.target.closest('[data-toggle-enforce-scope]');
+  if (scopeChk) {
+    ctx.socEnforceScope = Boolean(scopeChk.checked);
+    return;
+  }
+
   const opuscarSel = ev.target.closest('[data-opuscar-select]');
   if (opuscarSel) {
     const slug = opuscarSel.value;
@@ -1235,6 +1374,57 @@ document.addEventListener('change', async (ev) => {
 });
 
 document.addEventListener('submit', async (ev) => {
+  const addProgForm = ev.target.closest('[data-add-soc-program-form]');
+  if (addProgForm) {
+    ev.preventDefault();
+    const fd = new FormData(addProgForm);
+    try {
+      const res = await api('/api/soc/programs', {
+        method: 'POST',
+        body: JSON.stringify({
+          platform: fd.get('platform'),
+          name: fd.get('name'),
+          inScope: fd.get('inScope'),
+          outOfScope: fd.get('outOfScope'),
+          bountyRange: fd.get('bountyRange')
+        })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      ctx.socSelectedProgramId = res.program.id;
+      ctx.socShowAddProgram = false;
+      showToast(`Program "${res.program.name}" disimpan & Scope Guard aktif!`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  const socInspectForm = ev.target.closest('[data-soc-inspect-form]');
+  if (socInspectForm) {
+    ev.preventDefault();
+    const domain = socInspectForm.querySelector('[name="domain"]')?.value?.trim();
+    if (!domain) return;
+    ctx.socInspecting = true;
+    renderCurrentView();
+    try {
+      const programId = ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id || null;
+      const res = await api('/api/soc/passive-inspect', {
+        method: 'POST',
+        body: JSON.stringify({ domain, programId, enforceScope: ctx.socEnforceScope })
+      });
+      ctx.socInspectResult = res.report;
+      ctx.scanResult = res.report;
+      showToast(`Audit Pasif ${res.report.hostname} selesai: Skor ${res.report.grade} (${res.report.score}/100) • CSP ${res.report.cspAudit?.grade}`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      ctx.socInspecting = false;
+      renderCurrentView();
+    }
+    return;
+  }
+
   const scanForm = ev.target.closest('[data-header-scan-form]');
   if (scanForm) {
     ev.preventDefault();
@@ -1348,6 +1538,8 @@ function connectWebSocket() {
         jobSummary: msg.payload.jobSummary || ctx.jobSummary,
         handoffs: msg.payload.handoffs || ctx.handoffs,
         knowledgeCount: msg.payload.knowledgeCount ?? ctx.knowledgeCount,
+        bugBountyWorkspace: msg.payload.bugBountyWorkspace || ctx.bugBountyWorkspace,
+        socSelectedProgramId: ctx.socSelectedProgramId || msg.payload.bugBountyWorkspace?.programs?.[0]?.id || null,
         telemetry: msg.payload.telemetry,
         officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
       });
@@ -1355,6 +1547,9 @@ function connectWebSocket() {
       officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
       officeEngine.syncBackendJobs(ctx.jobSummary);
       renderCurrentViewSafe();
+    } else if (msg.type === 'soc_workspace_sync') {
+      ctx.bugBountyWorkspace = msg.payload;
+      if (ctx.tab === 'cyber') renderCurrentViewSafe();
     } else if (msg.type === 'office_layout') {
       officeEngine.setLayoutConfig(msg.payload);
       if (ctx.tab === 'kantor' || ctx.tab === 'ringkasan') renderCurrentView();
@@ -1440,6 +1635,8 @@ api('/api/bootstrap')
       jobSummary: data.jobSummary || ctx.jobSummary,
       handoffs: data.handoffs || ctx.handoffs,
       knowledgeCount: data.knowledgeCount ?? ctx.knowledgeCount,
+      bugBountyWorkspace: data.bugBountyWorkspace || ctx.bugBountyWorkspace,
+      socSelectedProgramId: ctx.socSelectedProgramId || data.bugBountyWorkspace?.programs?.[0]?.id || null,
       telemetry: data.telemetry,
       officeMode: params.get('mode') || data.state?.officeMode || 'siang'
     });
