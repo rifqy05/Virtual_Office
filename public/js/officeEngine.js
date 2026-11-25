@@ -1,15 +1,10 @@
 import {
-  CANVAS_H,
-  CANVAS_W,
   EXCLUSIVE_LOUNGE_SPOT_IDS,
-  MAP_COLS,
-  MAP_ROWS,
-  TILE_SIZE,
   buildOfficeGrid,
   findTilePath,
   getRoomAtTile
 } from './officeMap.js';
-import { PixelOfficeRenderer } from './pixelArtRenderer.js';
+import { Office3DRenderer } from './office3dRenderer.js';
 
 const WORK_TASK_MAP = {
   raka:   'Scan Tren AI',
@@ -36,15 +31,13 @@ export class OfficeLiveEngine {
     const { walkable, seats } = buildOfficeGrid();
     this.walkable = walkable;
     this.seats = seats;
-    this.renderer = new PixelOfficeRenderer();
+    this.renderer3d = new Office3DRenderer();
 
     this.mountEl = null;
-    this.canvasEl = null;
-    this.ctx2d = null;
     this.actors = new Map();
+    this.employeesList = [];
     this.reservedSpots = new Map(); // spotId -> empId (STRICT capacity = 1 -> ZERO double-sitting!)
     this.mochi = null;
-    this.packets = [];
     this.clickMarker = null;
 
     this.rafId = null;
@@ -84,6 +77,7 @@ export class OfficeLiveEngine {
   }
 
   initActors(employees, serverStates, studioCat) {
+    this.employeesList = employees || [];
     if (this.initialized) {
       this.syncServerStates(serverStates);
       return;
@@ -91,18 +85,18 @@ export class OfficeLiveEngine {
     this.initialized = true;
     this.reservedSpots.clear();
 
-    // 10 strictly unique, well-spaced initial lounge/atrium positions (2-tile spacing on sofa -> ZERO overlapping labels!)
+    // 10 strictly unique, well-spaced initial lounge/atrium positions (ZERO double-sitting on boot!)
     const initialExclusiveSpots = [
       'espresso_1',    // raka
-      'lounge_north',  // nadia (when idle)
+      'lounge_north',  // nadia
       'atrium_south',  // tiara
-      'sofa_top',      // bima (row 14)
+      'sofa_top',      // bima
       'lounge_west_2', // kirana
-      'sofa_low',      // salsa (row 16 — 2 full tiles below Bima!)
+      'sofa_low',      // salsa
       'espresso_3',    // fajar
       'lounge_west_1', // dimas
       'lounge_south_1',// ayu
-      'sofa_chaise'    // arif (col 29, row 18)
+      'sofa_chaise'    // arif
     ];
 
     employees.forEach((emp, idx) => {
@@ -131,8 +125,8 @@ export class OfficeLiveEngine {
         targetSpot: startSpotId,
         onSofa: Boolean(spot.onSofa),
         path: [],
-        baseSpeed: 3.1 + (idx % 3) * 0.25, // Natural relaxed human walking speed in tiles/sec!
-        targetSpeed: 3.2,
+        baseSpeed: 2.9 + (idx % 3) * 0.25, // Smooth natural human walking pace in 3D meters/sec
+        targetSpeed: 3.0,
         walkPhase: idx * 0.7,
         idlePhase: idx * 1.15,
         activity: initialAct,
@@ -159,12 +153,10 @@ export class OfficeLiveEngine {
       room: 'lounge',
       dir: 'right',
       path: [],
-      speed: 2.3,
+      speed: 2.2,
       walkPhase: 0,
       activity: 'napping',
-      stateTimer: 8.5,
-      bubbleText: '',
-      bubbleTimer: 0
+      stateTimer: 8.5
     };
   }
 
@@ -182,7 +174,7 @@ export class OfficeLiveEngine {
     const tilePath = findTilePath(this.walkable, actor.x, actor.y, spot.col, spot.row);
     actor.path = tilePath;
     actor.targetSpot = targetSpotId;
-    actor.targetSpeed = urgent ? 4.4 : actor.baseSpeed;
+    actor.targetSpeed = urgent ? 4.3 : actor.baseSpeed;
     actor.onSofa = false;
     actor.nextActivity = arrivalActivity;
     if (taskLabel !== null) actor.taskLabel = taskLabel;
@@ -224,7 +216,6 @@ export class OfficeLiveEngine {
         const deskId = `desk_${empId}`;
         if (!wasWorking || (actor.activity !== 'hook_work' && actor.targetSpot !== deskId)) {
           this._routeActorToSpot(actor, deskId, 'hook_work', actor.taskLabel, { urgent: true });
-          // Cap simultaneous hallway bubbles at 2 so Sprint walks stay ultra clean!
           let activeBubbles = 0;
           for (const other of this.actors.values()) if (other.bubbleTimer > 0) activeBubbles++;
           if (activeBubbles < 2) {
@@ -237,7 +228,7 @@ export class OfficeLiveEngine {
         const sp = this.seats.get(spot);
         this._routeActorToSpot(actor, spot, sp?.kind === 'coffee' ? 'coffee' : 'lounge', '');
         actor.bubbleText = 'Beres! Rehat di Lounge.';
-        actor.bubbleTimer = 3.2;
+        actor.bubbleTimer = 3.0;
       }
     }
   }
@@ -288,7 +279,6 @@ export class OfficeLiveEngine {
     const fromActor = this.actors.get(handoff.from_employee);
     const toActor = this.actors.get(handoff.to_employee);
     if (!fromActor || !toActor) return;
-    this._spawnHandoffPacket(fromActor, toActor, handoff.packet_label || 'Handoff', '#28C78E');
     fromActor.bubbleText = `Kirim ${handoff.packet_label || 'Brief'} → ${toActor.emp.name}`;
     fromActor.bubbleTimer = 3.2;
     toActor.bubbleText = `Diterima! (${handoff.packet_label || 'Task'})`;
@@ -338,42 +328,16 @@ export class OfficeLiveEngine {
     }
   }
 
-  // Exact hit-test on Pixel Canvas: returns { kind: 'employee', id } | { kind: 'cat' } | { kind: 'floor', col, row }
-  hitTestPercent(xPct, yPct) {
-    const pxX = (xPct / 100) * CANVAS_W;
-    const pxY = (yPct / 100) * CANVAS_H;
-
-    // Check employees front-to-back (higher Y first)
-    const sorted = [...this.actors.values()].sort((a, b) => b.y - a.y);
-    for (const a of sorted) {
-      const cx = (a.x + 0.5) * TILE_SIZE;
-      const cy = (a.y + 0.45) * TILE_SIZE;
-      if (Math.abs(pxX - cx) <= 18 && pxY >= cy - 28 && pxY <= cy + 20) {
-        return { kind: 'employee', id: a.id };
-      }
-    }
-
-    if (this.mochi) {
-      const mx = (this.mochi.x + 0.5) * TILE_SIZE;
-      const my = (this.mochi.y + 0.5) * TILE_SIZE;
-      if (Math.abs(pxX - mx) <= 18 && Math.abs(pxY - my) <= 18) {
-        return { kind: 'cat' };
-      }
-    }
-
-    const col = Math.max(1, Math.min(MAP_COLS - 2, Math.floor(pxX / TILE_SIZE)));
-    const row = Math.max(1, Math.min(MAP_ROWS - 2, Math.floor(pxY / TILE_SIZE)));
-    return { kind: 'floor', col, row };
+  // Exact 3D Raycast click handler (ignores camera orbit drags!)
+  handleCanvasClick(clientX, clientY) {
+    if (this.renderer3d.dragMoved) return null;
+    return this.renderer3d.raycastClientPoint(clientX, clientY);
   }
 
-  walkSelectedToPoint(xPct, yPct) {
+  walkSelectedToTile(col, row) {
     const actor = this.actors.get(this.selectedEmployeeId);
     if (!actor || actor.serverWorking) return;
-    const hit = this.hitTestPercent(xPct, yPct);
-    const col = hit.col ?? Math.floor((xPct / 100) * MAP_COLS);
-    const row = hit.row ?? Math.floor((yPct / 100) * MAP_ROWS);
 
-    // If user clicked directly on a named seat (like a sofa cushion or own desk chair), claim it cleanly!
     for (const [id, sp] of this.seats.entries()) {
       if (sp.col === col && sp.row === row && id !== 'cat_bed') {
         if (id.startsWith('desk_') && id !== `desk_${actor.id}`) break;
@@ -388,10 +352,14 @@ export class OfficeLiveEngine {
     this._routeActorToTile(actor, col, row, 'lounge');
   }
 
+  resetCamera() {
+    this.renderer3d.setRoomFocus('all', false);
+  }
+
   petCat() {
     if (!this.mochi) return;
     const targets = [
-      { col: 22, row: 17 }, // cat bed
+      { col: 22, row: 17 },
       { col: 25, row: 15 },
       { col: 18, row: 13 },
       { col: 17, row: 10 },
@@ -414,26 +382,11 @@ export class OfficeLiveEngine {
     if (receiver.currentSpot !== recvDeskId) {
       this._routeActorToSpot(receiver, recvDeskId, 'auto_work', WORK_TASK_MAP[receiver.id]);
     }
-    // Sender walks strictly to the open aisle tile BESIDE receiver (never on top of receiver's chair!)
     const standCol = this.walkable[recvSeat.row]?.[recvSeat.col + 2] ? recvSeat.col + 2 : recvSeat.col - 2;
     this._routeActorToTile(sender, standCol, recvSeat.row, 'handoff_deliver');
     sender.handoffMeta = { scenario: sc, receiverId: receiver.id };
     sender.bubbleText = `Bawa ${sc.packetLabel} → ${receiver.emp.name}`;
     sender.bubbleTimer = 2.8;
-  }
-
-  _spawnHandoffPacket(fromActor, toActor, label, color) {
-    this.packets.push({
-      fromX: fromActor.x,
-      fromY: fromActor.y,
-      toX: toActor.x,
-      toY: toActor.y,
-      x: fromActor.x,
-      y: fromActor.y,
-      u: 0,
-      label,
-      color: color || '#C4552D'
-    });
   }
 
   getActiveDeskCount() {
@@ -451,29 +404,29 @@ export class OfficeLiveEngine {
     this.selectedEmployeeId = selectedEmployeeId;
     if (officeMode) this.officeMode = officeMode;
 
-    const canvas = stageContainer.querySelector('[data-pixel-canvas]');
+    const canvas = stageContainer.querySelector('[data-office-3d-canvas]');
+    const hudLayer = stageContainer.querySelector('[data-hud-layer]');
     if (!canvas) return;
-    canvas.width = CANVAS_W;
-    canvas.height = CANVAS_H;
-    this.canvasEl = canvas;
-    this.ctx2d = canvas.getContext('2d');
 
-    // Live hover cursor feedback over pixel employees & Mochi
-    canvas.onmousemove = (ev) => {
-      const rect = canvas.getBoundingClientRect();
-      const hit = this.hitTestPercent(((ev.clientX - rect.left) / rect.width) * 100, ((ev.clientY - rect.top) / rect.height) * 100);
-      canvas.style.cursor = hit.kind === 'floor' ? 'crosshair' : 'pointer';
-    };
-
-    this._renderCanvas();
+    this.renderer3d.mount(canvas, hudLayer, this.employeesList, {
+      compact,
+      roomFilter,
+      officeMode: this.officeMode
+    });
+    this._render3d();
     this.start();
   }
 
   updateViewPrefs({ roomFilter, selectedEmployeeId, officeMode }) {
-    if (roomFilter !== undefined) this.roomFilter = roomFilter;
+    if (roomFilter !== undefined) {
+      this.roomFilter = roomFilter;
+      this.renderer3d.setRoomFocus(this.compact ? 'all' : roomFilter, false);
+    }
     if (selectedEmployeeId !== undefined) this.selectedEmployeeId = selectedEmployeeId;
-    if (officeMode !== undefined) this.officeMode = officeMode;
-    this._renderCanvas();
+    if (officeMode !== undefined) {
+      this.officeMode = officeMode;
+      this.renderer3d.setOfficeMode(officeMode);
+    }
   }
 
   start() {
@@ -484,7 +437,7 @@ export class OfficeLiveEngine {
       this.lastTs = now;
       this.clock += dt;
       this._stepSimulation(dt);
-      this._renderCanvas();
+      this._render3d();
       this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
@@ -495,25 +448,13 @@ export class OfficeLiveEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.renderer3d.dispose();
   }
 
   _stepSimulation(dt) {
     if (this.clickMarker) {
-      this.clickMarker.life = Math.max(0, this.clickMarker.life - dt * 1.6);
+      this.clickMarker.life = Math.max(0, this.clickMarker.life - dt * 1.4);
       if (this.clickMarker.life <= 0) this.clickMarker = null;
-    }
-
-    // Update flying handoff packets
-    for (let i = this.packets.length - 1; i >= 0; i--) {
-      const p = this.packets[i];
-      p.u += dt * 0.85;
-      if (p.u >= 1) {
-        this.packets.splice(i, 1);
-      } else {
-        const ease = p.u < 0.5 ? 2 * p.u * p.u : 1 - Math.pow(-2 * p.u + 2, 2) / 2;
-        p.x = p.fromX + (p.toX - p.fromX) * ease;
-        p.y = p.fromY + (p.toY - p.fromY) * ease;
-      }
     }
 
     if (this.autonomousMode) {
@@ -526,7 +467,6 @@ export class OfficeLiveEngine {
       }
     }
 
-    // Step all 10 employees smoothly along A* grid tiles!
     for (const actor of this.actors.values()) {
       if (actor.bubbleTimer > 0) {
         actor.bubbleTimer = Math.max(0, actor.bubbleTimer - dt);
@@ -568,7 +508,6 @@ export class OfficeLiveEngine {
               actor.bubbleTimer = 3.2;
               if (recv) {
                 actor.dir = recv.x >= actor.x ? 'right' : 'left';
-                this._spawnHandoffPacket(actor, recv, scenario.packetLabel, scenario.color);
                 setTimeout(() => {
                   if (recv) {
                     recv.bubbleText = scenario.toLine;
@@ -595,7 +534,6 @@ export class OfficeLiveEngine {
           actor.room = getRoomAtTile(Math.round(actor.x), Math.round(actor.y));
         }
       } else if (!actor.serverWorking && !this.autonomousMode) {
-        // LIVE BACKEND idle lounge strolling — ONLY picks STRICTLY FREE lounge spots!
         actor.stateTimer -= dt;
         if (actor.stateTimer <= 0) {
           if (Math.random() < 0.34) {
@@ -630,7 +568,6 @@ export class OfficeLiveEngine {
       }
     }
 
-    // Step Pixel Cat Mochi along walkable tiles!
     if (this.mochi) {
       const m = this.mochi;
       if (m.activity === 'walking' && m.path.length > 0) {
@@ -656,29 +593,21 @@ export class OfficeLiveEngine {
         }
       } else {
         m.stateTimer -= dt;
-        if (m.stateTimer <= 0) {
-          this.petCat();
-        }
+        if (m.stateTimer <= 0) this.petCat();
       }
     }
   }
 
-  _renderCanvas() {
-    if (!this.ctx2d) return;
-    this.renderer.render(this.ctx2d, {
+  _render3d() {
+    this.renderer3d.render({
       t: this.clock,
       actors: [...this.actors.values()],
       mochi: this.mochi,
-      packets: this.packets,
       clickMarker: this.clickMarker,
-      selectedEmployeeId: this.selectedEmployeeId,
-      roomFilter: this.roomFilter,
-      officeMode: this.officeMode,
-      compact: this.compact
+      selectedEmployeeId: this.selectedEmployeeId
     });
   }
 
-  // Diagnostic telemetry exposed for automated testing & inspection
   getAuditState() {
     const actors = [...this.actors.values()].map((a) => ({
       id: a.id,
@@ -692,7 +621,7 @@ export class OfficeLiveEngine {
     }));
     const posKeys = actors.map((a) => `${Math.round(a.x)},${Math.round(a.y)}`);
     return {
-      engine: 'pixel-tilemap-canvas',
+      engine: 'threejs-3d-pbr',
       count: actors.length,
       uniqueTiles: new Set(posKeys).size,
       duplicates: actors.length - new Set(posKeys).size,
@@ -711,7 +640,7 @@ export class OfficeLiveEngine {
     const labelMap = {
       hook_work: a.liveJob ? `LIVE JOB (${a.liveJob.job_id.slice(0, 10)})` : 'LIVE Antigravity di Meja',
       auto_work: 'SIMULATION — Meja Kerja',
-      walking: 'Berjalan via A* Koridor',
+      walking: 'Berjalan 3D via A*',
       coffee: 'IDLE LOUNGE — Espresso Bar',
       chatting: 'Diskusi / Handoff',
       whiteboard: 'SIMULATION — Whiteboard',

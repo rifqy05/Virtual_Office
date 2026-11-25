@@ -581,17 +581,6 @@ function applyModeClassInPlace(mode) {
 }
 
 function applyRoomFilterInPlace(roomId) {
-  const cam = document.querySelector('[data-office-camera]');
-  if (cam) {
-    const room = ctx.rooms.find((r) => r.id === roomId);
-    if (!room || !room.focusBox) {
-      cam.style.transform = 'scale(1) translate(0%, 0%)';
-    } else {
-      const tx = (50 - room.focusBox.x) * 0.72;
-      const ty = (50 - room.focusBox.y) * 0.72;
-      cam.style.transform = `scale(${room.focusBox.scale}) translate(${tx.toFixed(1)}%, ${ty.toFixed(1)}%)`;
-    }
-  }
   document.querySelectorAll('[data-room-filter]').forEach((b) => {
     b.classList.toggle('active', b.dataset.roomFilter === roomId);
   });
@@ -641,13 +630,11 @@ officeEngine.onAutonomousEvent = (ev) => {
 
 // Event delegation on document
 document.addEventListener('click', async (ev) => {
-  // Interactive click on Pixel Studio canvas: select employee, pet Mochi, or A* walk to floor tile!
-  const cameraEl = ev.target.closest('[data-office-camera]');
-  if (cameraEl && !ev.target.closest('button')) {
-    const rect = cameraEl.getBoundingClientRect();
-    const xPct = ((ev.clientX - rect.left) / rect.width) * 100;
-    const yPct = ((ev.clientY - rect.top) / rect.height) * 100;
-    const hit = officeEngine.hitTestPercent(xPct, yPct);
+  // Interactive 3D Raycast click on Three.js canvas: select employee, pet Mochi, or A* walk to floor!
+  const canvas3d = ev.target.closest('[data-office-3d-canvas]');
+  if (canvas3d) {
+    const hit = officeEngine.handleCanvasClick(ev.clientX, ev.clientY);
+    if (!hit) return;
     if (hit.kind === 'employee') {
       ctx.selectedEmployeeId = hit.id;
       if (ctx.tab !== 'kantor') {
@@ -665,11 +652,11 @@ document.addEventListener('click', async (ev) => {
     }
     if (hit.kind === 'cat') {
       officeEngine.petCat();
-      showToast('Mochi mendengkur senang lalu berjalan patroli studio!');
+      showToast('Mochi mendengkur senang lalu berjalan patroli 3D studio!');
       return;
     }
-    if (ctx.tab === 'kantor') {
-      officeEngine.walkSelectedToPoint(xPct, yPct);
+    if (hit.kind === 'floor' && ctx.tab === 'kantor') {
+      officeEngine.walkSelectedToTile(hit.col, hit.row);
       return;
     }
   }
@@ -709,6 +696,13 @@ document.addEventListener('click', async (ev) => {
     ctx.officeMode = mode;
     applyModeClassInPlace(mode);
     api('/api/office/mode', { method: 'POST', body: JSON.stringify({ mode }) }).catch(() => {});
+    return;
+  }
+
+  if (target.hasAttribute('data-reset-camera')) {
+    ctx.roomFilter = 'all';
+    document.querySelectorAll('[data-room-filter]').forEach((b) => b.classList.toggle('active', b.dataset.roomFilter === 'all'));
+    officeEngine.resetCamera();
     return;
   }
 

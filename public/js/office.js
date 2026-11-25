@@ -59,16 +59,17 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
           ${
             compact
               ? `<button type="button" class="btn btn-primary btn-sm" data-goto-tab="kantor">Buka Kantor Penuh</button>`
-              : `<button type="button" class="btn btn-secondary btn-sm" data-toggle-fullscreen>${icon('expand')} Layar Penuh</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" data-reset-camera title="Kembalikan kamera 3D ke posisi utama">Reset Kamera</button><button type="button" class="btn btn-secondary btn-sm" data-toggle-fullscreen>${icon('expand')} Layar Penuh</button>`
           }
         </div>
       </div>
 
       <div class="office-viewport" data-office-viewport>
-        <div class="office-camera mode-${mode}" data-office-camera style="transform:${getCameraTransform(compact ? 'all' : roomFilter, rooms)};">
-          <canvas class="pixel-office-canvas" data-pixel-canvas width="1152" height="672" aria-label="Kantor Virtual Pixel Art AI Studio HQ"></canvas>
+        <div class="office-camera mode-${mode}" data-office-camera>
+          <canvas class="office-3d-canvas" data-office-3d-canvas aria-label="Kantor Virtual 3D Real-Time AI Studio HQ"></canvas>
+          <div class="office-hud-layer" data-hud-layer></div>
         </div>
-        ${compact ? '' : `<div class="office-hint-pill">Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong> via A* • Klik karyawan / Mochi untuk interaksi</div>`}
+        ${compact ? '' : `<div class="office-hint-pill">Drag untuk putar 3D • Scroll zoom • Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong> via A*</div>`}
       </div>
 
       ${
@@ -252,8 +253,8 @@ export function renderKantorTab(ctx) {
   return `
     <div class="section-header" style="margin-bottom:12px;">
       <div>
-        <h1 class="page-title">Kantor Virtual Pixel Studio — Living Agentic HQ</h1>
-        <p class="page-sub">Tilemap Pixel Art 2D (A* anti-nembus, Y-sorting asli, animasi jalan 4 arah &amp; ngetik) untuk 10 agen AI + Mochi. Modular di <span class="mono">officeMap.js</span> agar mudah ditambah objek/ruangan baru.</p>
+        <h1 class="page-title">Kantor Virtual 3D Real-Time — AI Studio HQ</h1>
+        <p class="page-sub">Diorama 3D PBR (Three.js WebGL + bayangan nyata + karakter 3D bersendi asli + A* anti-nembus). Putar kamera bebas &amp; tambah barang/ruangan cukup 1 baris di <span class="mono">officeMap.js</span>.</p>
       </div>
       <div class="toolbar-group">
         <span class="pill-tag sage">Hook Antigravity: Aktif</span>
