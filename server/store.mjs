@@ -631,7 +631,16 @@ class HQStore {
 
   _save(next = this.state) {
     next.updatedAt = new Date().toISOString();
-    fs.writeFileSync(DATA_FILE, JSON.stringify(next, null, 2), 'utf8');
+    const payload = JSON.stringify(next, null, 2);
+    const tmpFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmpFile, payload, 'utf8');
+    try {
+      fs.renameSync(tmpFile, DATA_FILE);
+    } catch {
+      // Windows antivirus/handle fallback: copy then unlink temp
+      fs.writeFileSync(DATA_FILE, payload, 'utf8');
+      try { fs.unlinkSync(tmpFile); } catch {}
+    }
   }
 
   getState() {

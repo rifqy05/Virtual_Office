@@ -4,7 +4,8 @@
   "type": "module",
   "description": "AI Studio HQ — Virtual 2.5D Isometric Loft & 7-Division Agency Dashboard connected to Antigravity workers & hooks",
   "scripts": {
-    "start": "node server/index.mjs"
+    "start": "node server/index.mjs",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "express": "^4.21.2",

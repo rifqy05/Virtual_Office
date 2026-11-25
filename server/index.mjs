@@ -11,6 +11,10 @@ import { AutopilotManager, exportAnimationProductionPack } from './autopilot.mjs
 import { scanPublicSecurityHeaders } from './headerScanner.mjs';
 import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
 import { OPUSCAR_LIB, getOpuscarCatalog, getOpuscarStyleSpec, renderOpuscarFilmForItem } from './opuscarEngine.mjs';
+import { resourceGuard } from './resourceGuard.mjs';
+import { PersistentJobQueue } from './jobQueue.mjs';
+import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
+import { evaluateContentIntelligence, DEFAULT_SCORING_CONFIG } from './contentIntelligence.mjs';
 
 const PORT = Number(process.env.HQ_PORT || 4173);
 const HOST = '127.0.0.1';
@@ -43,6 +47,20 @@ function broadcast(msg) {
 }
 
 const workers = new WorkerManager(broadcast);
+const jobQueue = new PersistentJobQueue({
+  guard: resourceGuard,
+  onEvent: (ev) => {
+    broadcast(ev);
+    if (ev.type === 'job_updated' || ev.type === 'handoff_created') {
+      broadcast({ type: 'jobs_summary', payload: jobQueue.getQueueSummary() });
+    }
+  }
+});
+const recoveredOnBoot = jobQueue.recoverOnBoot();
+if (recoveredOnBoot.length) {
+  console.log(`[jobQueue] Recovered ${recoveredOnBoot.length} interrupted job(s) on boot.`);
+}
+jobQueue.startDispatcher(2000);
 const autopilot = new AutopilotManager(workers, broadcast);
 
 function getSystemTelemetry() {
@@ -95,6 +113,8 @@ wss.on('connection', (ws) => {
         workers: workers.getActiveWorkersList(),
         autopilot: autopilot.getStatus(),
         opuscar: getOpuscarCatalog(),
+        jobSummary: jobQueue.getQueueSummary(),
+        handoffs: jobQueue.listHandoffs(20),
         telemetry: getSystemTelemetry()
       }
     })
@@ -115,8 +135,101 @@ app.get('/api/bootstrap', (_req, res) => {
     workers: workers.getActiveWorkersList(),
     autopilot: autopilot.getStatus(),
     opuscar: getOpuscarCatalog(),
+    jobSummary: jobQueue.getQueueSummary(),
+    handoffs: jobQueue.listHandoffs(20),
     telemetry: getSystemTelemetry()
   });
+});
+
+// === GATE 1 FOUNDATION APIs: Persistent Job Queue, Resource Guard, Creative Briefs, Knowledge Base ===
+app.get('/api/system/resources', (_req, res) => {
+  res.json({ ok: true, resources: resourceGuard.getSnapshot() });
+});
+
+app.post('/api/system/resources', (req, res) => {
+  const snapshot = resourceGuard.configure(req.body || {});
+  broadcast({ type: 'jobs_summary', payload: jobQueue.getQueueSummary() });
+  res.json({ ok: true, resources: snapshot });
+});
+
+app.get('/api/jobs', (req, res) => {
+  const { status, departmentId, employeeId, limit } = req.query;
+  res.json({
+    ok: true,
+    jobs: jobQueue.listJobs({ status, departmentId, employeeId, limit }),
+    summary: jobQueue.getQueueSummary()
+  });
+});
+
+app.get('/api/jobs/:id', (req, res) => {
+  const job = jobQueue.getJob(req.params.id);
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ditemukan' });
+  res.json({ ok: true, job, events: jobQueue.getJobEvents(job.job_id, 50) });
+});
+
+app.post('/api/jobs', (req, res) => {
+  try {
+    const out = jobQueue.enqueueJob(req.body || {});
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/jobs/:id/retry', (req, res) => {
+  const job = jobQueue.retryJobManually(req.params.id);
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ditemukan' });
+  res.json({ ok: true, job });
+});
+
+app.post('/api/jobs/:id/cancel', (req, res) => {
+  const job = jobQueue.cancelJob(req.params.id, req.body?.reason || 'Cancelled via dashboard');
+  if (!job) return res.status(404).json({ ok: false, error: 'Job tidak ditemukan' });
+  res.json({ ok: true, job });
+});
+
+app.get('/api/briefs', (req, res) => {
+  res.json({ ok: true, pillars: CONTENT_PILLARS, scoringConfig: DEFAULT_SCORING_CONFIG, briefs: jobQueue.listCreativeBriefs(Number(req.query.limit) || 30) });
+});
+
+app.post('/api/briefs/validate', (req, res) => {
+  const result = validateCreativeBrief(req.body);
+  res.status(result.valid ? 200 : 422).json({ ok: result.valid, ...result });
+});
+
+app.post('/api/briefs/score', (req, res) => {
+  const existingTopics = [
+    ...jobQueue.queryKnowledge({ limit: 100 }),
+    ...(store.getState().items || []).map((i) => ({ topic: i.title }))
+  ];
+  const evaluation = evaluateContentIntelligence(req.body, { existingTopics });
+  res.json({ ok: true, evaluation });
+});
+
+app.get('/api/knowledge', (req, res) => {
+  res.json({
+    ok: true,
+    pillars: CONTENT_PILLARS,
+    entries: jobQueue.queryKnowledge({
+      pillar: req.query.pillar || null,
+      search: req.query.search || '',
+      status: req.query.status || null,
+      limit: Number(req.query.limit) || 50
+    })
+  });
+});
+
+app.post('/api/knowledge', (req, res) => {
+  try {
+    const entry = jobQueue.saveKnowledgeEntry(req.body || {});
+    res.json({ ok: true, entry });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/handoffs', (req, res) => {
+  res.json({ ok: true, handoffs: jobQueue.listHandoffs(Number(req.query.limit) || 30) });
 });
 
 // Lemo-Opuscar 99-Style Catalog & STYLE.md Spec Reader
