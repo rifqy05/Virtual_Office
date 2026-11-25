@@ -37,9 +37,9 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
       <div class="office-toolbar">
         <div class="toolbar-group">
           <div class="villa-legend" aria-label="Status karyawan live">
-            <span class="vl-item"><span class="vl-dot working"></span>Lagi kerja <strong class="mono">${counts.working}</strong></span>
-            <span class="vl-item"><span class="vl-dot waiting"></span>Nunggu kamu <strong class="mono">${counts.waiting}</strong></span>
-            <span class="vl-item"><span class="vl-dot chill"></span>Santai <strong class="mono">${counts.chill}</strong></span>
+            <span class="vl-item"><span class="vl-dot working"></span>Lagi kerja <strong class="mono" data-vl-working>${counts.working}</strong></span>
+            <span class="vl-item"><span class="vl-dot waiting"></span>Nunggu kamu <strong class="mono" data-vl-waiting>${counts.waiting}</strong></span>
+            <span class="vl-item"><span class="vl-dot chill"></span>Santai <strong class="mono" data-vl-chill>${counts.chill}</strong></span>
           </div>
           ${compact ? '' : `<div class="segmented" role="group" aria-label="Filter ruangan">${roomChips}</div>`}
         </div>
@@ -148,6 +148,12 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
                 ? 'HITL'
                 : snap?.activity === 'masjid'
                 ? 'MASJID'
+                : snap?.activity === 'swim'
+                ? 'RENANG'
+                : snap?.activity === 'nap'
+                ? 'TIDUR'
+                : snap?.activity === 'billiard'
+                ? 'BILIAR'
                 : snap?.activity === 'walking'
                 ? 'JALAN'
                 : working
@@ -199,7 +205,7 @@ export function renderInspectorHtml(ctx) {
     <div class="panel inspector-card">
       <div class="inspector-head">
         <div class="inspector-sprite-box">
-          <img src="/assets/sprites/${emp.id}.png" alt="${escapeHtml(emp.name)}" />
+          <img src="${isVilla ? `/assets/sprites-villa/${emp.id}.png` : `/assets/sprites/${emp.id}.png`}" alt="${escapeHtml(emp.name)}" />
         </div>
         <div style="min-width:0;">
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -211,10 +217,18 @@ export function renderInspectorHtml(ctx) {
         </div>
       </div>
 
-      <div class="quick-cmd-row" role="group" aria-label="Perintah gerak cepat">
+      <div class="quick-cmd-row ${isVilla ? 'villa-cmds' : ''}" role="group" aria-label="Perintah gerak cepat">
         <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="desk">Ke Meja</button>
         <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="coffee">Ngopi</button>
-        ${isVilla ? `<button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="masjid">Ke Masjid</button>` : `<button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="whiteboard">Whiteboard</button>`}
+        ${
+          isVilla
+            ? `
+          <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="masjid">Ke Masjid</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="swim">Berenang</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="nap">Tiduran</button>
+        `
+            : `<button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="whiteboard">Whiteboard</button>`
+        }
         <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="handoff">Handoff</button>
       </div>
 

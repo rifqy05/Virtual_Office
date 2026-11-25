@@ -5,6 +5,8 @@
 // smooth Pan & Zoom (- 100% +), KantorLokal-style sleek dark status pills & task bubbles,
 // and persistent Modular Prop Edit Mode (drag & drop props saved to data/office-layout.json).
 
+export const FEMALE_EMPLOYEE_IDS = new Set(['nadia', 'tiara', 'kirana', 'salsa', 'ayu']);
+
 export const OFFICE_THEMES = {
   'pixel-villa': {
     id: 'pixel-villa',
@@ -12,86 +14,125 @@ export const OFFICE_THEMES = {
     bgImage: '/assets/office-pixel-villa.jpg',
     spriteBase: '/assets/sprites-villa',
     fallbackSpriteBase: '/assets/sprites',
-    actorHeightPct: 6.8,
-    seatedHeightPct: 6.0,
-    catHeightPct: 4.4,
+    actorHeightPct: 8.2,
+    seatedHeightPct: 7.2,
+    catHeightPct: 4.6,
     zones: [
-      { id: 'strategy', label: 'Meeting & Strategy Loft', x: 16, y: 8, soc: false },
-      { id: 'soc',      label: 'Dark Glass Cyber SOC Pod', x: 64, y: 7, soc: true },
-      { id: 'creative', label: 'Creative & Engineering', x: 42, y: 26, soc: false },
-      { id: 'lounge',   label: 'Billiard, Espresso & Pool', x: 11, y: 72, soc: false },
-      { id: 'masjid',   label: 'Masjid Al-Studio', x: 40, y: 92, soc: false, masjid: true }
+      { id: 'strategy', label: 'Meeting & Executive Loft', x: 14, y: 7, soc: false },
+      { id: 'soc',      label: 'Dark Glass Cyber SOC Pod', x: 66, y: 6, soc: true },
+      { id: 'creative', label: 'Studio Desk Courtyard', x: 42, y: 21, soc: false },
+      { id: 'lounge',   label: 'Espresso, Biliar & Pool', x: 10, y: 74, soc: false },
+      { id: 'masjid',   label: 'Masjid Al-Studio (Terbuka)', x: 46, y: 95, soc: false, masjid: true }
     ],
+    // 100% obstacle-free corridor graph calibrated on office-pixel-villa.jpg (v2 Open-Masjid 1376x768)
     waypoints: {
-      // === Open Wooden & Stone Isometric Walkways (100% calibrated on office-pixel-villa.jpg!) ===
-      walk_north:         { x: 52.8, y: 22.8, room: 'strategy', links: ['walk_nw', 'walk_ne', 'desk_raka', 'desk_nadia'] },
-      walk_nw:            { x: 37.8, y: 36.2, room: 'strategy', links: ['walk_north', 'meeting_board', 'walk_west_mid', 'walk_center_nw'] },
-      meeting_board:      { x: 34.8, y: 23.8, room: 'strategy', links: ['walk_nw'], facing: 1 },
-      walk_ne:            { x: 62.6, y: 31.8, room: 'soc',      links: ['walk_north', 'soc_door', 'walk_center_mid', 'walk_east_pool'] },
-      soc_door:           { x: 66.2, y: 35.2, room: 'soc',      links: ['walk_ne', 'soc_inside'] },
-      soc_inside:         { x: 72.8, y: 30.8, room: 'soc',      links: ['soc_door', 'desk_fajar', 'desk_dimas'] },
+      // === North & Executive Boardwalk (routes cleanly around left/right of both exec desks) ===
+      walk_north:         { x: 50.2, y: 19.6, room: 'strategy', links: ['walk_exec_l_side', 'walk_exec_r_side', 'walk_nw_top', 'walk_ne'] },
+      walk_exec_l_side:   { x: 39.2, y: 19.6, room: 'strategy', links: ['walk_north', 'walk_exec_l_back'] },
+      walk_exec_l_back:   { x: 39.2, y: 11.4, room: 'strategy', links: ['walk_exec_l_side', 'desk_raka'] },
+      walk_exec_r_side:   { x: 60.8, y: 19.6, room: 'strategy', links: ['walk_north', 'walk_exec_r_back'] },
+      walk_exec_r_back:   { x: 60.8, y: 11.4, room: 'strategy', links: ['walk_exec_r_side', 'desk_nadia'] },
 
-      walk_west_mid:      { x: 32.8, y: 44.6, room: 'lounge',   links: ['walk_nw', 'walk_lounge_bar', 'lounge_chair_1', 'beanbag_yellow', 'walk_center_nw'] },
-      walk_lounge_bar:    { x: 26.8, y: 50.8, room: 'lounge',   links: ['walk_west_mid', 'espresso_1', 'espresso_2', 'walk_lounge_south'] },
-      walk_lounge_south:  { x: 24.5, y: 61.5, room: 'lounge',   links: ['walk_lounge_bar', 'billiard_spot', 'beanbag_blue', 'beanbag_red', 'lounge_chair_2', 'cat_cushion'] },
+      // === Northwest Boardwalk & Sunlit Meeting Loft (routes around left side of meeting table!) ===
+      walk_nw_top:        { x: 42.2, y: 26.8, room: 'strategy', links: ['walk_north', 'walk_nw', 'courtyard_nw'] },
+      walk_nw:            { x: 33.8, y: 34.0, room: 'strategy', links: ['walk_nw_top', 'meeting_door', 'walk_west_top'] },
+      meeting_door:       { x: 29.0, y: 32.5, room: 'strategy', links: ['walk_nw', 'meeting_floor'] },
+      meeting_floor:      { x: 23.2, y: 32.2, room: 'strategy', links: ['meeting_door', 'meeting_side'] },
+      meeting_side:       { x: 16.8, y: 30.8, room: 'strategy', links: ['meeting_floor', 'meeting_board'] },
+      meeting_board:      { x: 17.0, y: 24.4, room: 'strategy', links: ['meeting_side'], facing: -1 },
 
-      walk_center_nw:     { x: 43.2, y: 42.5, room: 'creative', links: ['walk_nw', 'walk_west_mid', 'walk_center_mid', 'desk_kirana', 'desk_salsa'] },
-      walk_center_mid:    { x: 52.8, y: 41.2, room: 'creative', links: ['walk_center_nw', 'walk_ne', 'desk_ayu', 'desk_arif', 'walk_center_se', 'walk_south_mid'] },
-      walk_center_se:     { x: 67.6, y: 49.4, room: 'creative', links: ['walk_center_mid', 'walk_east_pool', 'desk_tiara', 'walk_south_mid'] },
-      walk_south_mid:     { x: 57.6, y: 59.8, room: 'lounge',   links: ['walk_center_mid', 'walk_center_se', 'desk_bima', 'pool_deck_west', 'walk_masjid_east'] },
-      walk_east_pool:     { x: 74.5, y: 46.8, room: 'lounge',   links: ['walk_ne', 'walk_center_se', 'pool_lounger_1'] },
+      // === West Boardwalk & Espresso / Billiard / Beanbag Lounge (ZERO billiard or counter crossing!) ===
+      walk_west_top:      { x: 28.8, y: 41.2, room: 'lounge',   links: ['walk_nw', 'walk_lounge_entry', 'courtyard_sw'] },
+      walk_lounge_entry:  { x: 28.0, y: 48.6, room: 'lounge',   links: ['walk_west_top', 'walk_lounge_bar', 'walk_lounge_east'] },
+      walk_lounge_bar:    { x: 24.8, y: 53.6, room: 'lounge',   links: ['walk_lounge_entry', 'espresso_2', 'walk_bar_mid'] },
+      walk_bar_mid:       { x: 21.0, y: 56.6, room: 'lounge',   links: ['walk_lounge_bar', 'walk_bar_left'] },
+      walk_bar_left:      { x: 18.6, y: 60.8, room: 'lounge',   links: ['walk_bar_mid', 'espresso_1', 'walk_lounge_rim'] },
+      walk_lounge_rim:    { x: 15.6, y: 63.4, room: 'lounge',   links: ['walk_bar_left', 'beanbag_red', 'walk_lounge_south'] },
+      walk_lounge_south:  { x: 25.5, y: 70.6, room: 'lounge',   links: ['walk_lounge_rim', 'beanbag_blue', 'beanbag_yellow', 'billiard_spot', 'cat_cushion', 'walk_lounge_se'] },
+      walk_lounge_se:     { x: 31.8, y: 66.2, room: 'lounge',   links: ['walk_lounge_south', 'lounge_chair_2', 'walk_lounge_east'] },
+      walk_lounge_east:   { x: 37.6, y: 51.8, room: 'lounge',   links: ['walk_lounge_entry', 'walk_lounge_se', 'lounge_chair_1', 'courtyard_sw'] },
 
-      // === Masjid & Garden Stepping Stones Promenade (Bottom!) ===
-      walk_masjid_east:   { x: 57.6, y: 74.5, room: 'masjid',   links: ['walk_south_mid', 'walk_pier', 'walk_masjid_steps'] },
-      walk_pier:          { x: 67.2, y: 81.2, room: 'lounge',   links: ['walk_masjid_east'], facing: 1 },
-      walk_masjid_steps:  { x: 50.6, y: 84.5, room: 'masjid',   links: ['walk_masjid_east', 'masjid_sajadah_1', 'masjid_sajadah_2', 'masjid_wudhu'] },
+      // === Central Stone Courtyard Alleys (WIDE open stone lanes between all 4 desk clusters!) ===
+      courtyard_nw:       { x: 44.8, y: 31.0, room: 'creative', links: ['walk_nw_top', 'desk_ayu', 'courtyard_center'] },
+      courtyard_center:   { x: 50.6, y: 38.8, room: 'creative', links: ['courtyard_nw', 'courtyard_sw', 'courtyard_se', 'desk_arif', 'desk_salsa'] },
+      courtyard_sw:       { x: 41.6, y: 48.2, room: 'creative', links: ['walk_west_top', 'walk_lounge_east', 'courtyard_center', 'desk_kirana', 'desk_bima'] },
+      courtyard_se:       { x: 59.0, y: 48.8, room: 'creative', links: ['courtyard_center', 'ring_east', 'ring_se'] },
 
-      // === 10 Exact Ergonomic Desk Chair Spots ===
-      desk_raka:          { x: 49.4, y: 21.8, room: 'strategy', links: ['walk_north'], facing: -1, seated: true, behindDesk: false },
-      desk_nadia:         { x: 55.4, y: 16.4, room: 'strategy', links: ['walk_north'], facing: -1, seated: true, behindDesk: false },
-      desk_ayu:           { x: 54.6, y: 36.8, room: 'strategy', links: ['walk_center_mid'], facing: -1, seated: true, behindDesk: false },
-      desk_arif:          { x: 58.2, y: 34.4, room: 'strategy', links: ['walk_center_mid'], facing: -1, seated: true, behindDesk: false },
-      desk_fajar:         { x: 71.8, y: 25.4, room: 'soc',      links: ['soc_inside'], facing: -1, seated: true, behindDesk: false },
-      desk_dimas:         { x: 76.6, y: 33.8, room: 'soc',      links: ['soc_inside'], facing: -1, seated: true, behindDesk: false },
-      desk_kirana:        { x: 44.6, y: 46.8, room: 'creative', links: ['walk_center_nw'], facing: -1, seated: true, behindDesk: false },
-      desk_salsa:         { x: 48.2, y: 44.2, room: 'creative', links: ['walk_center_nw'], facing: -1, seated: true, behindDesk: false },
-      desk_bima:          { x: 54.6, y: 55.8, room: 'creative', links: ['walk_south_mid'], facing: -1, seated: true, behindDesk: false },
-      desk_tiara:         { x: 64.6, y: 47.6, room: 'creative', links: ['walk_center_se'], facing: -1, seated: true, behindDesk: false },
+      // === Northeast Boardwalk & Dark Glass Cyber SOC Pod ===
+      walk_ne:            { x: 58.2, y: 26.8, room: 'soc',      links: ['walk_north', 'walk_ne_mid'] },
+      walk_ne_mid:        { x: 63.5, y: 32.5, room: 'soc',      links: ['walk_ne', 'soc_door', 'ring_east'] },
+      soc_door:           { x: 69.6, y: 31.8, room: 'soc',      links: ['walk_ne_mid', 'soc_inside'] },
+      soc_inside:         { x: 75.5, y: 26.8, room: 'soc',      links: ['soc_door', 'desk_fajar', 'desk_dimas'] },
+      ring_east:          { x: 66.0, y: 45.8, room: 'creative', links: ['walk_ne_mid', 'desk_tiara', 'courtyard_se', 'pool_lounger_2', 'ring_se'] },
 
-      // === 14 Exclusive Lounge, Espresso, Billiard, Pool & Masjid Spots (capacity = 1 each!) ===
-      espresso_1:         { x: 22.8, y: 48.8, room: 'lounge',   links: ['walk_lounge_bar'], facing: -1, isCoffeeSpot: true },
-      espresso_2:         { x: 26.8, y: 52.8, room: 'lounge',   links: ['walk_lounge_bar'], facing: -1, isCoffeeSpot: true },
-      billiard_spot:      { x: 17.6, y: 64.2, room: 'lounge',   links: ['walk_lounge_south'], facing: 1 },
-      beanbag_red:        { x: 12.6, y: 55.8, room: 'lounge',   links: ['walk_lounge_south'], facing: 1, seated: true, onSofa: true },
-      beanbag_blue:       { x: 15.8, y: 52.6, room: 'lounge',   links: ['walk_lounge_south'], facing: 1, seated: true, onSofa: true },
-      beanbag_yellow:     { x: 32.8, y: 58.2, room: 'lounge',   links: ['walk_west_mid'], facing: -1, seated: true, onSofa: true },
-      lounge_chair_1:     { x: 32.2, y: 52.2, room: 'lounge',   links: ['walk_west_mid'], facing: 1, seated: true, onSofa: true },
-      lounge_chair_2:     { x: 24.4, y: 66.8, room: 'lounge',   links: ['walk_lounge_south'], facing: 1, seated: true, onSofa: true },
-      pool_lounger_1:     { x: 81.8, y: 48.8, room: 'lounge',   links: ['walk_east_pool'], facing: -1, seated: true, onSofa: true },
-      pool_deck_west:     { x: 61.4, y: 64.8, room: 'lounge',   links: ['walk_south_mid'], facing: 1 },
-      masjid_sajadah_1:   { x: 48.8, y: 79.4, room: 'masjid',   links: ['walk_masjid_steps'], facing: -1, isMasjid: true },
-      masjid_sajadah_2:   { x: 37.6, y: 79.4, room: 'masjid',   links: ['walk_masjid_steps'], facing: 1, isMasjid: true },
-      masjid_wudhu:       { x: 36.2, y: 86.2, room: 'masjid',   links: ['walk_masjid_steps'], facing: -1, isMasjid: true },
-      cat_cushion:        { x: 30.2, y: 65.4, room: 'lounge',   links: ['walk_lounge_south'] }
+      // === Pool Deck, Swimming Lanes, Pier & Open-View Masjid Al-Studio ===
+      ring_se:            { x: 63.2, y: 54.0, room: 'lounge',   links: ['courtyard_se', 'ring_east', 'pool_lounger_1', 'pool_deck_edge'] },
+      pool_deck_edge:     { x: 67.8, y: 59.5, room: 'lounge',   links: ['ring_se', 'pool_swim_1', 'pool_south_path'] },
+      pool_south_path:    { x: 72.5, y: 67.2, room: 'lounge',   links: ['pool_deck_edge', 'pier_entry', 'masjid_east_grass'] },
+      pier_entry:         { x: 81.2, y: 65.5, room: 'lounge',   links: ['pool_south_path', 'walk_pier'] },
+      walk_pier:          { x: 89.5, y: 67.5, room: 'lounge',   links: ['pier_entry'], facing: 1 },
+
+      // === Open-Roof Masjid Courtyard (enters STRICTLY via stone stairs & open archways!) ===
+      masjid_east_grass:  { x: 72.5, y: 76.5, room: 'masjid',   links: ['pool_south_path', 'masjid_steps_r'] },
+      masjid_steps_r:     { x: 64.2, y: 86.5, room: 'masjid',   links: ['masjid_east_grass', 'masjid_arch_r', 'masjid_garden_s'] },
+      masjid_arch_r:      { x: 61.2, y: 80.5, room: 'masjid',   links: ['masjid_steps_r', 'masjid_carpet_mid'] },
+      masjid_carpet_mid:  { x: 56.5, y: 77.2, room: 'masjid',   links: ['masjid_arch_r', 'masjid_arch_l', 'masjid_sajadah_1', 'masjid_sajadah_2', 'masjid_sajadah_3', 'masjid_sajadah_4'] },
+      masjid_arch_l:      { x: 47.2, y: 81.2, room: 'masjid',   links: ['masjid_carpet_mid', 'masjid_steps_l'] },
+      masjid_garden_s:    { x: 54.8, y: 93.8, room: 'masjid',   links: ['masjid_steps_r', 'masjid_steps_l'] },
+      masjid_steps_l:     { x: 45.0, y: 87.2, room: 'masjid',   links: ['masjid_garden_s', 'masjid_arch_l', 'masjid_wudhu'] },
+
+      // === 10 Exact Calibrated Ergonomic Desk Chair Spots (TRUE SEATED TYPING!) ===
+      desk_raka:          { x: 41.6, y: 12.2, room: 'strategy', links: ['walk_exec_l_back'], facing: 1,  seated: true, behindDesk: true },
+      desk_nadia:         { x: 58.6, y: 12.2, room: 'strategy', links: ['walk_exec_r_back'], facing: -1, seated: true, behindDesk: true },
+      desk_fajar:         { x: 73.8, y: 24.4, room: 'soc',      links: ['soc_inside'],       facing: -1, seated: true, behindDesk: false },
+      desk_dimas:         { x: 79.1, y: 24.4, room: 'soc',      links: ['soc_inside'],       facing: 1,  seated: true, behindDesk: false },
+      desk_ayu:           { x: 47.4, y: 28.2, room: 'strategy', links: ['courtyard_nw'],     facing: 1,  seated: true, behindDesk: true },
+      desk_arif:          { x: 53.5, y: 35.2, room: 'strategy', links: ['courtyard_center'], facing: -1, seated: true, behindDesk: false },
+      desk_kirana:        { x: 37.8, y: 44.4, room: 'creative', links: ['courtyard_sw'],     facing: 1,  seated: true, behindDesk: false },
+      desk_salsa:         { x: 44.0, y: 37.8, room: 'creative', links: ['courtyard_center'], facing: -1, seated: true, behindDesk: true },
+      desk_tiara:         { x: 63.6, y: 44.6, room: 'creative', links: ['ring_east'],        facing: -1, seated: true, behindDesk: false },
+      desk_bima:          { x: 47.0, y: 46.2, room: 'creative', links: ['courtyard_sw'],     facing: 1,  seated: true, behindDesk: true },
+
+      // === 17 Exclusive Human-Life Facility Spots (capacity = 1 each!) ===
+      espresso_1:         { x: 17.9, y: 59.8, room: 'lounge',   links: ['walk_bar_left'],    facing: -1, seated: true, isCoffeeSpot: true },
+      espresso_2:         { x: 22.5, y: 55.4, room: 'lounge',   links: ['walk_lounge_bar'],  facing: -1, seated: true, isCoffeeSpot: true },
+      billiard_spot:      { x: 25.0, y: 65.4, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  isBilliard: true },
+      beanbag_red:        { x: 17.8, y: 65.4, room: 'lounge',   links: ['walk_lounge_rim'],  facing: 1,  seated: true, onSofa: true },
+      beanbag_blue:       { x: 20.6, y: 67.8, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  seated: true, onSofa: true },
+      beanbag_yellow:     { x: 23.4, y: 70.4, room: 'lounge',   links: ['walk_lounge_south'],facing: 1,  seated: true, onSofa: true },
+      lounge_chair_1:     { x: 32.8, y: 53.4, room: 'lounge',   links: ['walk_lounge_east'], facing: -1, seated: true, onSofa: true },
+      lounge_chair_2:     { x: 35.5, y: 64.8, room: 'lounge',   links: ['walk_lounge_se'],   facing: -1, seated: true, onSofa: true },
+      pool_lounger_1:     { x: 66.0, y: 55.8, room: 'lounge',   links: ['ring_se'],          facing: 1,  seated: true, isNapping: true },
+      pool_lounger_2:     { x: 72.0, y: 50.2, room: 'lounge',   links: ['ring_east'],        facing: 1,  seated: true, isNapping: true },
+      pool_swim_1:        { x: 75.8, y: 58.8, room: 'lounge',   links: ['pool_deck_edge', 'pool_swim_2'], facing: 1, isSwimming: true },
+      pool_swim_2:        { x: 82.6, y: 53.6, room: 'lounge',   links: ['pool_swim_1'],      facing: -1, isSwimming: true },
+      masjid_sajadah_1:   { x: 54.5, y: 69.5, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
+      masjid_sajadah_2:   { x: 57.5, y: 72.5, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
+      masjid_sajadah_3:   { x: 51.2, y: 76.5, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
+      masjid_sajadah_4:   { x: 55.2, y: 79.0, room: 'masjid',   links: ['masjid_carpet_mid'],facing: -1, isMasjid: true, isPraying: true },
+      masjid_wudhu:       { x: 39.2, y: 86.8, room: 'masjid',   links: ['masjid_steps_l'],   facing: -1, isMasjid: true, isWudhu: true },
+      cat_cushion:        { x: 27.8, y: 70.8, room: 'lounge',   links: ['walk_lounge_south'] }
     },
     exclusiveLoungeSpots: [
       'espresso_1', 'espresso_2', 'billiard_spot', 'beanbag_red', 'beanbag_blue',
       'beanbag_yellow', 'lounge_chair_1', 'lounge_chair_2', 'pool_lounger_1',
-      'pool_deck_west', 'masjid_sajadah_1', 'masjid_sajadah_2', 'masjid_wudhu', 'walk_pier'
+      'pool_lounger_2', 'pool_swim_1', 'pool_swim_2', 'masjid_sajadah_1',
+      'masjid_sajadah_2', 'masjid_sajadah_3', 'masjid_sajadah_4', 'masjid_wudhu', 'walk_pier'
     ],
+    // Showcases ALL human life activities right on launch: sitting, coffee, swimming, napping, billiards, wudhu & open Masjid ibadah!
     initialSpots: [
-      'espresso_1',       // raka
-      'lounge_chair_1',   // nadia
-      'pool_deck_west',   // tiara
-      'billiard_spot',    // bima
-      'beanbag_yellow',   // kirana
-      'pool_lounger_1',   // salsa
-      'espresso_2',       // fajar
-      'masjid_sajadah_1', // dimas (peaceful prayer at Masjid!)
-      'beanbag_blue',     // ayu
-      'walk_pier'         // arif
+      'espresso_1',       // raka (duduk ngopi di barstool)
+      'lounge_chair_1',   // nadia (duduk santai di sofa lounge)
+      'pool_swim_1',      // tiara (berenang di kolam turquoise!)
+      'billiard_spot',    // bima (main biliar di samping meja)
+      'beanbag_yellow',   // kirana (duduk di beanbag kuning)
+      'pool_lounger_1',   // salsa (tiduran power nap di kursi pantai berpayung!)
+      'masjid_sajadah_1', // fajar (beribadah sholat/doa pakai peci & koko di Masjid terbuka!)
+      'masjid_wudhu',     // dimas (berwudhu di pancuran batu depan Masjid!)
+      'masjid_sajadah_3', // ayu (beribadah pakai mukena putih-sage di Masjid terbuka!)
+      'pool_swim_2'       // arif (berenang di sisi atas kolam!)
     ],
-    catTargets: ['cat_cushion', 'walk_lounge_south', 'walk_west_mid', 'walk_south_mid', 'walk_masjid_east', 'walk_pier']
+    catTargets: ['cat_cushion', 'walk_lounge_south', 'walk_lounge_entry', 'courtyard_sw', 'ring_se', 'walk_pier']
   },
 
   'clay-loft': {
@@ -304,6 +345,16 @@ export class OfficeLiveEngine {
     if (nodeId) this.reservedNodes.set(nodeId, empId);
   }
 
+  _activityForSpot(pt) {
+    if (!pt) return 'lounge';
+    if (pt.isSwimming) return 'swim';
+    if (pt.isNapping) return 'nap';
+    if (pt.isMasjid) return 'masjid';
+    if (pt.isCoffeeSpot) return 'coffee';
+    if (pt.isBilliard) return 'billiard';
+    return 'lounge';
+  }
+
   _pickFreeLoungeSpot(empId, excludeNode = null) {
     const spots = this.getTheme().exclusiveLoungeSpots;
     const free = spots.filter((id) => id !== excludeNode && this._isNodeFree(id, empId));
@@ -339,7 +390,7 @@ export class OfficeLiveEngine {
       actor.targetNode = targetId;
       actor.path = [];
       actor.facing = pt.facing || 1;
-      actor.activity = isWorking ? (actor.serverWorking ? 'hook_work' : 'auto_work') : pt.isCoffeeSpot ? 'coffee' : pt.isMasjid ? 'masjid' : 'lounge';
+      actor.activity = isWorking ? (actor.serverWorking ? 'hook_work' : 'auto_work') : this._activityForSpot(pt);
       actor.currentSpriteMode = null;
       idx++;
     }
@@ -397,7 +448,7 @@ export class OfficeLiveEngine {
       const startPt = wps[startNodeId] || Object.values(wps)[0];
       this._reserveNode(emp.id, startNodeId);
 
-      const initialAct = isWorkingNow ? 'hook_work' : startPt.isCoffeeSpot ? 'coffee' : startPt.isMasjid ? 'masjid' : 'lounge';
+      const initialAct = isWorkingNow ? 'hook_work' : this._activityForSpot(startPt);
 
       this.actors.set(emp.id, {
         emp,
@@ -452,7 +503,7 @@ export class OfficeLiveEngine {
     if (!targetNodeId.startsWith('desk_') && !this._isNodeFree(targetNodeId, actor.id)) {
       targetNodeId = this._pickFreeLoungeSpot(actor.id, actor.currentNode);
       const pt = wps[targetNodeId];
-      arrivalActivity = pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge';
+      arrivalActivity = this._activityForSpot(pt);
     }
 
     this._reserveNode(actor.id, targetNodeId);
@@ -490,7 +541,7 @@ export class OfficeLiveEngine {
       } else if (wasWorking && !nowWorking && !actor.liveJob) {
         const spot = this._pickFreeLoungeSpot(empId);
         const pt = wps[spot];
-        this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge', '');
+        this._routeActor(actor, spot, this._activityForSpot(pt), '');
         actor.bubbleText = 'Tugas beres! Istirahat sebentar.';
         actor.bubbleTimer = 3.2;
       }
@@ -534,7 +585,7 @@ export class OfficeLiveEngine {
         actor.serverWorking = false;
         const spot = this._pickFreeLoungeSpot(actor.id);
         const pt = wps[spot];
-        this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge', '');
+        this._routeActor(actor, spot, this._activityForSpot(pt), '');
       }
     }
   }
@@ -559,7 +610,7 @@ export class OfficeLiveEngine {
         if (!actor.serverWorking && !actor.liveJob) {
           const spot = this._pickFreeLoungeSpot(actor.id);
           const pt = wps[spot];
-          this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge', '');
+          this._routeActor(actor, spot, this._activityForSpot(pt), '');
         }
       }
     } else {
@@ -576,10 +627,15 @@ export class OfficeLiveEngine {
   commandEmployee(empId, destType) {
     const actor = this.actors.get(empId);
     if (!actor) return;
+    let activeBubbles = 0;
+    for (const other of this.actors.values()) if (other.bubbleTimer > 0) activeBubbles++;
+    const canSpeak = activeBubbles < 2 || empId === this.selectedEmployeeId;
     if (destType === 'desk') {
       this._routeActor(actor, `desk_${empId}`, 'auto_work', WORK_HOLO_MAP[empId]?.label || actor.emp.defaultWorkTask);
-      actor.bubbleText = `Aku lagi mengerjakan: ${(WORK_HOLO_MAP[empId]?.label || 'Tugas').slice(0, 22)}`;
-      actor.bubbleTimer = 3.0;
+      if (canSpeak) {
+        actor.bubbleText = `Aku lagi mengerjakan: ${(WORK_HOLO_MAP[empId]?.label || 'Tugas').slice(0, 22)}`;
+        actor.bubbleTimer = 3.0;
+      }
     } else if (destType === 'coffee') {
       const coffeeNode = this._isNodeFree('espresso_1', empId) ? 'espresso_1' : 'espresso_2';
       this._routeActor(actor, coffeeNode, 'coffee', '');
@@ -587,11 +643,24 @@ export class OfficeLiveEngine {
       actor.bubbleTimer = 3.0;
     } else if (destType === 'masjid') {
       const wps = this.getWaypoints();
-      const target = wps.masjid_sajadah_1
-        ? (this._isNodeFree('masjid_sajadah_1', empId) ? 'masjid_sajadah_1' : this._isNodeFree('masjid_sajadah_2', empId) ? 'masjid_sajadah_2' : 'masjid_wudhu')
-        : this._pickFreeLoungeSpot(empId);
-      this._routeActor(actor, target, 'masjid', '');
-      actor.bubbleText = 'Sholat & dzikir sebentar di Masjid~';
+      const masjidSpots = ['masjid_sajadah_1', 'masjid_sajadah_2', 'masjid_sajadah_3', 'masjid_sajadah_4', 'masjid_wudhu'].filter((id) => wps[id]);
+      const freeMasjid = masjidSpots.find((id) => this._isNodeFree(id, empId)) || masjidSpots[0] || this._pickFreeLoungeSpot(empId);
+      this._routeActor(actor, freeMasjid, 'masjid', '');
+      actor.bubbleText = freeMasjid === 'masjid_wudhu' ? 'Wudhu dulu sebelum sholat~' : 'Sholat & berdoa di Masjid Al-Studio~';
+      actor.bubbleTimer = 3.4;
+    } else if (destType === 'swim') {
+      const wps = this.getWaypoints();
+      const swimSpots = ['pool_swim_1', 'pool_swim_2'].filter((id) => wps[id]);
+      const target = swimSpots.find((id) => this._isNodeFree(id, empId)) || swimSpots[0] || this._pickFreeLoungeSpot(empId);
+      this._routeActor(actor, target, wps[target]?.isSwimming ? 'swim' : 'lounge', '');
+      actor.bubbleText = 'Berenang dulu biar segar!';
+      actor.bubbleTimer = 3.4;
+    } else if (destType === 'nap') {
+      const wps = this.getWaypoints();
+      const napSpots = ['pool_lounger_1', 'pool_lounger_2', 'beanbag_red', 'beanbag_blue', 'beanbag_yellow'].filter((id) => wps[id]);
+      const target = napSpots.find((id) => this._isNodeFree(id, empId)) || napSpots[0] || this._pickFreeLoungeSpot(empId);
+      this._routeActor(actor, target, wps[target]?.isNapping ? 'nap' : 'lounge', '');
+      actor.bubbleText = 'Power nap 15 menit di kursi pantai~';
       actor.bubbleTimer = 3.4;
     } else if (destType === 'whiteboard') {
       this._routeActor(actor, 'meeting_board', 'whiteboard', 'Brainstorming');
@@ -612,13 +681,9 @@ export class OfficeLiveEngine {
     const pt = wps[nearest];
     const arrival = nearest.startsWith('desk_')
       ? 'auto_work'
-      : pt?.isCoffeeSpot
-      ? 'coffee'
-      : pt?.isMasjid
-      ? 'masjid'
       : nearest === 'meeting_board'
       ? 'whiteboard'
-      : 'lounge';
+      : this._activityForSpot(pt);
     this._routeActor(actor, nearest, arrival);
   }
 
@@ -824,6 +889,13 @@ export class OfficeLiveEngine {
         <div class="coffee-steam hidden" data-steam>
           <span></span><span></span><span></span>
         </div>
+        <div class="nap-zzz hidden" data-nap-zzz>
+          <span>Z</span><span>z</span><span>z</span>
+        </div>
+        <div class="wudhu-splash hidden" data-wudhu-splash>
+          <span></span><span></span><span></span>
+        </div>
+        <div class="swim-ripple hidden" data-swim-ripple></div>
         <div class="actor-floor-ring" data-ring></div>
         <div class="actor-ground-shadow" data-shadow></div>
         <div class="sprite-rig" data-rig>
@@ -845,6 +917,9 @@ export class OfficeLiveEngine {
       actor.refs = {
         bubble: btn.querySelector('[data-bubble]'),
         steam: btn.querySelector('[data-steam]'),
+        napZzz: btn.querySelector('[data-nap-zzz]'),
+        wudhuSplash: btn.querySelector('[data-wudhu-splash]'),
+        swimRipple: btn.querySelector('[data-swim-ripple]'),
         rig: btn.querySelector('[data-rig]'),
         img: btn.querySelector('.sprite-single'),
         walkRig: btn.querySelector('[data-walk-rig]'),
@@ -998,7 +1073,7 @@ export class OfficeLiveEngine {
           if (Math.random() < 0.30) {
             const nextSpot = this._pickFreeLoungeSpot(actor.id, actor.currentNode);
             const pt = wps[nextSpot];
-            this._routeActor(actor, nextSpot, pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge', '');
+            this._routeActor(actor, nextSpot, this._activityForSpot(pt), '');
           } else {
             actor.stateTimer = 11 + Math.random() * 12;
             let activeBubbles = 0;
@@ -1006,6 +1081,12 @@ export class OfficeLiveEngine {
             if (activeBubbles < 2) {
               actor.bubbleText = actor.activity === 'masjid'
                 ? 'Tenang banget suasana Masjid Al-Studio...'
+                : actor.activity === 'swim'
+                ? 'Segar banget air kolam villa!'
+                : actor.activity === 'nap'
+                ? 'Zzz... power nap 15 menit dulu~'
+                : actor.activity === 'billiard'
+                ? 'Fokus bidik bola 8 nih!'
                 : actor.emp.idleBubbles[Math.floor(Math.random() * actor.emp.idleBubbles.length)];
               actor.bubbleTimer = 3.8;
             }
@@ -1017,13 +1098,13 @@ export class OfficeLiveEngine {
           if (actor.activity === 'auto_work') {
             const spot = this._pickFreeLoungeSpot(actor.id);
             const pt = wps[spot];
-            this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge', '');
+            this._routeActor(actor, spot, this._activityForSpot(pt), '');
           } else if (Math.random() < 0.5) {
             this._routeActor(actor, `desk_${actor.id}`, 'auto_work', WORK_HOLO_MAP[actor.id]?.label);
           } else {
             const spot = this._pickFreeLoungeSpot(actor.id, actor.currentNode);
             const pt = wps[spot];
-            this._routeActor(actor, spot, pt?.isCoffeeSpot ? 'coffee' : pt?.isMasjid ? 'masjid' : 'lounge', '');
+            this._routeActor(actor, spot, this._activityForSpot(pt), '');
           }
         }
       }
@@ -1080,15 +1161,20 @@ export class OfficeLiveEngine {
       const isWalking = actor.activity === 'walking';
       const isWorking = actor.serverWorking || actor.activity === 'auto_work' || actor.activity === 'hook_work';
       const curNodeObj = wps[actor.currentNode];
+      const isPraying = !isWalking && isVilla && Boolean(curNodeObj?.isPraying);
+      const isWudhu = !isWalking && isVilla && Boolean(curNodeObj?.isWudhu);
+      const isSwimming = !isWalking && isVilla && Boolean(curNodeObj?.isSwimming);
+      const isNappingLounger = !isWalking && isVilla && Boolean(curNodeObj?.isNapping);
+      const isBilliard = !isWalking && isVilla && Boolean(curNodeObj?.isBilliard);
       const isOnSofa = !isWalking && Boolean(curNodeObj?.onSofa);
-      const isSeatedPose = !isWalking && (isWorking || Boolean(curNodeObj?.seated));
+      const isSeatedPose = !isWalking && !isPraying && !isSwimming && (isWorking || Boolean(curNodeObj?.seated));
       const isBehindDesk = isSeatedPose && Boolean(curNodeObj?.behindDesk);
       const isCoffee = !isWalking && (actor.activity === 'coffee' || isOnSofa);
       const curRoom = wps[this._findNearestNode(actor.x, actor.y, true)]?.room || 'all';
       const dimmed = !this.compact && this.roomFilter !== 'all' && curRoom !== 'all' && curRoom !== this.roomFilter;
       const selected = !this.compact && this.selectedEmployeeId === actor.id;
 
-      const depthScale = isVilla ? (0.90 + (actor.y / 100) * 0.16) : (0.84 + (actor.y / 100) * 0.24);
+      const depthScale = isVilla ? (0.91 + (actor.y / 100) * 0.14) : (0.84 + (actor.y / 100) * 0.24);
 
       if (r.walkRig && r.img) {
         r.walkRig.classList.toggle('hidden', !isWalking);
@@ -1097,32 +1183,66 @@ export class OfficeLiveEngine {
       if (r.sofaMug) {
         r.sofaMug.classList.toggle('hidden', !isOnSofa || isVilla);
       }
+      if (r.swimRipple) r.swimRipple.classList.toggle('hidden', !isSwimming);
+      if (r.napZzz) r.napZzz.classList.toggle('hidden', !isNappingLounger);
+      if (r.wudhuSplash) r.wudhuSplash.classList.toggle('hidden', !isWudhu);
 
-      const desiredSpriteMode = isSeatedPose && !isVilla ? 'sit' : 'stand';
+      // TRUE Multi-Pose Sprite Switching: seated typing (-sit.png), Muslim ibadah (pray-male/female.png), & standing (.png)!
+      let desiredSpriteMode = 'stand';
+      if (isPraying) {
+        desiredSpriteMode = FEMALE_EMPLOYEE_IDS.has(actor.id) ? 'pray-female' : 'pray-male';
+      } else if (isSeatedPose) {
+        desiredSpriteMode = 'sit';
+      }
+
       if (actor.currentSpriteMode !== desiredSpriteMode && r.img) {
         actor.currentSpriteMode = desiredSpriteMode;
-        const suffix = desiredSpriteMode === 'sit' ? '-sit.png' : '.png';
-        const src = `${theme.spriteBase}/${actor.id}${suffix}`;
-        const fb = `${theme.fallbackSpriteBase}/${actor.id}${suffix}`;
+        let src;
+        let fb;
+        if (desiredSpriteMode === 'pray-female' || desiredSpriteMode === 'pray-male') {
+          src = `${theme.spriteBase}/${desiredSpriteMode}.png`;
+          fb = `${theme.spriteBase}/${actor.id}.png`;
+        } else {
+          const suffix = desiredSpriteMode === 'sit' ? '-sit.png' : '.png';
+          src = `${theme.spriteBase}/${actor.id}${suffix}`;
+          fb = `${theme.fallbackSpriteBase}/${actor.id}${suffix}`;
+        }
         r.img.onerror = () => { r.img.onerror = null; r.img.src = fb; };
         r.img.src = src;
       }
 
-      btn.style.left = `${actor.x.toFixed(2)}%`;
-      btn.style.top = `${actor.y.toFixed(2)}%`;
-      btn.style.zIndex = String(selected ? 950 : Math.round(actor.y * 10));
+      // Smooth isometric breaststroke swimming glide along the turquoise pool lane!
+      let renderX = actor.x;
+      let renderY = actor.y;
+      let swimFacing = actor.facing;
+      if (isSwimming) {
+        const lapWave = Math.sin(actor.idlePhase * 0.38);
+        const lapVel = Math.cos(actor.idlePhase * 0.38);
+        renderX = actor.x + lapWave * 2.3;
+        renderY = actor.y - lapWave * 1.35;
+        swimFacing = lapVel >= 0 ? 1 : -1;
+      }
+
+      btn.style.left = `${renderX.toFixed(2)}%`;
+      btn.style.top = `${renderY.toFixed(2)}%`;
+      btn.style.zIndex = String(selected ? 950 : Math.round(renderY * 10));
 
       btn.classList.toggle('is-walking', isWalking);
       btn.classList.toggle('is-seated', isSeatedPose);
       btn.classList.toggle('on-sofa', isOnSofa);
       btn.classList.toggle('behind-desk', isBehindDesk);
+      btn.classList.toggle('is-praying', isPraying);
+      btn.classList.toggle('is-wudhu', isWudhu);
+      btn.classList.toggle('is-swimming', isSwimming);
+      btn.classList.toggle('is-napping-lounger', isNappingLounger);
       btn.classList.toggle('is-working', isWorking);
       btn.classList.toggle('is-hook-live', actor.serverWorking);
       btn.classList.toggle('is-coffee', isCoffee);
       btn.classList.toggle('dimmed', dimmed);
       btn.classList.toggle('selected', selected);
 
-      const flipX = -actor.facing;
+      // Praying sprites natively face 3/4 UPPER-LEFT directly toward the Masjid Mihrab (keep +1, never mirror!)
+      const flipX = isPraying ? 1 : -(isSwimming ? swimFacing : actor.facing);
       let ty = 0, rot = 0, sy = 1, shadowScale = depthScale;
 
       if (isWalking) {
@@ -1137,6 +1257,36 @@ export class OfficeLiveEngine {
           r.upper.style.transform = `rotate(${(stride * -1.4).toFixed(2)}deg) translateY(${(-bob * 0.8).toFixed(2)}px)`;
         }
         shadowScale = depthScale * (0.94 + bob * 0.08);
+      } else if (isSwimming) {
+        const stroke = Math.sin(actor.idlePhase * 1.9);
+        ty = Math.abs(stroke) * 1.8;
+        rot = swimFacing * (8 + stroke * 5);
+        sy = 1 + stroke * 0.015;
+        shadowScale = 0.01;
+      } else if (isPraying) {
+        const breath = Math.sin(actor.idlePhase * 0.45);
+        ty = breath * 0.55;
+        rot = breath * 0.6;
+        sy = 1 + breath * 0.01;
+        shadowScale = depthScale * 0.72;
+      } else if (isWudhu) {
+        const wash = Math.sin(actor.idlePhase * 1.8);
+        ty = Math.abs(wash) * 1.1;
+        rot = -4.5 + wash * 2.5;
+        sy = 1 - Math.abs(wash) * 0.015;
+        shadowScale = depthScale * 0.88;
+      } else if (isNappingLounger) {
+        const snore = Math.sin(actor.idlePhase * 0.42);
+        ty = snore * 0.55;
+        rot = -28 + snore * 0.8;
+        sy = 0.95 + snore * 0.012;
+        shadowScale = 0.01;
+      } else if (isBilliard) {
+        const aim = Math.sin(actor.idlePhase * 0.75);
+        ty = Math.max(0, aim) * 1.0;
+        rot = 4.5 + aim * 2.5;
+        sy = 1 - Math.max(0, aim) * 0.01;
+        shadowScale = depthScale * 0.92;
       } else if (isOnSofa) {
         const breath = Math.sin(actor.idlePhase * 0.55);
         ty = breath * 0.45;
@@ -1263,10 +1413,13 @@ export class OfficeLiveEngine {
     const isWorking = a.serverWorking || a.activity === 'auto_work' || a.activity === 'hook_work';
     const labelMap = {
       hook_work: a.liveJob ? `LIVE JOB (${a.liveJob.job_id.slice(0, 10)})` : 'Lagi kerja (AGY Live)',
-      auto_work: 'Lagi kerja (Simulasi)',
+      auto_work: 'Lagi kerja (Duduk di Meja)',
       walking: 'Berjalan di koridor',
-      coffee: 'Santai — Espresso Bar',
+      coffee: 'Ngopi — Espresso Bar',
       masjid: 'Ibadah — Masjid Al-Studio',
+      swim: 'Berenang — Kolam Villa',
+      nap: 'Tiduran — Kursi Pantai',
+      billiard: 'Main Biliar — Lounge',
       chatting: 'Diskusi / Handoff',
       whiteboard: 'Meeting & Whiteboard',
       lounge: 'Santai — Lounge & Resort'

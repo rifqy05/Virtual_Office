@@ -85,6 +85,16 @@ function updateTopTelemetry() {
   if (actEl) actEl.textContent = `${workingCount}/10 Meja`;
   if (dotEl) dotEl.classList.toggle('busy', workingCount > 0);
 
+  if (officeEngine.initialized) {
+    const sc = officeEngine.getStatusCounts();
+    const wEl = document.querySelector('[data-vl-working]');
+    const wtEl = document.querySelector('[data-vl-waiting]');
+    const cEl = document.querySelector('[data-vl-chill]');
+    if (wEl) wEl.textContent = String(sc.working);
+    if (wtEl) wtEl.textContent = String(sc.waiting);
+    if (cEl) cEl.textContent = String(sc.chill);
+  }
+
   // Sync roster chips dynamically without wiping the running 60fps stage
   document.querySelectorAll('[data-roster-state]').forEach((el) => {
     const id = el.dataset.rosterState;
@@ -98,13 +108,34 @@ function updateTopTelemetry() {
       ? 'ERR'
       : snap.attentionState === 'approval'
       ? 'HITL'
+      : snap.activity === 'masjid'
+      ? 'MASJID'
+      : snap.activity === 'swim'
+      ? 'RENANG'
+      : snap.activity === 'nap'
+      ? 'TIDUR'
+      : snap.activity === 'billiard'
+      ? 'BILIAR'
+      : snap.activity === 'coffee'
+      ? 'NGOPI'
       : snap.activity === 'walking'
       ? 'JALAN'
       : snap.isWorking
       ? 'SIM'
-      : 'IDLE';
+      : 'SANTAI';
     el.textContent = badge;
-    el.style.color = snap.attentionState === 'failed' ? '#C44536' : snap.attentionState === 'approval' ? '#B4691E' : snap.isWorking ? '#2D6A54' : '#7C7165';
+    el.style.color =
+      snap.attentionState === 'failed'
+        ? '#C44536'
+        : snap.attentionState === 'approval'
+        ? '#B4691E'
+        : snap.activity === 'masjid'
+        ? '#1F6F50'
+        : snap.activity === 'swim'
+        ? '#0284C7'
+        : snap.isWorking
+        ? '#2D6A54'
+        : '#7C7165';
     const chip = el.closest('.roster-chip');
     if (chip) {
       chip.classList.toggle('working', snap.isWorking);
