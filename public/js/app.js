@@ -615,6 +615,11 @@ function closeLightbox() {
   document.getElementById('lightbox').classList.add('hidden');
 }
 
+// Persist modular layout & custom props cleanly to D:\ai-studio-hq-app\data\office-layout.json
+officeEngine.onLayoutChange = (layoutPayload) => {
+  api('/api/office/layout', { method: 'POST', body: JSON.stringify(layoutPayload) }).catch(() => {});
+};
+
 // Log live autonomous handoff events cleanly into the activity feed
 officeEngine.onAutonomousEvent = (ev) => {
   ctx.state.activityLog = ctx.state.activityLog || [];
@@ -690,6 +695,38 @@ document.addEventListener('click', async (ev) => {
   if (target.dataset.roomFilter) {
     ctx.roomFilter = target.dataset.roomFilter;
     applyRoomFilterInPlace(ctx.roomFilter);
+    return;
+  }
+
+  if (target.dataset.zoomDelta) {
+    officeEngine.setZoom(officeEngine.zoom + Number(target.dataset.zoomDelta));
+    return;
+  }
+
+  if (target.hasAttribute('data-switch-layout')) {
+    const nextTheme = officeEngine.themeId === 'pixel-villa' ? 'clay-loft' : 'pixel-villa';
+    officeEngine.setTheme(nextTheme, true);
+    ctx.roomFilter = 'all';
+    showToast(`Layout kantor diganti ke ${nextTheme === 'pixel-villa' ? 'Tropical Pixel Villa + Masjid' : '3D Clay Loft Minimalis'}!`, 'success');
+    renderCurrentView();
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-edit-office')) {
+    officeEngine.setEditMode(!officeEngine.editMode);
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.addProp) {
+    const p = officeEngine.addCustomProp(target.dataset.addProp);
+    showToast(`${p.label} ditambahkan! Drag langsung di peta untuk atur posisinya.`, 'success');
+    return;
+  }
+
+  if (target.dataset.removeProp) {
+    officeEngine.removeCustomProp(target.dataset.removeProp);
+    showToast('Prop dihapus dari layout kantor.');
     return;
   }
 
@@ -1283,9 +1320,13 @@ function connectWebSocket() {
         telemetry: msg.payload.telemetry,
         officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
       });
+      if (msg.payload.officeLayout) officeEngine.setLayoutConfig(msg.payload.officeLayout);
       officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
       officeEngine.syncBackendJobs(ctx.jobSummary);
       renderCurrentViewSafe();
+    } else if (msg.type === 'office_layout') {
+      officeEngine.setLayoutConfig(msg.payload);
+      if (ctx.tab === 'kantor' || ctx.tab === 'ringkasan') renderCurrentView();
     } else if (msg.type === 'jobs_summary') {
       ctx.jobSummary = msg.payload;
       officeEngine.syncBackendJobs(ctx.jobSummary);
@@ -1371,6 +1412,7 @@ api('/api/bootstrap')
       telemetry: data.telemetry,
       officeMode: params.get('mode') || data.state?.officeMode || 'siang'
     });
+    if (data.officeLayout) officeEngine.setLayoutConfig(data.officeLayout);
     officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
     officeEngine.syncBackendJobs(ctx.jobSummary);
     renderCurrentView();

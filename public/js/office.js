@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { officeEngine } from './officeEngine.js';
+import { MODULAR_PROP_CATALOG, OFFICE_THEMES, officeEngine } from './officeEngine.js';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -9,75 +9,124 @@ export function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function getCameraTransform(roomId, rooms) {
-  if (!roomId || roomId === 'all') return 'scale(1) translate(0%, 0%)';
-  const room = rooms.find((r) => r.id === roomId);
-  if (!room || !room.focusBox) return 'scale(1) translate(0%, 0%)';
-  const { x, y, scale } = room.focusBox;
-  const tx = (50 - x) * 0.72;
-  const ty = (50 - y) * 0.72;
-  return `scale(${scale}) translate(${tx.toFixed(1)}%, ${ty.toFixed(1)}%)`;
-}
-
 export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
-  const { employees, rooms, officeMode, roomFilter, selectedEmployeeId } = ctx;
+  const { employees, officeMode, roomFilter, selectedEmployeeId } = ctx;
   const mode = officeMode || 'siang';
   const autoOn = officeEngine.autonomousMode;
+  const theme = officeEngine.getTheme();
+  const isVilla = theme.id === 'pixel-villa';
+  const counts = officeEngine.getStatusCounts();
 
-  const zones = [
-    { id: 'strategy', label: 'Strategy & Bisnis Loft', x: 6, y: 10, soc: false },
-    { id: 'soc', label: 'Dark Glass Cyber SOC Pod', x: 56, y: 7, soc: true },
-    { id: 'creative', label: 'Creative & Engineering Loft', x: 5, y: 52, soc: false },
-    { id: 'lounge', label: 'Botanical Coffee Lounge', x: 75, y: 93, soc: false }
-  ];
-
-  const roomChips = rooms
-    .map(
-      (r) => `<button type="button" class="seg-btn ${roomFilter === r.id ? 'active' : ''}" data-room-filter="${r.id}">${escapeHtml(r.label)}</button>`
-    )
+  const roomChips = [
+    { id: 'all', label: 'Semua' },
+    { id: 'strategy', label: 'Strategy' },
+    { id: 'soc', label: 'Cyber SOC' },
+    { id: 'creative', label: 'Creative' },
+    { id: 'lounge', label: 'Lounge' },
+    ...(isVilla ? [{ id: 'masjid', label: 'Masjid' }] : [])
+  ]
+    .map((r) => `<button type="button" class="seg-btn ${roomFilter === r.id ? 'active' : ''}" data-room-filter="${r.id}">${escapeHtml(r.label)}</button>`)
     .join('');
 
+  const propButtons = MODULAR_PROP_CATALOG.map(
+    (p) => `<button type="button" class="btn btn-secondary btn-sm" data-add-prop="${p.kind}">${p.glyph} + ${escapeHtml(p.label)}</button>`
+  ).join('');
+
   return `
-    <div class="office-stage-shell ${compact ? 'office-compact' : ''}" id="${compact ? 'office-shell-compact' : 'office-shell-main'}">
+    <div class="office-stage-shell ${compact ? 'office-compact' : ''} ${isVilla ? 'theme-pixel-villa' : ''}" id="${compact ? 'office-shell-compact' : 'office-shell-main'}">
       <div class="office-toolbar">
+        <div class="toolbar-group">
+          <div class="villa-legend" aria-label="Status karyawan live">
+            <span class="vl-item"><span class="vl-dot working"></span>Lagi kerja <strong class="mono">${counts.working}</strong></span>
+            <span class="vl-item"><span class="vl-dot waiting"></span>Nunggu kamu <strong class="mono">${counts.waiting}</strong></span>
+            <span class="vl-item"><span class="vl-dot chill"></span>Santai <strong class="mono">${counts.chill}</strong></span>
+          </div>
+          ${compact ? '' : `<div class="segmented" role="group" aria-label="Filter ruangan">${roomChips}</div>`}
+        </div>
+
         <div class="toolbar-group">
           <div class="segmented" role="group" aria-label="Mode pencahayaan kantor">
             <button type="button" class="seg-btn ${mode === 'siang' ? 'active' : ''}" data-office-mode="siang">${icon('sun')} Siang</button>
             <button type="button" class="seg-btn ${mode === 'senja' ? 'active' : ''}" data-office-mode="senja">${icon('sunset')} Senja</button>
             <button type="button" class="seg-btn ${mode === 'malam' ? 'active' : ''}" data-office-mode="malam">${icon('moon')} Malam</button>
           </div>
-          ${compact ? '' : `<div class="segmented" role="group" aria-label="Filter ruangan">${roomChips}</div>`}
-        </div>
-
-        <div class="toolbar-group">
           <button type="button" class="btn ${autoOn ? 'btn-primary' : 'btn-sage'} btn-sm" data-toggle-autonomous title="Mode LIVE BACKEND hanya menggerakkan meja saat job nyata berjalan; klik untuk mode demo SIMULATION">
-            ${icon('sparkles')} ${autoOn ? 'SIMULATION: ON' : 'Mode: LIVE BACKEND'}
+            ${icon('sparkles')} ${autoOn ? 'SIMULATION: ON' : 'LIVE BACKEND'}
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-trigger-handoff title="Simulasi demo serah terima antar divisi">
-            ${icon('send')} Demo Handoff
+          <button type="button" class="btn btn-secondary btn-sm" data-switch-layout title="Ganti tema layout kantor (Tropical Pixel Villa + Masjid ↔ 3D Clay Loft)">
+            Layout: <strong>${isVilla ? 'Pixel Villa' : '3D Loft'}</strong>
           </button>
           ${
             compact
               ? `<button type="button" class="btn btn-primary btn-sm" data-goto-tab="kantor">Buka Kantor Penuh</button>`
-              : `<button type="button" class="btn btn-secondary btn-sm" data-toggle-fullscreen>${icon('expand')} Layar Penuh</button>`
+              : `<button type="button" class="btn ${officeEngine.editMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-toggle-edit-office title="Tambah & geser (drag & drop) prop dekorasi di atas peta kantor">${officeEngine.editMode ? 'Selesai Edit' : 'Edit Isi'}</button>`
           }
         </div>
       </div>
 
+      ${
+        !compact && officeEngine.editMode
+          ? `
+        <div class="office-edit-drawer">
+          <span style="font-size:11.5px;font-weight:700;color:var(--ink-primary);">Mode Edit Isi Kantor (Drag &amp; Drop prop langsung di peta, tersimpan permanen ke Drive D:):</span>
+          <div class="toolbar-group">${propButtons}</div>
+        </div>
+      `
+          : ''
+      }
+
       <div class="office-viewport" data-office-viewport>
-        <div class="office-camera mode-${mode}" data-office-camera style="transform:${getCameraTransform(compact ? 'all' : roomFilter, rooms)};">
-          <img class="office-bg-img" src="/assets/office-loft-empty.jpg" alt="Kantor Virtual Isometrik 2.5D AI Studio HQ" draggable="false" />
+        ${
+          compact
+            ? ''
+            : `
+          <div class="villa-float-controls">
+            <div class="zoom-pill">
+              <button type="button" class="zoom-btn" data-zoom-delta="-0.2" aria-label="Perkecil">−</button>
+              <span class="mono zoom-val" data-zoom-label>${Math.round(officeEngine.zoom * 100)}%</span>
+              <button type="button" class="zoom-btn" data-zoom-delta="0.2" aria-label="Perbesar">+</button>
+            </div>
+            <button type="button" class="float-ctrl-btn" data-trigger-handoff title="Demo handoff antar divisi">${icon('send')} Handoff</button>
+            <button type="button" class="float-ctrl-btn" data-toggle-fullscreen title="Layar penuh">${icon('expand')}</button>
+          </div>
+        `
+        }
+
+        <div class="office-camera mode-${mode}" data-office-camera>
+          <img class="office-bg-img ${isVilla ? 'is-pixel-art' : ''}" src="${theme.bgImage}" alt="Kantor Virtual ${escapeHtml(theme.label)}" draggable="false" />
           <div class="office-atmosphere"></div>
-          ${zones
+          ${
+            isVilla
+              ? `
+            <div class="villa-ambient-fx" aria-hidden="true">
+              <span class="pool-shimmer s1"></span>
+              <span class="pool-shimmer s2"></span>
+              <span class="pool-shimmer s3"></span>
+              <span class="masjid-lantern-glow"></span>
+              <span class="soc-pulse-glow"></span>
+            </div>
+          `
+              : ''
+          }
+          ${theme.zones
             .map(
               (z) =>
-                `<div class="zone-tag ${z.soc ? 'soc' : ''} ${!compact && roomFilter !== 'all' && roomFilter !== z.id ? 'dimmed' : ''}" style="left:${z.x}%; top:${z.y}%;">${z.label}</div>`
+                `<div class="zone-tag ${z.soc ? 'soc' : ''} ${z.masjid ? 'masjid' : ''} ${!compact && roomFilter !== 'all' && roomFilter !== z.id ? 'dimmed' : ''}" style="left:${z.x}%; top:${z.y}%;">${z.label}</div>`
             )
             .join('')}
+          <div class="props-layer" data-props-layer></div>
           <div class="fx-layer" data-fx-layer></div>
           <div class="actors-layer" data-actors-layer></div>
         </div>
-        ${compact ? '' : `<div class="office-hint-pill">Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong> berjalan lewat koridor</div>`}
+        ${
+          compact
+            ? ''
+            : `<div class="office-hint-pill">${
+                officeEngine.editMode
+                  ? 'Mode Edit Aktif — Drag prop untuk pindah posisi • Klik × untuk hapus'
+                  : `Scroll untuk zoom • Drag geser saat zoom • Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong>`
+              }</div>`
+        }
       </div>
 
       ${
@@ -97,11 +146,13 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
                 ? 'ERR'
                 : snap?.attentionState === 'approval'
                 ? 'HITL'
+                : snap?.activity === 'masjid'
+                ? 'MASJID'
                 : snap?.activity === 'walking'
                 ? 'JALAN'
                 : working
                 ? 'SIM'
-                : 'IDLE';
+                : 'SANTAI';
               return `
                 <button type="button" class="roster-chip ${selectedEmployeeId === e.id ? 'selected' : ''} ${working ? 'working' : ''}" data-select-employee="${e.id}">
                   <img src="${e.avatar}" alt="${escapeHtml(e.name)}" />
@@ -121,14 +172,15 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
 export function renderInspectorHtml(ctx) {
   const { employees, workers, state, memories, selectedEmployeeId } = ctx;
   const emp = employees.find((e) => e.id === selectedEmployeeId) || employees[0];
-  const snap = officeEngine.getActorSnapshot(emp.id) || { isWorking: false, serverWorking: false, statusText: 'Santai di Lounge', taskLabel: emp.defaultWorkTask };
+  const snap = officeEngine.getActorSnapshot(emp.id) || { isWorking: false, serverWorking: false, statusText: 'Santai di Villa', taskLabel: emp.defaultWorkTask };
   const empWorker = workers.find((w) => w.employeeId === emp.id && w.status === 'running') || workers.find((w) => w.employeeId === emp.id);
   const mem = memories[emp.divisionId];
   const empJobs = (ctx.jobSummary?.recentJobs || []).filter((j) => j.employee_id === emp.id).slice(0, 3);
   const empSkills = (ctx.curatedSkills?.groups || []).flatMap((g) => g.skills || []).filter((s) => s.assignedEmployee === emp.id);
+  const isVilla = officeEngine.themeId === 'pixel-villa';
 
   const feedItems = (state.activityLog || [])
-    .slice(0, 10)
+    .slice(0, 8)
     .map((log) => {
       const timeStr = new Date(log.ts).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       return `
@@ -162,7 +214,7 @@ export function renderInspectorHtml(ctx) {
       <div class="quick-cmd-row" role="group" aria-label="Perintah gerak cepat">
         <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="desk">Ke Meja</button>
         <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="coffee">Ngopi</button>
-        <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="whiteboard">Whiteboard</button>
+        ${isVilla ? `<button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="masjid">Ke Masjid</button>` : `<button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="whiteboard">Whiteboard</button>`}
         <button type="button" class="btn btn-secondary btn-sm" data-cmd-emp="${emp.id}" data-cmd-type="handoff">Handoff</button>
       </div>
 
@@ -172,7 +224,7 @@ export function renderInspectorHtml(ctx) {
           id="dispatch-prompt"
           name="prompt"
           class="textarea"
-          style="min-height:60px;"
+          style="min-height:58px;"
           placeholder="Contoh: Baca NEXT_JOBDESC.md dan RULES_MEMORY.md lalu perbarui draf prioritas minggu ini..."
         ></textarea>
         <div style="margin-top:7px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -258,11 +310,12 @@ export function renderInspectorHtml(ctx) {
 }
 
 export function renderKantorTab(ctx) {
+  const theme = officeEngine.getTheme();
   return `
     <div class="section-header" style="margin-bottom:12px;">
       <div>
-        <h1 class="page-title">Kantor Virtual 2.5D — Living Agentic Studio</h1>
-        <p class="page-sub">10 figur 3D full-body + Mochi hidup &amp; berjalan mandiri lewat koridor, kolaborasi handoff antar divisi, dan langsung ke meja saat hook Antigravity aktif.</p>
+        <h1 class="page-title">Kantor Live — ${escapeHtml(theme.label)}</h1>
+        <p class="page-sub">Kantor virtual isometrik ultra-detail (Meeting Loft, Cyber SOC Pod, Studio Desk, Biliar &amp; Pool, serta Masjid Al-Studio) dengan Pan/Zoom, Mode Edit Isi, dan sinkronisasi real-time Antigravity.</p>
       </div>
       <div class="toolbar-group">
         <span class="pill-tag sage">Hook Antigravity: Aktif</span>

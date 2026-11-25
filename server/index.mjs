@@ -66,6 +66,42 @@ registerProductionHandlers({ jobQueue, workers, broadcast });
 jobQueue.startDispatcher(2000);
 const autopilot = new AutopilotManager(workers, broadcast, jobQueue);
 
+const OFFICE_LAYOUT_FILE = path.join(APP_ROOT, 'data', 'office-layout.json');
+
+function loadOfficeLayout() {
+  const defaults = {
+    activeTheme: 'pixel-villa',
+    customProps: [],
+    seatOverrides: {}
+  };
+  try {
+    if (fs.existsSync(OFFICE_LAYOUT_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(OFFICE_LAYOUT_FILE, 'utf8'));
+      return {
+        activeTheme: parsed.activeTheme === 'clay-loft' ? 'clay-loft' : 'pixel-villa',
+        customProps: Array.isArray(parsed.customProps) ? parsed.customProps : [],
+        seatOverrides: parsed.seatOverrides && typeof parsed.seatOverrides === 'object' ? parsed.seatOverrides : {}
+      };
+    }
+  } catch {}
+  return defaults;
+}
+
+function saveOfficeLayout(patch = {}) {
+  const cur = loadOfficeLayout();
+  const next = {
+    activeTheme: patch.activeTheme === 'clay-loft' ? 'clay-loft' : patch.activeTheme === 'pixel-villa' ? 'pixel-villa' : cur.activeTheme,
+    customProps: Array.isArray(patch.customProps) ? patch.customProps.slice(0, 60) : cur.customProps,
+    seatOverrides: patch.seatOverrides && typeof patch.seatOverrides === 'object' ? patch.seatOverrides : cur.seatOverrides,
+    updatedAt: new Date().toISOString()
+  };
+  fs.mkdirSync(path.dirname(OFFICE_LAYOUT_FILE), { recursive: true });
+  const tmp = `${OFFICE_LAYOUT_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
+  fs.renameSync(tmp, OFFICE_LAYOUT_FILE);
+  return next;
+}
+
 function getSystemTelemetry() {
   const freeBytes = os.freemem();
   const totalBytes = os.totalmem();
@@ -120,6 +156,7 @@ wss.on('connection', (ws) => {
         jobSummary: jobQueue.getQueueSummary(),
         handoffs: jobQueue.listHandoffs(20),
         knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
+        officeLayout: loadOfficeLayout(),
         telemetry: getSystemTelemetry()
       }
     })
@@ -144,8 +181,23 @@ app.get('/api/bootstrap', (_req, res) => {
     jobSummary: jobQueue.getQueueSummary(),
     handoffs: jobQueue.listHandoffs(20),
     knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
+    officeLayout: loadOfficeLayout(),
     telemetry: getSystemTelemetry()
   });
+});
+
+app.get('/api/office/layout', (_req, res) => {
+  res.json({ ok: true, layout: loadOfficeLayout() });
+});
+
+app.post('/api/office/layout', (req, res) => {
+  try {
+    const layout = saveOfficeLayout(req.body || {});
+    broadcast({ type: 'office_layout', payload: layout });
+    res.json({ ok: true, layout });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 // === GATE 3 MODULAR LAZY SKILLS & SECURITY RISK GATE ===
