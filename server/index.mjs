@@ -1,0 +1,552 @@
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import express from 'express';
+import { WebSocketServer } from 'ws';
+import { APP_ROOT, BRANDS, DIVISIONS, EMPLOYEES, ROOMS, STUDIO_CAT } from './catalog.mjs';
+import { store } from './store.mjs';
+import { WorkerManager } from './workerManager.mjs';
+import { renderCarouselForItem } from './carouselRenderer.mjs';
+import { AutopilotManager, exportAnimationProductionPack } from './autopilot.mjs';
+import { scanPublicSecurityHeaders } from './headerScanner.mjs';
+import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
+import { OPUSCAR_LIB, getOpuscarCatalog, getOpuscarStyleSpec, renderOpuscarFilmForItem } from './opuscarEngine.mjs';
+
+const PORT = Number(process.env.HQ_PORT || 4173);
+const HOST = '127.0.0.1';
+
+const app = express();
+app.use(express.json({ limit: '2mb' }));
+
+// Static assets & rendered 1080x1350 carousel PNGs (all on Drive D:)
+app.use(express.static(path.join(APP_ROOT, 'public')));
+
+// Serve official Lemo-Opuscar style posters directly from Drive D:\ai-studio-hq\skills\lemo-opuscar\styles\<slug>\poster.jpg
+app.get('/opuscar-posters/:slug.jpg', (req, res) => {
+  const safeSlug = String(req.params.slug || '').replace(/[^a-z0-9-_]/gi, '');
+  const posterPath = path.join(OPUSCAR_LIB, 'styles', safeSlug, 'poster.jpg');
+  res.sendFile(posterPath, (err) => {
+    if (err && !res.headersSent) res.status(404).end();
+  });
+});
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
+
+function broadcast(msg) {
+  const str = JSON.stringify(msg);
+  for (const client of wss.clients) {
+    if (client.readyState === 1) {
+      client.send(str);
+    }
+  }
+}
+
+const workers = new WorkerManager(broadcast);
+const autopilot = new AutopilotManager(workers, broadcast);
+
+function getSystemTelemetry() {
+  const freeBytes = os.freemem();
+  const totalBytes = os.totalmem();
+  const usedBytes = totalBytes - freeBytes;
+  return {
+    freeGB: Number((freeBytes / 1024 ** 3).toFixed(2)),
+    totalGB: Number((totalBytes / 1024 ** 3).toFixed(2)),
+    usedPct: Math.round((usedBytes / totalBytes) * 100),
+    activeWorkers: workers.getActiveWorkersList().filter((w) => w.status === 'running').length,
+    workingEmployees: Object.values(workers.getEmployeeStates()).filter((s) => s.status === 'working').length,
+    uptimeSec: Math.round(process.uptime()),
+    ts: new Date().toISOString()
+  };
+}
+
+// Broadcast live RAM & studio cat patrol / idle bubble refresh
+setInterval(() => {
+  broadcast({ type: 'telemetry', payload: getSystemTelemetry() });
+}, 3000);
+
+setInterval(() => {
+  // Rotate a fresh casual coffee/idle speech bubble for 2 random idle employees
+  const idleList = EMPLOYEES.filter((e) => workers.employeeStates.get(e.id)?.status === 'idle');
+  if (idleList.length > 0) {
+    const pick = idleList[Math.floor(Math.random() * idleList.length)];
+    const state = workers.employeeStates.get(pick.id);
+    if (state) {
+      const nextBubble = pick.idleBubbles[Math.floor(Math.random() * pick.idleBubbles.length)];
+      state.bubble = nextBubble;
+      broadcast({ type: 'employee_state', payload: state });
+    }
+  }
+}, 7500);
+
+wss.on('connection', (ws) => {
+  ws.send(
+    JSON.stringify({
+      type: 'bootstrap',
+      payload: {
+        brands: BRANDS,
+        rooms: ROOMS,
+        divisions: DIVISIONS,
+        employees: EMPLOYEES,
+        studioCat: STUDIO_CAT,
+        employeeStates: workers.getEmployeeStates(),
+        state: store.getState(),
+        memories: store.getDivisionMemories(),
+        workers: workers.getActiveWorkersList(),
+        autopilot: autopilot.getStatus(),
+        opuscar: getOpuscarCatalog(),
+        telemetry: getSystemTelemetry()
+      }
+    })
+  );
+});
+
+// === REST API ===
+app.get('/api/bootstrap', (_req, res) => {
+  res.json({
+    brands: BRANDS,
+    rooms: ROOMS,
+    divisions: DIVISIONS,
+    employees: EMPLOYEES,
+    studioCat: STUDIO_CAT,
+    employeeStates: workers.getEmployeeStates(),
+    state: store.getState(),
+    memories: store.getDivisionMemories(),
+    workers: workers.getActiveWorkersList(),
+    autopilot: autopilot.getStatus(),
+    opuscar: getOpuscarCatalog(),
+    telemetry: getSystemTelemetry()
+  });
+});
+
+// Lemo-Opuscar 99-Style Catalog & STYLE.md Spec Reader
+app.get('/api/opuscar/styles', (_req, res) => {
+  res.json({ ok: true, ...getOpuscarCatalog() });
+});
+
+app.get('/api/opuscar/styles/:slug', (req, res) => {
+  const spec = getOpuscarStyleSpec(req.params.slug);
+  if (!spec) return res.status(404).json({ ok: false, error: 'Style tidak ditemukan' });
+  res.json({ ok: true, spec });
+});
+
+app.get('/api/health', (_req, res) => {
+  res.json({ ok: true, telemetry: getSystemTelemetry() });
+});
+
+app.post('/api/office/mode', (req, res) => {
+  const mode = store.setOfficeMode(req.body?.mode);
+  broadcast({ type: 'office_mode', payload: { mode } });
+  res.json({ ok: true, mode });
+});
+
+// Real-time Antigravity hook endpoint
+app.post('/api/hook-event', (req, res) => {
+  const result = workers.handleHookEvent(req.body || {});
+  res.json({ ok: true, result });
+});
+
+// Simulate activity burst (or toggle single employee) for instant visual testing
+app.post('/api/office/simulate', (req, res) => {
+  const ids = Array.isArray(req.body?.employeeIds) && req.body.employeeIds.length
+    ? req.body.employeeIds
+    : ['tiara', 'fajar', 'ayu', 'kirana'];
+  workers.simulateBurst(ids);
+  res.json({ ok: true, employeeIds: ids });
+});
+
+app.post('/api/office/employee/:id/toggle', (req, res) => {
+  const empId = req.params.id;
+  const current = workers.employeeStates.get(empId);
+  if (!current) return res.status(404).json({ error: 'Karyawan tidak ditemukan' });
+  if (current.status === 'working') {
+    workers.setEmployeeIdle(empId);
+  } else {
+    workers.setEmployeeWorking(empId, {
+      taskLabel: req.body?.taskLabel || 'Sedang fokus mengerjakan tugas prioritas',
+      toolName: 'manual-focus',
+      source: 'simulation',
+      autoIdleMs: 30000
+    });
+  }
+  res.json({ ok: true, state: workers.employeeStates.get(empId) });
+});
+
+// Dispatch REAL `agy --agent <slug>` worker
+app.post('/api/workers/dispatch', (req, res) => {
+  try {
+    const result = workers.dispatchWorker({
+      employeeId: req.body?.employeeId,
+      agentSlug: req.body?.agentSlug,
+      prompt: req.body?.prompt,
+      taskLabel: req.body?.taskLabel
+    });
+    res.json({ ok: true, worker: result });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/workers/:workerId/stop', (req, res) => {
+  const stopped = workers.stopWorker(req.params.workerId);
+  res.json({ ok: stopped });
+});
+
+// HITL Item Status transition
+app.patch('/api/items/:id/status', (req, res) => {
+  const valid = ['butuh-lu', 'jalan', 'antrean', 'selesai', 'parkir'];
+  const status = req.body?.status;
+  if (!valid.includes(status)) {
+    return res.status(400).json({ error: 'Status antrean tidak valid' });
+  }
+  const item = store.updateItem(req.params.id, { status });
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item });
+});
+
+// REAL 7-Slide 1080x1350 PNG Carousel Renderer (Approve & lanjut ke carousel)
+app.post('/api/items/:id/render-carousel', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+
+  // Move Bima (or item owner) + Salsa (QC) to their desks during real Chrome PNG render!
+  workers.setEmployeeWorking(item.ownerId || 'bima', {
+    taskLabel: 'Merender 7 slide carousel PNG 1080×1350...',
+    toolName: 'chrome-headless',
+    source: 'worker',
+    autoIdleMs: 25000
+  });
+  workers.setEmployeeWorking('salsa', {
+    taskLabel: 'Mengaudit kontras & konsistensi maskot (QC)...',
+    toolName: 'design-critic',
+    source: 'worker',
+    autoIdleMs: 25000
+  });
+
+  try {
+    const manifest = await renderCarouselForItem(item);
+    item.carousel = {
+      rendered: true,
+      renderedAt: manifest.renderedAt,
+      outputDir: manifest.outputDir,
+      slides: manifest.slides,
+      designCritique: manifest.designCritique
+    };
+    store.updateItem(item.id, { carousel: item.carousel });
+    store.addActivity({
+      source: 'carousel',
+      employeeId: 'salsa',
+      title: `7 Slide PNG 1080×1350 selesai di-render (${item.title.slice(0, 42)})`,
+      detail: `Skor Kritikus Desain Salsa: ${manifest.designCritique.score}/100 • Tersimpan di ${manifest.outputDir}`
+    });
+
+    // Return Bima & Salsa gently after 4 seconds
+    setTimeout(() => {
+      workers.setEmployeeIdle(item.ownerId || 'bima');
+      workers.setEmployeeIdle('salsa');
+    }, 4000);
+
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item, manifest });
+  } catch (err) {
+    workers.setEmployeeIdle(item.ownerId || 'bima');
+    workers.setEmployeeIdle('salsa');
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Approve & jadwalin tayang
+app.post('/api/items/:id/schedule', (req, res) => {
+  const result = store.scheduleItem(req.params.id, req.body || {});
+  if (!result) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, ...result });
+});
+
+// Minta Revisi → automatically writes into division RULES_MEMORY.md on Drive D:
+app.post('/api/items/:id/revise', (req, res) => {
+  const note = req.body?.note;
+  const dispatchAgent = Boolean(req.body?.dispatchAgent);
+  const result = store.recordRevision(req.params.id, note);
+  if (!result) return res.status(400).json({ error: 'Catatan revisi wajib diisi.' });
+
+  let worker = null;
+  if (dispatchAgent) {
+    try {
+      worker = workers.dispatchWorker({
+        employeeId: result.item.ownerId,
+        taskLabel: `Merevisi: ${result.item.title.slice(0, 40)}`,
+        prompt: `Rifqy meminta revisi pada deliverable "${result.item.title}": "${note}". Aturan ini sudah dicatat di RULES_MEMORY.md. Segera perbarui draf sesuai arahan revisi tersebut.`
+      });
+    } catch {
+      worker = null;
+    }
+  } else {
+    workers.setEmployeeWorking(result.item.ownerId, {
+      taskLabel: `Mencatat revisi ke RULES_MEMORY.md`,
+      toolName: 'memory-update',
+      source: 'hook',
+      autoIdleMs: 9000
+    });
+  }
+
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  broadcast({ type: 'memories_sync', payload: store.getDivisionMemories() });
+  res.json({ ok: true, ...result, worker, memories: store.getDivisionMemories() });
+});
+
+// Cross-division handoff Cyber SOC -> Animasi AI
+app.post('/api/items/:id/handoff-animasi', (req, res) => {
+  const created = store.handoffCyberToAnimasi(req.params.id);
+  if (!created) return res.status(404).json({ error: 'Item sumber tidak ditemukan' });
+  workers.setEmployeeWorking('tiara', {
+    taskLabel: 'Menerima handoff cerita dari Cyber SOC',
+    toolName: 'handoff',
+    source: 'hook',
+    autoIdleMs: 12000
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item: created });
+});
+
+// Autopilot Background Research -> Animation -> Sosmed Pipeline
+app.get('/api/autopilot/status', (_req, res) => {
+  res.json({ ok: true, autopilot: autopilot.getStatus() });
+});
+
+app.post('/api/autopilot/config', (req, res) => {
+  const status = autopilot.configure({
+    enabled: req.body?.enabled,
+    intervalMinutes: req.body?.intervalMinutes !== undefined ? Number(req.body.intervalMinutes) : undefined
+  });
+  res.json({ ok: true, autopilot: status });
+});
+
+app.post('/api/autopilot/run', async (req, res) => {
+  const mode = req.body?.mode === 'live-agy' ? 'live-agy' : 'smart';
+  const customTopic = String(req.body?.customTopic || '').trim();
+  const result = await autopilot.runCycle({ mode, customTopic });
+  res.json(result);
+});
+
+// Export ready-to-produce Animation Pack (VO script + Karaoke SRT + Veo/Kling/Flux Prompts) to Drive D:
+app.post('/api/items/:id/export-production', (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  const exported = exportAnimationProductionPack(item);
+  item.productionExport = exported;
+  store.updateItem(item.id, { productionExport: exported });
+  store.addActivity({
+    source: 'approval',
+    employeeId: 'tiara',
+    title: `Paket Produksi Animasi 9:16 diekspor: ${item.title.slice(0, 42)}`,
+    detail: `VO + Subtitle Karaoke .SRT + Prompt tersimpan di ${exported.outputDir}`
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item, exported });
+});
+
+// Live Working Micro-Tool (Kirana + Fajar + Arif): Anti-SSRF Passive Security Header Checker
+app.post('/api/tools/check-headers', async (req, res) => {
+  const target = req.body?.url || req.body?.domain || '';
+  workers.setEmployeeWorking('fajar', {
+    taskLabel: `Scan header: ${String(target).slice(0, 22)}`,
+    toolName: 'header-checker',
+    source: 'worker',
+    autoIdleMs: 12000
+  });
+  workers.setEmployeeWorking('arif', {
+    taskLabel: 'Menyusun outreach personal dari skor',
+    toolName: 'outreach-builder',
+    source: 'worker',
+    autoIdleMs: 12000
+  });
+  try {
+    const report = await scanPublicSecurityHeaders(target);
+    store.addActivity({
+      source: 'tool',
+      employeeId: 'fajar',
+      title: `Header Check ${report.hostname}: Skor ${report.grade} (${report.score}/100)`,
+      detail: `${report.missingCount} header kurang. Skrip outreach personal Arif otomatis siap disalin.`
+    });
+    broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+    res.json({ ok: true, report });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// Export Digital Product Sales Page (Ayu) directly to D:\ai-studio-hq\divisi-produk-digital\products\
+app.post('/api/items/:id/export-sales', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  const fsMod = await import('node:fs');
+  const outDir = path.join('D:\\ai-studio-hq', 'divisi-produk-digital', 'products');
+  fsMod.mkdirSync(outDir, { recursive: true });
+  const filePath = path.join(outDir, `${item.id}-sales-page.md`);
+  const b = item.businessSpec || {};
+  const sc = b.salesCopy || {};
+  const md = [
+    `# ${sc.headline || item.title}`,
+    '',
+    `**Channel:** ${b.channel || 'Lynk.id & Gumroad'}`,
+    `**Harga:** ${b.pricing || 'Rp59.000 / $9'}`,
+    '',
+    '## Kenapa Kamu Butuh Paket Ini',
+    ...(sc.painPoints || [item.summary]).map((p) => `- ${p}`),
+    '',
+    '## Yang Langsung Kamu Dapatkan',
+    ...(sc.deliverables || [item.script?.body || '']).map((d) => `- ${d}`),
+    '',
+    '## Call to Action',
+    item.script?.cta || 'Checkout instan sekarang — akses selamanya.'
+  ].join('\n');
+  fsMod.writeFileSync(filePath, md, 'utf8');
+  store.addActivity({
+    source: 'approval',
+    employeeId: 'ayu',
+    title: `Sales Page Lynk.id/Gumroad diekspor: ${item.title.slice(0, 42)}`,
+    detail: `Siap tempel di ${filePath}`
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, filePath });
+});
+
+// Real Indonesian Neural Voiceover (edge-tts) + Master Ducked BGM + Word Timeline
+app.post('/api/items/:id/generate-vo', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  const voice = req.body?.voice || 'id-ID-ArdiNeural';
+
+  workers.setEmployeeWorking('tiara', {
+    taskLabel: `Meracik VO Neural (${voice.includes('Gadis') ? 'Gadis' : 'Ardi'}) + BGM`,
+    toolName: 'edge-tts',
+    source: 'worker',
+    autoIdleMs: 25000
+  });
+  try {
+    const voPack = await generateVoiceoverPack(item, { voice });
+    item.audioPack = voPack;
+    store.updateItem(item.id, { audioPack: voPack });
+    store.addActivity({
+      source: 'audio',
+      employeeId: 'tiara',
+      title: `VO Indonesia Neural + BGM Ducking siap (${voPack.totalDuration}s)`,
+      detail: `${voice} • ${voPack.timeline.words.length} kata tersinkron untuk karaoke milidetik.`
+    });
+    workers.setEmployeeIdle('tiara');
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item, voPack });
+  } catch (err) {
+    workers.setEmployeeIdle('tiara');
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 1-Click Render REAL 1080x1920 H.264 .MP4 (AI Cinema Pro Diorama + VO + Ducked BGM + Safe-Zone Karaoke)
+app.post('/api/items/:id/render-mp4', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  const voice = req.body?.voice || 'id-ID-ArdiNeural';
+
+  workers.setEmployeeWorking('tiara', {
+    taskLabel: 'Render MP4 1080×1920 + VO + BGM...',
+    toolName: 'ffmpeg-cinema',
+    source: 'worker',
+    autoIdleMs: 60000
+  });
+  workers.setEmployeeWorking('salsa', {
+    taskLabel: 'Cek Safe Zone TikTok/Reels (QC)',
+    toolName: 'qc-video',
+    source: 'worker',
+    autoIdleMs: 60000
+  });
+
+  try {
+    const rendered = await renderAiCinemaMp4(item, { voice });
+    item.renderedVideo = rendered;
+    item.audioPack = rendered.audioPack;
+    store.updateItem(item.id, { renderedVideo: rendered, audioPack: rendered.audioPack });
+    store.addActivity({
+      source: 'video',
+      employeeId: 'tiara',
+      title: `Video MP4 1080×1920 Siap Upload selesai (${rendered.sizeMB} MB)`,
+      detail: `${rendered.filePath} • VO ${voice} + BGM Auto-Ducking + Karaoke Safe-Zone.`
+    });
+    workers.setEmployeeIdle('tiara');
+    workers.setEmployeeIdle('salsa');
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item, rendered });
+  } catch (err) {
+    workers.setEmployeeIdle('tiara');
+    workers.setEmployeeIdle('salsa');
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// 1-Click Render REAL Lemo-Opuscar Deterministic 1080x1920 Code-Driven Film (+ Procedural Foley + Two-Pass -14 LUFS)
+app.post('/api/items/:id/render-opuscar', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  const styleSlug = String(req.body?.styleSlug || 'iso-infographic').replace(/[^a-z0-9-_]/gi, '');
+  const voice = req.body?.voice || 'id-ID-ArdiNeural';
+
+  workers.setEmployeeWorking('tiara', {
+    taskLabel: `Opuscar render (${styleSlug}) frame-by-frame...`,
+    toolName: 'lemo-opuscar',
+    source: 'worker',
+    autoIdleMs: 120000
+  });
+  workers.setEmployeeWorking('salsa', {
+    taskLabel: 'Audit LUFS -14 & Safe-Zone Opuscar (QC)',
+    toolName: 'qc-opuscar',
+    source: 'worker',
+    autoIdleMs: 120000
+  });
+
+  try {
+    const rendered = await renderOpuscarFilmForItem(item, { styleSlug, voice, fps: 24 });
+    item.opuscarFilm = rendered;
+    store.updateItem(item.id, { opuscarFilm: rendered });
+    store.addActivity({
+      source: 'video',
+      employeeId: 'tiara',
+      title: `Film Lemo-Opuscar (${styleSlug}) selesai (${rendered.sizeMB} MB • ${rendered.loudness.integratedLUFS} LUFS)`,
+      detail: `${rendered.totalFrames} frame deterministik • ${rendered.foleyEvents} foley cues • ${rendered.filePath}`
+    });
+    workers.setEmployeeIdle('tiara');
+    workers.setEmployeeIdle('salsa');
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item, rendered });
+  } catch (err) {
+    workers.setEmployeeIdle('tiara');
+    workers.setEmployeeIdle('salsa');
+    res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// Mux browser-recorded 3D CGI .webm with Indonesian Neural VO + Ducked BGM into 1080x1920 .MP4
+app.post(
+  '/api/items/:id/mux-cgi-mp4',
+  express.raw({ type: ['video/webm', 'application/octet-stream'], limit: '80mb' }),
+  async (req, res) => {
+    const item = store.getItem(req.params.id);
+    if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+    const voice = req.query?.voice || 'id-ID-ArdiNeural';
+    try {
+      const rendered = await muxCgiWebmWithAudio(item, req.body, { voice });
+      item.renderedVideo = rendered;
+      store.updateItem(item.id, { renderedVideo: rendered });
+      broadcast({ type: 'state_sync', payload: store.getState() });
+      res.json({ ok: true, item, rendered });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err.message });
+    }
+  }
+);
+
+server.listen(PORT, HOST, () => {
+  console.log(`AI Studio HQ running live at http://${HOST}:${PORT}`);
+  console.log(`Workspace root: D:\\ai-studio-hq | App root: ${APP_ROOT}`);
+});

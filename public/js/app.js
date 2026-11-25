@@ -1,0 +1,1218 @@
+import { icon } from './icons.js';
+import { escapeHtml, renderInspectorHtml, renderKantorTab, renderOfficeStageHtml } from './office.js';
+import { officeEngine } from './officeEngine.js';
+import { renderHitlWorkspace } from './hitl.js';
+import { cgiStudio3d } from './cgiStudio3d.js';
+
+const ctx = {
+  tab: 'ringkasan',
+  brands: {},
+  rooms: [],
+  divisions: [],
+  employees: [],
+  studioCat: { name: 'Mochi', avatar: '/assets/avatars/mochi.png', waypoints: [{ x: 71.5, y: 88.5, room: 'lounge', bubble: 'Mrrr...' }] },
+  employeeStates: {},
+  state: { items: [], calendar: [], activityLog: [], officeMode: 'siang' },
+  memories: {},
+  workers: [],
+  autopilot: { enabled: true, intervalMinutes: 60, running: false, lastSummary: 'Siap meriset pengetahuan umum & tren sosmed otomatis ke antrean Butuh Lu.' },
+  telemetry: { freeGB: 0, totalGB: 0, usedPct: 0, activeWorkers: 0, workingEmployees: 0 },
+  officeMode: 'siang',
+  roomFilter: 'all',
+  brandFilter: 'all',
+  hitlStatusFilter: 'butuh-lu',
+  selectedEmployeeId: 'nadia',
+  selectedItemId: null,
+  renderingItemId: null,
+  opuscar: { installed: false, count: 0, featured: [], styles: [] },
+  selectedOpuscarStyle: 'iso-infographic',
+  selectedOpuscarSpec: null,
+  renderingOpuscarId: null,
+  scanResult: null,
+  scanningHeaders: false,
+  lightbox: { itemId: null, index: 0 }
+};
+
+let ws = null;
+const mainEl = document.getElementById('main-content');
+const params = new URLSearchParams(location.search);
+if (params.get('tab')) ctx.tab = params.get('tab');
+if (params.get('mode')) ctx.officeMode = params.get('mode');
+if (params.get('room')) ctx.roomFilter = params.get('room');
+if (params.get('item')) ctx.selectedItemId = params.get('item');
+if (params.get('status')) ctx.hitlStatusFilter = params.get('status');
+
+function showToast(msg, type = 'default') {
+  const root = document.getElementById('toast-root');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  root.appendChild(el);
+  setTimeout(() => el.remove(), 4200);
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function isUserTyping() {
+  const el = document.activeElement;
+  return Boolean(el && ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+}
+
+function updateTopTelemetry() {
+  const t = ctx.telemetry;
+  const ramEl = document.getElementById('ram-value');
+  const actEl = document.getElementById('active-count');
+  const dotEl = document.getElementById('active-dot');
+
+  if (ramEl && t.totalGB) {
+    ramEl.textContent = `${t.freeGB.toFixed(1)} / ${t.totalGB.toFixed(0)} GB`;
+  }
+  const workingCount = officeEngine.initialized
+    ? officeEngine.getActiveDeskCount()
+    : Object.values(ctx.employeeStates).filter((s) => s.status === 'working').length;
+  if (actEl) actEl.textContent = `${workingCount}/10 Meja`;
+  if (dotEl) dotEl.classList.toggle('busy', workingCount > 0);
+
+  // Sync roster chips dynamically without wiping the running 60fps stage
+  document.querySelectorAll('[data-roster-state]').forEach((el) => {
+    const id = el.dataset.rosterState;
+    const snap = officeEngine.getActorSnapshot(id);
+    if (!snap) return;
+    const badge = snap.serverWorking ? 'AGY' : snap.activity === 'walking' ? 'JALAN' : snap.isWorking ? 'MEJA' : 'LOUNGE';
+    el.textContent = badge;
+    el.style.color = snap.isWorking ? '#2D6A54' : '#7C7165';
+    const chip = el.closest('.roster-chip');
+    if (chip) {
+      chip.classList.toggle('working', snap.isWorking);
+      chip.classList.toggle('selected', id === ctx.selectedEmployeeId);
+    }
+  });
+
+  const categories = ['sosmed', 'animasi', 'cuan', 'cyber'];
+  for (const cat of categories) {
+    const count = (ctx.state.items || []).filter((i) => i.category === cat && i.status === 'butuh-lu').length;
+    const badge = document.getElementById(`badge-${cat}`);
+    if (badge) {
+      badge.textContent = String(count);
+      badge.classList.toggle('zero', count === 0);
+    }
+  }
+}
+
+function refreshInspectorOnly() {
+  const mount = document.getElementById('office-inspector-mount');
+  if (!mount || isUserTyping()) return;
+  mount.innerHTML = renderInspectorHtml(ctx);
+}
+
+function mountLiveOfficeIfVisible() {
+  const shell = document.getElementById('office-shell-main') || document.getElementById('office-shell-compact');
+  if (shell) {
+    officeEngine.mount(shell, {
+      compact: ctx.tab === 'ringkasan',
+      roomFilter: ctx.tab === 'ringkasan' ? 'all' : ctx.roomFilter,
+      selectedEmployeeId: ctx.selectedEmployeeId
+    });
+  } else {
+    officeEngine.stop();
+  }
+}
+
+function renderLiveHeaderScannerWidget() {
+  const r = ctx.scanResult;
+  return `
+    <section class="scanner-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <h2 class="panel-title" style="color:var(--soc-ink);">${icon('shield')} Live Micro-Tool: Passive Security Header Checker + Auto-Outreach (Kirana • Fajar • Arif)</h2>
+          <div style="font-size:12px;color:var(--soc-muted);margin-top:2px;">Pindai header HTTP publik (white-hat pasif, anti-SSRF memblokir IP internal) → langsung dapat skor A–F, potongan Nginx, &amp; pesan WhatsApp personal siap kirim ke prospek UMKM.</div>
+        </div>
+        <span class="pill-tag soc">Anti-SSRF Aktif</span>
+      </div>
+      <form class="scanner-form" data-header-scan-form>
+        <input type="text" name="domain" class="input mono" placeholder="Masukkan domain publik, mis. example.com atau website UMKM target..." value="${escapeHtml(r?.hostname || '')}" required />
+        <button type="submit" class="btn btn-primary" ${ctx.scanningHeaders ? 'disabled' : ''}>
+          ${icon('bolt')} ${ctx.scanningHeaders ? 'Memindai Header...' : 'Cek Skor A–F & Buat Outreach'}
+        </button>
+      </form>
+      ${
+        r
+          ? `
+        <div class="scanner-grid">
+          <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <div>
+                <div class="mono" style="font-size:13px;font-weight:700;color:var(--soc-emerald);">${escapeHtml(r.hostname)} (HTTP ${r.httpStatus})</div>
+                <div style="font-size:11.5px;color:var(--soc-muted);">${r.missingCount} dari 6 header keamanan utama belum aktif</div>
+              </div>
+              <span class="pill-tag soc mono" style="font-size:16px;font-weight:800;">Skor ${escapeHtml(r.grade)} (${r.score}/100)</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
+              ${r.checks
+                .map(
+                  (c) => `
+                <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 7px;border-radius:6px;background:rgba(255,255,255,0.03);">
+                  <span>${escapeHtml(c.label)}</span>
+                  <span class="mono" style="color:${c.present ? '#28C78E' : '#FF8E77'};font-weight:700;">${c.present ? 'ADA' : 'KOSONG'}</span>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Draf Outreach Personal Arif (Siap Kirim WA/Email)</span>
+                <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.outreachDraft)}">${icon('copy')} Salin Outreach</button>
+              </div>
+              <div style="font-size:12px;color:var(--soc-muted);line-height:1.5;">${escapeHtml(r.outreachDraft)}</div>
+            </div>
+
+            <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Potongan Perbaikan Nginx (Fajar)</span>
+                <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.nginxSnippet)}">${icon('copy')} Salin Config</button>
+              </div>
+              <pre class="mono" style="margin:0;font-size:10.5px;color:var(--soc-emerald);white-space:pre-wrap;">${escapeHtml(r.nginxSnippet)}</pre>
+            </div>
+          </div>
+        </div>
+      `
+          : ''
+      }
+    </section>
+  `;
+}
+
+function renderAutopilotBar() {
+  const ap = ctx.autopilot || {};
+  return `
+    <section class="autopilot-bar">
+      <div class="autopilot-info">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="panel-title">Autopilot Riset Pengetahuan → Animasi AI → Sosmed</span>
+          <span class="pill-tag ${ap.running ? 'terracotta' : ap.enabled ? 'sage' : ''}">
+            ${ap.running ? 'Sedang Meriset...' : ap.enabled ? `Otomatis tiap ${ap.intervalMinutes || 60} mnt` : 'Jadwal Nonaktif'}
+          </span>
+        </div>
+        <div style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(ap.lastSummary || 'Raka meriset pengetahuan umum unik (sains, sejarah, ekologi, budaya — tidak harus cyber), Tiara & Bima mengolah draf, lalu masuk antrean Butuh Lu menunggu persetujuan kamu.')}</div>
+      </div>
+
+      <div class="autopilot-controls">
+        <input
+          type="text"
+          id="autopilot-topic-input"
+          class="input"
+          style="width:230px;height:34px;font-size:12px;"
+          placeholder="Topik bebas (opsional, mis. Mina Padi)..."
+        />
+        <button type="button" class="btn btn-primary btn-sm" data-run-autopilot="smart" ${ap.running ? 'disabled' : ''}>
+          ${icon('sparkles')} ${ap.running ? 'Memproses...' : 'Riset & Usulkan ke Butuh Lu'}
+        </button>
+        <button type="button" class="btn btn-secondary btn-sm" data-run-autopilot="live-agy" ${ap.running ? 'disabled' : ''} title="Jalankan agy --agent trend-researcher pencarian web nyata">
+          ${icon('terminal')} Riset Web Live (agy)
+        </button>
+        <button type="button" class="btn ${ap.enabled ? 'btn-sage' : 'btn-ghost'} btn-sm" data-toggle-autopilot>
+          ${ap.enabled ? 'Auto: ON' : 'Auto: OFF'}
+        </button>
+      </div>
+    </section>
+  `;
+}
+
+function renderRingkasanTab() {
+  const items = ctx.state.items || [];
+  const butuhLu = items.filter((i) => i.status === 'butuh-lu');
+  const terjadwal = (ctx.state.calendar || []).filter((c) => c.status === 'terjadwal').length;
+  const workingNow = officeEngine.initialized ? officeEngine.getActiveDeskCount() : 0;
+  const totalRules = Object.values(ctx.memories || {}).reduce((acc, m) => acc + (m.rules?.length || 0), 0);
+
+  const urgentRows = butuhLu
+    .slice(0, 5)
+    .map((item) => {
+      const emp = ctx.employees.find((e) => e.id === item.ownerId) || ctx.employees[0];
+      const brand = ctx.brands[item.brandId] || ctx.brands.aicraft;
+      return `
+        <button type="button" class="queue-row" data-jump-item="${item.id}" data-jump-cat="${item.category}">
+          <div class="queue-row-top">
+            <span style="font-size:11.5px;font-weight:700;color:${brand.theme.accent};display:inline-flex;align-items:center;gap:5px;">
+              <span class="brand-dot" style="background:${brand.theme.accent};"></span>
+              ${escapeHtml(brand.name)} • ${escapeHtml(item.format)}
+            </span>
+            <span class="pill-tag terracotta">Butuh Lu</span>
+          </div>
+          <div class="queue-row-title">${escapeHtml(item.title)}</div>
+          <div class="queue-row-foot">
+            <span>Disiapkan oleh <strong>${escapeHtml(emp.name)}</strong></span>
+            <span class="mono">Buka &amp; Review →</span>
+          </div>
+        </button>
+      `;
+    })
+    .join('');
+
+  const divRows = ctx.divisions
+    .map((div) => {
+      const members = div.members.map((id) => ctx.employees.find((e) => e.id === id)).filter(Boolean);
+      const anyWorking = members.some((m) => officeEngine.getActorSnapshot(m.id)?.isWorking);
+      const divItems = items.filter((i) => i.divisionId === div.id);
+      const pending = divItems.filter((i) => i.status === 'butuh-lu').length;
+      const memCount = ctx.memories[div.id]?.rules?.length || 0;
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:700;color:var(--ink-primary);">${escapeHtml(div.name)}</div>
+            <div style="font-size:11.5px;color:var(--ink-muted);">${escapeHtml(div.revenueRole)}</div>
+          </td>
+          <td>
+            <div class="avatar-stack">
+              ${members.map((m) => `<img class="mini-ava" src="${m.avatar}" alt="${escapeHtml(m.name)}" title="${escapeHtml(m.name)}" />`).join('')}
+              <span style="font-weight:600;">${members.map((m) => m.name).join(' & ')}</span>
+            </div>
+          </td>
+          <td>
+            <span class="pill-tag ${anyWorking ? 'sage' : ''}">${anyWorking ? 'Aktif di Meja' : 'Botanical Lounge'}</span>
+          </td>
+          <td class="mono" style="white-space:nowrap;">${pending} butuh lu</td>
+          <td class="mono" style="white-space:nowrap;">${memCount} aturan</td>
+          <td style="text-align:right;">
+            <button type="button" class="btn btn-secondary btn-sm" data-goto-tab="${div.tab}">Buka Divisi</button>
+          </td>
+        </tr>
+      `;
+    })
+    .join('');
+
+  return `
+    <div class="section-header">
+      <div>
+        <h1 class="page-title">Ringkasan Agency — AI Studio HQ</h1>
+        <p class="page-sub">Kendali 7 Divisi Cuan &amp; 10 Karyawan AI di Drive D:\ai-studio-hq dengan persetujuan Human-in-the-Loop.</p>
+      </div>
+      <div class="toolbar-group">
+        <button type="button" class="btn btn-secondary" data-trigger-handoff>${icon('send')} Picu Handoff Lintas Divisi</button>
+        <button type="button" class="btn btn-primary" data-goto-tab="sosmed">${icon('layers')} Review Antrean Butuh Lu (${butuhLu.length})</button>
+      </div>
+    </div>
+
+    ${renderAutopilotBar()}
+
+    <div class="summary-strip">
+      <div class="metric-cell">
+        <div>
+          <div class="metric-label">Menunggu Persetujuan</div>
+          <div class="metric-num mono">${butuhLu.length}</div>
+          <div class="metric-sub">Antrean "Butuh Lu" lintas divisi</div>
+        </div>
+        <span class="pill-tag terracotta">HITL</span>
+      </div>
+      <div class="metric-cell">
+        <div>
+          <div class="metric-label">Karyawan di Meja</div>
+          <div class="metric-num mono">${workingNow}/10</div>
+          <div class="metric-sub">Sisanya jalan / ngopi di Lounge</div>
+        </div>
+        <span class="pill-tag sage">Agentic Live</span>
+      </div>
+      <div class="metric-cell">
+        <div>
+          <div class="metric-label">Kalender 7 Hari</div>
+          <div class="metric-num mono">${(ctx.state.calendar || []).length}</div>
+          <div class="metric-sub">${terjadwal} slot sudah disetujui tayang</div>
+        </div>
+        <span class="pill-tag">3 Brand</span>
+      </div>
+      <div class="metric-cell soc-cell">
+        <div>
+          <div class="metric-label">RAM Bebas &amp; Memori</div>
+          <div class="metric-num mono">${ctx.telemetry.freeGB ? `${ctx.telemetry.freeGB.toFixed(1)} GB` : '-- GB'}</div>
+          <div class="metric-sub">${totalRules} aturan tersimpan di Drive D:</div>
+        </div>
+        <span class="pill-tag soc">Drive D:</span>
+      </div>
+    </div>
+
+    <div class="overview-grid">
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        ${renderOfficeStageHtml(ctx, { compact: true })}
+
+        <div class="panel" style="overflow:hidden;">
+          <div style="padding:14px 16px;border-bottom:1px solid var(--border-oak);display:flex;justify-content:space-between;align-items:center;">
+            <h2 class="panel-title">Status 7 Divisi Cuan (Drive D:\ai-studio-hq)</h2>
+            <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">10 Agen Antigravity</span>
+          </div>
+          <div style="overflow-x:auto;">
+            <table class="division-table">
+              <thead>
+                <tr>
+                  <th>Divisi &amp; Peran Cuan</th>
+                  <th>Karyawan AI</th>
+                  <th>Posisi</th>
+                  <th>Antrean</th>
+                  <th>Memori</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>${divRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px;">
+        <div class="panel" style="padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h2 class="panel-title">Prioritas "Butuh Lu" Sekarang</h2>
+            <span class="pill-tag terracotta">${butuhLu.length} item</span>
+          </div>
+          <div class="hitl-list">
+            ${urgentRows || `<div class="empty-state">Semua antrean Butuh Lu sudah beres!</div>`}
+          </div>
+        </div>
+
+        <div class="panel" style="padding:16px;">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <img src="/assets/mascot-hero.png" alt="Kiro Maskot Studio" style="width:68px;height:68px;border-radius:14px;object-fit:cover;border:1px solid var(--border-oak);" />
+            <div>
+              <h3 class="panel-title">Maskot Studio Konsisten — Kiro</h3>
+              <p style="margin:3px 0 0;font-size:12.5px;color:var(--ink-secondary);">Otomatis terpasang pada generator 7 slide PNG 1080×1350 (CyberByte ID, AI Craft Studio, Personal Rifqy) serta Episode Pilot Animasi AI.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCurrentView() {
+  document.querySelectorAll('.nav-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.tab === ctx.tab);
+  });
+
+  if (ctx.tab === 'ringkasan') {
+    mainEl.innerHTML = renderRingkasanTab();
+  } else if (ctx.tab === 'kantor') {
+    mainEl.innerHTML = renderKantorTab(ctx);
+  } else if (ctx.tab === 'sosmed') {
+    mainEl.innerHTML =
+      renderAutopilotBar() +
+      renderHitlWorkspace(ctx, {
+        category: 'sosmed',
+        title: 'Sosmed & Kalender Tayang 7 Hari',
+        subtitle: 'Kelola 3 brand (CyberByte ID, AI Craft Studio, Personal Rifqy), render 7 slide PNG 1080×1350 via Chrome headless, tinjau QC Salsa, dan jadwalkan tayang.',
+        showCalendar: true
+      });
+  } else if (ctx.tab === 'animasi') {
+    mainEl.innerHTML =
+      renderAutopilotBar() +
+      renderHitlWorkspace(ctx, {
+        category: 'animasi',
+        title: 'Divisi Animasi AI Studio — Tiara (Pengetahuan Umum & Storytelling 9:16)',
+        subtitle: 'Raka meriset pengetahuan unik (sains, sejarah, ekologi, kearifan lokal — tidak harus cyber), Tiara mengolahnya jadi animasi 9:16 + subtitle karaoke siap di-preview & ekspor.',
+        showCalendar: false
+      });
+  } else if (ctx.tab === 'cuan') {
+    mainEl.innerHTML =
+      renderLiveHeaderScannerWidget() +
+      renderHitlWorkspace(ctx, {
+        category: 'cuan',
+        title: 'Cuan & Bisnis — Produk Digital, Freelance & Micro-SaaS',
+        subtitle: 'Katalog produk digital Lynk.id/Gumroad (Ayu), skrip outreach & proposal freelance personal (Arif), serta MVP Micro-SaaS live (Kirana & Salsa).',
+        showCalendar: false
+      });
+  } else if (ctx.tab === 'cyber') {
+    mainEl.innerHTML =
+      renderLiveHeaderScannerWidget() +
+      renderHitlWorkspace(ctx, {
+        category: 'cyber',
+        title: 'Cyber Security SOC — Fajar & Dimas',
+        subtitle: 'Scanner header white-hat pasif live, audit AppSec OWASP Top 10 berizin, digest CVE mingguan, dan handoff ide cerita ke Animasi AI.',
+        showCalendar: false
+      });
+  }
+
+  mountLiveOfficeIfVisible();
+  const animaticMount = document.getElementById('animatic-mount');
+  if (animaticMount && ctx.tab === 'animasi') {
+    const animItems = (ctx.state.items || []).filter((i) => i.category === 'animasi');
+    const filtered = animItems.filter((i) => ctx.hitlStatusFilter === 'all' || i.status === ctx.hitlStatusFilter);
+    const activeAnim = filtered.find((i) => i.id === ctx.selectedItemId) || filtered[0] || animItems[0];
+    const initShot = Number(params.get('shot') || 0);
+    const modeOverride = params.get('vmode') || null;
+    if (activeAnim) cgiStudio3d.mount(animaticMount, activeAnim, initShot, modeOverride);
+  } else {
+    cgiStudio3d.destroyRenderer();
+  }
+  updateTopTelemetry();
+}
+
+function renderCurrentViewSafe() {
+  if (isUserTyping()) return;
+  if (ctx.tab === 'kantor') {
+    // Keep the 60fps stage running seamlessly; only refresh the side inspector!
+    refreshInspectorOnly();
+    updateTopTelemetry();
+    return;
+  }
+  renderCurrentView();
+}
+
+function applyModeClassInPlace(mode) {
+  const cam = document.querySelector('[data-office-camera]');
+  if (cam) {
+    cam.classList.remove('mode-siang', 'mode-senja', 'mode-malam');
+    cam.classList.add(`mode-${mode}`);
+  }
+  document.querySelectorAll('[data-office-mode]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.officeMode === mode);
+  });
+}
+
+function applyRoomFilterInPlace(roomId) {
+  const cam = document.querySelector('[data-office-camera]');
+  if (cam) {
+    const room = ctx.rooms.find((r) => r.id === roomId);
+    if (!room || !room.focusBox) {
+      cam.style.transform = 'scale(1) translate(0%, 0%)';
+    } else {
+      const tx = (50 - room.focusBox.x) * 0.72;
+      const ty = (50 - room.focusBox.y) * 0.72;
+      cam.style.transform = `scale(${room.focusBox.scale}) translate(${tx.toFixed(1)}%, ${ty.toFixed(1)}%)`;
+    }
+  }
+  document.querySelectorAll('[data-room-filter]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.roomFilter === roomId);
+  });
+  officeEngine.updateViewPrefs({ roomFilter: roomId });
+}
+
+function openLightbox(itemId, slideIdx) {
+  const item = ctx.state.items.find((i) => i.id === itemId);
+  const slides = item?.carousel?.slides || [];
+  if (!slides.length) return;
+  const safeIdx = ((slideIdx % slides.length) + slides.length) % slides.length;
+  ctx.lightbox = { itemId, index: safeIdx };
+  const sl = slides[safeIdx];
+  document.getElementById('lightbox-title').textContent = `Slide 0${sl.index} / 0${slides.length} — ${sl.headline}`;
+  document.getElementById('lightbox-img').src = sl.url;
+  const dl = document.getElementById('lightbox-download');
+  dl.href = sl.url;
+  dl.download = `${item.id}-slide-0${sl.index}.png`;
+  document.getElementById('lightbox').classList.remove('hidden');
+}
+
+function closeLightbox() {
+  document.getElementById('lightbox').classList.add('hidden');
+}
+
+// Log live autonomous handoff events cleanly into the activity feed
+officeEngine.onAutonomousEvent = (ev) => {
+  ctx.state.activityLog = ctx.state.activityLog || [];
+  ctx.state.activityLog.unshift({
+    id: `auto-${Date.now()}`,
+    ts: new Date().toISOString(),
+    source: 'agentic',
+    title: `Handoff ${ev.from} → ${ev.to} (${ev.packet})`,
+    detail: ev.line
+  });
+  if (ctx.state.activityLog.length > 40) ctx.state.activityLog.pop();
+  const feedEl = document.getElementById('live-activity-feed');
+  if (feedEl) {
+    const timeStr = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const row = document.createElement('div');
+    row.className = 'feed-item';
+    row.innerHTML = `<div class="feed-item-top"><span class="feed-item-title">${escapeHtml(`Handoff ${ev.from} → ${ev.to} (${ev.packet})`)}</span><span class="feed-item-time">${timeStr}</span></div><div class="feed-item-detail">${escapeHtml(ev.line)}</div>`;
+    feedEl.prepend(row);
+    while (feedEl.children.length > 10) feedEl.lastElementChild.remove();
+  }
+};
+
+// Event delegation on document
+document.addEventListener('click', async (ev) => {
+  // Interactive click on isometric floor walks the selected employee cleanly through corridors!
+  const cameraEl = ev.target.closest('[data-office-camera]');
+  if (cameraEl && !ev.target.closest('button') && ctx.tab === 'kantor') {
+    const rect = cameraEl.getBoundingClientRect();
+    const xPct = ((ev.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((ev.clientY - rect.top) / rect.height) * 100;
+    officeEngine.walkSelectedToPoint(xPct, yPct);
+    return;
+  }
+
+  const target = ev.target.closest('button, [data-close-lightbox]');
+  if (!target) return;
+
+  if (target.hasAttribute('data-close-lightbox')) {
+    closeLightbox();
+    return;
+  }
+  if (target.id === 'lightbox-prev') {
+    openLightbox(ctx.lightbox.itemId, ctx.lightbox.index - 1);
+    return;
+  }
+  if (target.id === 'lightbox-next') {
+    openLightbox(ctx.lightbox.itemId, ctx.lightbox.index + 1);
+    return;
+  }
+
+  if (target.classList.contains('nav-tab')) {
+    ctx.tab = target.dataset.tab;
+    ctx.hitlStatusFilter = 'butuh-lu';
+    ctx.selectedItemId = null;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.gotoTab) {
+    ctx.tab = target.dataset.gotoTab;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.officeMode) {
+    const mode = target.dataset.officeMode;
+    ctx.officeMode = mode;
+    applyModeClassInPlace(mode);
+    api('/api/office/mode', { method: 'POST', body: JSON.stringify({ mode }) }).catch(() => {});
+    return;
+  }
+
+  if (target.dataset.roomFilter) {
+    ctx.roomFilter = target.dataset.roomFilter;
+    applyRoomFilterInPlace(ctx.roomFilter);
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-autonomous')) {
+    const next = !officeEngine.autonomousMode;
+    officeEngine.setAutonomousMode(next);
+    target.className = `btn ${next ? 'btn-sage' : 'btn-secondary'} btn-sm`;
+    target.innerHTML = `${icon('sparkles')} Agentic: ${next ? 'AKTIF' : 'Hook Only'}`;
+    showToast(next ? 'Mode Agentic aktif — tim bergerak & berkolaborasi mandiri!' : 'Mode Hook Only — tim menunggu hook Antigravity nyata di Lounge.');
+    updateTopTelemetry();
+    return;
+  }
+
+  if (target.hasAttribute('data-trigger-handoff')) {
+    const sc = officeEngine.triggerNextHandoff();
+    const fromEmp = ctx.employees.find((e) => e.id === sc.from);
+    const toEmp = ctx.employees.find((e) => e.id === sc.to);
+    showToast(`${fromEmp?.name || sc.from} berjalan membawa ${sc.packetLabel} ke meja ${toEmp?.name || sc.to}!`, 'success');
+    return;
+  }
+
+  if (target.dataset.runAutopilot) {
+    const mode = target.dataset.runAutopilot;
+    const customTopic = document.getElementById('autopilot-topic-input')?.value?.trim() || '';
+    showToast(mode === 'live-agy' ? 'Raka menjalankan riset web nyata via agy --agent trend-researcher...' : 'Raka, Tiara & Bima meriset ide pengetahuan unik → masuk antrean Butuh Lu!');
+    try {
+      const res = await api('/api/autopilot/run', {
+        method: 'POST',
+        body: JSON.stringify({ mode, customTopic })
+      });
+      if (res.ok) {
+        const first = res.createdItems?.[0];
+        showToast(`Berhasil! ${res.createdItems?.length || 1} ide baru masuk antrean "Butuh Lu" menunggu persetujuan kamu.`, 'success');
+        if (first) {
+          ctx.tab = first.category === 'animasi' ? 'animasi' : 'sosmed';
+          ctx.hitlStatusFilter = 'butuh-lu';
+          ctx.selectedItemId = first.id;
+        }
+        renderCurrentView();
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-autopilot')) {
+    const next = !ctx.autopilot?.enabled;
+    try {
+      const res = await api('/api/autopilot/config', { method: 'POST', body: JSON.stringify({ enabled: next }) });
+      ctx.autopilot = res.autopilot;
+      showToast(next ? 'Autopilot terjadwal AKTIF — tim riset & animasi otomatis mengusulkan ide ke Butuh Lu.' : 'Autopilot terjadwal dijeda.');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.exportProduction) {
+    const id = target.dataset.exportProduction;
+    try {
+      const res = await api(`/api/items/${id}/export-production`, { method: 'POST', body: '{}' });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`Paket Produksi (VO + .SRT + Prompts) diekspor ke ${res.exported.outputDir}`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.visualMode) {
+    cgiStudio3d.setVisualMode(target.dataset.visualMode);
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-safezone')) {
+    cgiStudio3d.toggleSafeZone();
+    return;
+  }
+
+  if (target.dataset.genVo) {
+    const id = target.dataset.genVo;
+    const voice = document.getElementById(`vo-voice-${id}`)?.value || 'id-ID-ArdiNeural';
+    showToast(`Meracik VO Indonesia Neural (${voice}) + BGM Auto-Ducking...`);
+    try {
+      const res = await api(`/api/items/${id}/generate-vo`, { method: 'POST', body: JSON.stringify({ voice }) });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      cgiStudio3d.attachAudioPack(res.voPack);
+      showToast(`VO Indonesia (${res.voPack.totalDuration}s) + BGM siap! Klik "Play + VO Indonesia".`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.renderMp4) {
+    const id = target.dataset.renderMp4;
+    const voice = document.getElementById(`vo-voice-${id}`)?.value || 'id-ID-ArdiNeural';
+    showToast('FFmpeg merender MP4 1080×1920 Full HD + VO Indonesia Neural + BGM Auto-Ducking + Karaoke Safe-Zone (±15 detik)...');
+    target.disabled = true;
+    try {
+      const res = await api(`/api/items/${id}/render-mp4`, { method: 'POST', body: JSON.stringify({ voice }) });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`MP4 1080×1920 selesai (${res.rendered.sizeMB} MB)! Siap putar & unduh untuk TikTok/Reels/Shorts.`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(`Gagal render MP4: ${err.message}`, 'error');
+      target.disabled = false;
+    }
+    return;
+  }
+
+  if (target.dataset.pickOpuscarStyle) {
+    const slug = target.dataset.pickOpuscarStyle;
+    ctx.selectedOpuscarStyle = slug;
+    renderCurrentView();
+    api(`/api/opuscar/styles/${slug}`)
+      .then((res) => {
+        if (res.ok) {
+          ctx.selectedOpuscarSpec = res.spec;
+          renderCurrentView();
+        }
+      })
+      .catch(() => {});
+    return;
+  }
+
+  if (target.dataset.renderOpuscar) {
+    const id = target.dataset.renderOpuscar;
+    const voice = document.getElementById(`vo-voice-${id}`)?.value || 'id-ID-ArdiNeural';
+    const styleSlug = ctx.selectedOpuscarStyle || 'iso-infographic';
+    ctx.renderingOpuscarId = id;
+    renderCurrentView();
+    showToast(`Lemo-Opuscar merender ${styleSlug} frame-by-frame deterministik + foley + mastering −14 LUFS (±35–60 detik)...`);
+    try {
+      const res = await api(`/api/items/${id}/render-opuscar`, {
+        method: 'POST',
+        body: JSON.stringify({ styleSlug, voice })
+      });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`Film Opuscar (${styleSlug}) selesai! ${res.rendered.sizeMB} MB • ${res.rendered.loudness.integratedLUFS} LUFS.`, 'success');
+    } catch (err) {
+      showToast(`Gagal render Opuscar: ${err.message}`, 'error');
+    } finally {
+      ctx.renderingOpuscarId = null;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  if (target.dataset.dispatchOpuscarTiara) {
+    const id = target.dataset.dispatchOpuscarTiara;
+    const item = ctx.state.items.find((i) => i.id === id);
+    const styleSlug = target.dataset.styleSlug || ctx.selectedOpuscarStyle || 'iso-infographic';
+    try {
+      await api('/api/workers/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({
+          employeeId: 'tiara',
+          taskLabel: `Opuscar Custom (${styleSlug}): ${(item?.title || id).slice(0, 28)}`,
+          prompt: `Aktifkan skill lemo-opuscar! Baca D:\\ai-studio-hq\\skills\\lemo-opuscar\\DIRECTOR.md dan D:\\ai-studio-hq\\skills\\lemo-opuscar\\styles\\${styleSlug}\\STYLE.md serta D:\\ai-studio-hq\\divisi-animasi-ai\\RULES_MEMORY.md. Lalu buat TREATMENT.md dan film kode deterministik 9:16 (window.render(t) + window.EV) untuk topik "${item?.title || id}" di D:\\ai-studio-hq\\divisi-animasi-ai\\films\\${id}-${styleSlug}-custom\\ dan render lewat node D:\\ai-studio-hq-app\\scripts\\render-opuscar.mjs.`
+        })
+      });
+      showToast(`Tiara (ai-animator) aktif memakai skill lemo-opuscar (${styleSlug})! Pantau di tab Kantor.`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.animaticPlay) {
+    const item = ctx.state.items.find((i) => i.id === target.dataset.animaticPlay);
+    cgiStudio3d.togglePlay(item);
+    return;
+  }
+
+  if (target.hasAttribute('data-animatic-tts')) {
+    cgiStudio3d.toggleTts();
+    return;
+  }
+
+  if (target.hasAttribute('data-animatic-record')) {
+    try {
+      if (cgiStudio3d.recording) {
+        cgiStudio3d.stopRecording();
+        showToast('Video 3D CGI 9:16 (.webm) selesai direkam & diunduh!', 'success');
+      } else {
+        cgiStudio3d.startRecording();
+        showToast('Merekam video 3D CGI 9:16 + subtitle karaoke (.webm)... akan otomatis terunduh saat selesai!');
+      }
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.animaticJump !== undefined) {
+    cgiStudio3d.jumpScene(Number(target.dataset.animaticJump));
+    return;
+  }
+
+  if (target.dataset.exportSales) {
+    try {
+      const res = await api(`/api/items/${target.dataset.exportSales}/export-sales`, { method: 'POST', body: '{}' });
+      showToast(`Sales Page Lynk.id/Gumroad diekspor ke ${res.filePath}`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.toggleFullscreen !== undefined || target.hasAttribute('data-toggle-fullscreen')) {
+    const shell = document.getElementById('office-shell-main') || document.getElementById('office-shell-compact');
+    if (shell) {
+      if (!document.fullscreenElement) {
+        shell.requestFullscreen?.().catch(() => showToast('Browser menolak mode layar penuh.', 'error'));
+      } else {
+        document.exitFullscreen?.();
+      }
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-simulate-sprint')) {
+    try {
+      await api('/api/office/simulate', { method: 'POST', body: JSON.stringify({ employeeIds: ['raka', 'nadia', 'tiara', 'bima', 'kirana', 'salsa', 'fajar', 'dimas', 'ayu', 'arif'] }) });
+      showToast('Seluruh 10 karyawan bergerak cepat ke meja masing-masing!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.selectEmployee) {
+    ctx.selectedEmployeeId = target.dataset.selectEmployee;
+    if (ctx.tab !== 'kantor') {
+      ctx.tab = 'kantor';
+      renderCurrentView();
+    } else {
+      officeEngine.updateViewPrefs({ selectedEmployeeId: ctx.selectedEmployeeId });
+      refreshInspectorOnly();
+      const hint = document.querySelector('.office-hint-pill strong');
+      const emp = ctx.employees.find((e) => e.id === ctx.selectedEmployeeId);
+      if (hint && emp) hint.textContent = emp.name;
+      updateTopTelemetry();
+    }
+    return;
+  }
+
+  if (target.dataset.cmdEmp) {
+    officeEngine.commandEmployee(target.dataset.cmdEmp, target.dataset.cmdType);
+    setTimeout(refreshInspectorOnly, 250);
+    return;
+  }
+
+  if (target.hasAttribute('data-pet-cat')) {
+    officeEngine.petCat();
+    showToast('Mochi mendengkur senang lalu berjalan patroli studio!');
+    return;
+  }
+
+  if (target.dataset.stopWorker) {
+    try {
+      await api(`/api/workers/${target.dataset.stopWorker}/stop`, { method: 'POST', body: '{}' });
+      showToast('Worker dihentikan.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.brandFilter) {
+    ctx.brandFilter = target.dataset.brandFilter;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.hitlStatus) {
+    ctx.hitlStatusFilter = target.dataset.hitlStatus;
+    ctx.selectedItemId = null;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.selectItem) {
+    ctx.selectedItemId = target.dataset.selectItem;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.openItem) {
+    const item = ctx.state.items.find((i) => i.id === target.dataset.openItem);
+    if (item) {
+      ctx.tab = item.category === 'sosmed' ? 'sosmed' : item.category;
+      ctx.hitlStatusFilter = item.status;
+      ctx.selectedItemId = item.id;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  if (target.dataset.jumpItem) {
+    ctx.tab = target.dataset.jumpCat || 'sosmed';
+    ctx.hitlStatusFilter = 'butuh-lu';
+    ctx.selectedItemId = target.dataset.jumpItem;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.renderCarousel) {
+    const id = target.dataset.renderCarousel;
+    ctx.renderingItemId = id;
+    renderCurrentView();
+    showToast('Chrome headless mulai merender 7 slide PNG 1080×1350 + QC Salsa...');
+    try {
+      const res = await api(`/api/items/${id}/render-carousel`, { method: 'POST', body: '{}' });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`7 slide PNG 1080×1350 selesai! Skor QC Salsa: ${res.manifest.designCritique.score}/100`, 'success');
+    } catch (err) {
+      showToast(`Gagal render carousel: ${err.message}`, 'error');
+    } finally {
+      ctx.renderingItemId = null;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  if (target.dataset.approveSchedule) {
+    const id = target.dataset.approveSchedule;
+    const date = document.getElementById(`sched-date-${id}`)?.value;
+    const time = document.getElementById(`sched-time-${id}`)?.value;
+    try {
+      const res = await api(`/api/items/${id}/schedule`, {
+        method: 'POST',
+        body: JSON.stringify({ date, time })
+      });
+      ctx.state.calendar = res.calendar;
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      ctx.hitlStatusFilter = 'selesai';
+      showToast(`Disetujui & dijadwalkan ke Kalender 7 Hari (${res.item.scheduledDate} ${res.item.scheduledTime})!`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.openLightbox) {
+    openLightbox(target.dataset.openLightbox, Number(target.dataset.slideIdx || 0));
+    return;
+  }
+
+  if (target.dataset.copyText !== undefined) {
+    try {
+      await navigator.clipboard.writeText(target.dataset.copyText);
+      showToast('Berhasil disalin ke clipboard!', 'success');
+    } catch {
+      showToast('Gagal menyalin otomatis.', 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.handoffAnimasi) {
+    try {
+      const res = await api(`/api/items/${target.dataset.handoffAnimasi}/handoff-animasi`, { method: 'POST', body: '{}' });
+      ctx.state.items.unshift(res.item);
+      showToast('Sudut cerita Cyber SOC dikirim ke Tiara (Divisi Animasi AI)!', 'success');
+      ctx.tab = 'animasi';
+      ctx.hitlStatusFilter = 'antrean';
+      ctx.selectedItemId = res.item.id;
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.quickDispatch) {
+    const empId = target.dataset.quickDispatch;
+    const title = target.dataset.itemTitle || '';
+    try {
+      await api('/api/workers/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({
+          employeeId: empId,
+          taskLabel: `Memproses: ${title.slice(0, 32)}`,
+          prompt: `Tinjau deliverable "${title}", baca RULES_MEMORY.md divisi kamu, lalu tulis pembaruan draf di folder divisi kamu.`
+        })
+      });
+      showToast('Worker Antigravity diluncurkan! Pantau progres live di tab Kantor.', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+});
+
+document.addEventListener('change', async (ev) => {
+  const opuscarSel = ev.target.closest('[data-opuscar-select]');
+  if (opuscarSel) {
+    const slug = opuscarSel.value;
+    ctx.selectedOpuscarStyle = slug;
+    renderCurrentView();
+    api(`/api/opuscar/styles/${slug}`)
+      .then((res) => {
+        if (res.ok) {
+          ctx.selectedOpuscarSpec = res.spec;
+          renderCurrentView();
+        }
+      })
+      .catch(() => {});
+    return;
+  }
+
+  const select = ev.target.closest('[data-change-status]');
+  if (!select) return;
+  const id = select.dataset.changeStatus;
+  try {
+    await api(`/api/items/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: select.value }) });
+    const item = ctx.state.items.find((i) => i.id === id);
+    if (item) item.status = select.value;
+    showToast(`Status diubah ke "${select.options[select.selectedIndex].text.replace('Status: ', '')}".`);
+    renderCurrentView();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
+
+document.addEventListener('submit', async (ev) => {
+  const scanForm = ev.target.closest('[data-header-scan-form]');
+  if (scanForm) {
+    ev.preventDefault();
+    const domain = scanForm.querySelector('[name="domain"]')?.value?.trim();
+    if (!domain) return;
+    ctx.scanningHeaders = true;
+    renderCurrentView();
+    try {
+      const res = await api('/api/tools/check-headers', { method: 'POST', body: JSON.stringify({ domain }) });
+      ctx.scanResult = res.report;
+      showToast(`Header scan selesai: ${res.report.hostname} → Skor ${res.report.grade} (${res.report.score}/100)`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      ctx.scanningHeaders = false;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  const dispatchForm = ev.target.closest('[data-dispatch-form]');
+  if (dispatchForm) {
+    ev.preventDefault();
+    const empId = dispatchForm.dataset.dispatchForm;
+    const prompt = dispatchForm.querySelector('[name="prompt"]')?.value || '';
+    try {
+      await api('/api/workers/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({ employeeId: empId, prompt })
+      });
+      dispatchForm.reset();
+      showToast('Worker agy --agent aktif! Karyawan langsung berjalan cepat ke meja.', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  const revForm = ev.target.closest('[data-revision-form]');
+  if (revForm) {
+    ev.preventDefault();
+    const id = revForm.dataset.revisionForm;
+    const note = revForm.querySelector('[name="note"]')?.value?.trim();
+    const dispatchAgent = Boolean(revForm.querySelector('[name="dispatchAgent"]')?.checked);
+    if (!note) return;
+    try {
+      const res = await api(`/api/items/${id}/revise`, {
+        method: 'POST',
+        body: JSON.stringify({ note, dispatchAgent })
+      });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      ctx.memories = res.memories;
+      revForm.reset();
+      showToast('Revisi tersimpan permanen ke RULES_MEMORY.md divisi!', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+});
+
+document.addEventListener('keydown', (ev) => {
+  if (document.getElementById('lightbox').classList.contains('hidden')) return;
+  if (ev.key === 'Escape') closeLightbox();
+  if (ev.key === 'ArrowLeft') openLightbox(ctx.lightbox.itemId, ctx.lightbox.index - 1);
+  if (ev.key === 'ArrowRight') openLightbox(ctx.lightbox.itemId, ctx.lightbox.index + 1);
+});
+
+function connectWebSocket() {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws`);
+  const pill = document.getElementById('ws-pill');
+  const label = document.getElementById('ws-label');
+
+  ws.addEventListener('open', () => {
+    pill.classList.add('connected');
+    pill.classList.remove('offline');
+    label.textContent = 'Live';
+  });
+
+  ws.addEventListener('close', () => {
+    pill.classList.remove('connected');
+    pill.classList.add('offline');
+    label.textContent = 'Reconnecting...';
+    setTimeout(connectWebSocket, 2500);
+  });
+
+  ws.addEventListener('message', (ev) => {
+    let msg;
+    try {
+      msg = JSON.parse(ev.data);
+    } catch {
+      return;
+    }
+
+    if (msg.type === 'bootstrap') {
+      Object.assign(ctx, {
+        brands: msg.payload.brands,
+        rooms: msg.payload.rooms,
+        divisions: msg.payload.divisions,
+        employees: msg.payload.employees,
+        studioCat: msg.payload.studioCat,
+        employeeStates: msg.payload.employeeStates,
+        state: msg.payload.state,
+        memories: msg.payload.memories,
+        workers: msg.payload.workers,
+        autopilot: msg.payload.autopilot || ctx.autopilot,
+        opuscar: msg.payload.opuscar || ctx.opuscar,
+        telemetry: msg.payload.telemetry,
+        officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
+      });
+      officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
+      renderCurrentViewSafe();
+    } else if (msg.type === 'autopilot_status') {
+      ctx.autopilot = msg.payload;
+      if (!isUserTyping() && ['ringkasan', 'sosmed', 'animasi'].includes(ctx.tab)) {
+        renderCurrentView();
+      }
+    } else if (msg.type === 'telemetry') {
+      ctx.telemetry = msg.payload;
+      updateTopTelemetry();
+    } else if (msg.type === 'employee_state') {
+      ctx.employeeStates[msg.payload.employeeId] = msg.payload;
+      officeEngine.syncServerStates(ctx.employeeStates);
+      updateTopTelemetry();
+      refreshInspectorOnly();
+    } else if (msg.type === 'office_mode') {
+      ctx.officeMode = msg.payload.mode;
+      applyModeClassInPlace(ctx.officeMode);
+    } else if (msg.type === 'state_sync') {
+      ctx.state = msg.payload;
+      renderCurrentViewSafe();
+    } else if (msg.type === 'memories_sync') {
+      ctx.memories = msg.payload;
+      renderCurrentViewSafe();
+    } else if (msg.type === 'activity_sync') {
+      ctx.state.activityLog = msg.payload;
+      refreshInspectorOnly();
+    } else if (msg.type === 'workers_sync') {
+      ctx.workers = msg.payload;
+      refreshInspectorOnly();
+    } else if (msg.type === 'worker_log') {
+      const w = ctx.workers.find((x) => x.workerId === msg.payload.workerId);
+      if (w) {
+        w.logs.push(...msg.payload.lines);
+        const term = document.getElementById('worker-terminal');
+        if (term && ctx.selectedEmployeeId === msg.payload.employeeId) {
+          for (const line of msg.payload.lines) {
+            const d = document.createElement('div');
+            d.textContent = line;
+            term.appendChild(d);
+          }
+          term.scrollTop = term.scrollHeight;
+        }
+      }
+    }
+  });
+}
+
+// Keep top bar & roster state pills synced every 1.2s without touching the 60fps stage
+setInterval(() => {
+  updateTopTelemetry();
+}, 1200);
+
+api('/api/bootstrap')
+  .then((data) => {
+    Object.assign(ctx, {
+      brands: data.brands,
+      rooms: data.rooms,
+      divisions: data.divisions,
+      employees: data.employees,
+      studioCat: data.studioCat,
+      employeeStates: data.employeeStates,
+      state: data.state,
+      memories: data.memories,
+      workers: data.workers,
+      autopilot: data.autopilot || ctx.autopilot,
+      opuscar: data.opuscar || ctx.opuscar,
+      telemetry: data.telemetry,
+      officeMode: params.get('mode') || data.state?.officeMode || 'siang'
+    });
+    officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
+    renderCurrentView();
+    connectWebSocket();
+  })
+  .catch((err) => {
+    mainEl.innerHTML = `<div class="panel" style="padding:24px;"><h2>Gagal terhubung ke server AI Studio HQ</h2><p>${escapeHtml(err.message)}</p></div>`;
+  });

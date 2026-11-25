@@ -1,0 +1,12 @@
+node_modules/
+public/videos/
+public/renders/
+public/audio/
+verification/
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+data/*.tmp
+scripts/__pycache__/
+*.log
+.env

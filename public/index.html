@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Studio HQ — Kantor Virtual 2.5D & Agency 7 Divisi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="brand-area">
+        <img src="/assets/mascot-hero.png" alt="Kiro Maskot AI Studio HQ" class="brand-mascot" />
+        <div class="brand-meta">
+          <span class="brand-title">AI Studio HQ</span>
+          <span class="brand-path">D:\ai-studio-hq • 7 Divisi Cuan</span>
+        </div>
+      </div>
+
+      <nav class="primary-nav" id="primary-nav" aria-label="Navigasi Utama">
+        <button class="nav-tab active" data-tab="ringkasan">Ringkasan</button>
+        <button class="nav-tab" data-tab="kantor">Kantor</button>
+        <button class="nav-tab" data-tab="sosmed">Sosmed <span class="nav-badge" id="badge-sosmed">0</span></button>
+        <button class="nav-tab" data-tab="animasi">Animasi AI <span class="nav-badge" id="badge-animasi">0</span></button>
+        <button class="nav-tab" data-tab="cuan">Cuan &amp; Bisnis <span class="nav-badge" id="badge-cuan">0</span></button>
+        <button class="nav-tab" data-tab="cyber">Cyber SOC <span class="nav-badge" id="badge-cyber">0</span></button>
+      </nav>
+
+      <div class="telemetry-strip" id="telemetry-strip">
+        <div class="telemetry-pill" title="RAM bebas sistem secara real-time">
+          <span class="t-label">RAM Bebas</span>
+          <span class="t-value mono" id="ram-value">-- GB</span>
+        </div>
+        <div class="telemetry-pill" title="Jumlah karyawan AI yang aktif di meja kerja">
+          <span class="status-dot" id="active-dot"></span>
+          <span class="t-value mono" id="active-count">0/10 Meja</span>
+        </div>
+        <div class="telemetry-pill ws-pill" id="ws-pill">
+          <span class="ws-dot"></span>
+          <span class="t-value" id="ws-label">Live</span>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content"></main>
+  </div>
+
+  <!-- Slide Lightbox (only used when inspecting a rendered 1080x1350 PNG slide at full size) -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Pratinjau Slide Carousel">
+    <div class="lightbox-backdrop" data-close-lightbox></div>
+    <div class="lightbox-frame">
+      <div class="lightbox-head">
+        <div class="lightbox-title" id="lightbox-title">Slide 01 / 07</div>
+        <div class="lightbox-actions">
+          <a id="lightbox-download" class="btn btn-secondary btn-sm" download>Unduh PNG</a>
+          <button class="btn btn-ghost btn-sm" data-close-lightbox>Tutup</button>
+        </div>
+      </div>
+      <div class="lightbox-body">
+        <button class="lightbox-nav" id="lightbox-prev" aria-label="Slide sebelumnya">‹</button>
+        <img id="lightbox-img" alt="Pratinjau slide 1080x1350" />
+        <button class="lightbox-nav" id="lightbox-next" aria-label="Slide berikutnya">›</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

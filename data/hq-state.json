@@ -1,0 +1,4366 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-25T04:02:59.341Z",
+  "officeMode": "siang",
+  "items": [
+    {
+      "id": "socmed-cyberbyte-01",
+      "title": "1 Detik Sebelum Akun Kena Session Hijacking (Dan 4 Cara Kunci Rapat)",
+      "category": "sosmed",
+      "divisionId": "divisi-content-growth",
+      "ownerId": "bima",
+      "brandId": "cyberbyte",
+      "platform": "Instagram + TikTok + X",
+      "format": "Carousel 7 Slide (1080×1350)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "scheduledDate": "2026-11-25",
+      "scheduledTime": "19:00 WIB",
+      "summary": "Edukasi visual tentang pencurian cookie sesi (session hijacking) yang sering terjadi tanpa mencuri password, lengkap dengan 4 langkah hardening praktis.",
+      "script": {
+        "hook": "Password kamu 20 karakter + 2FA aktif, tapi akun tetap bisa diambil alih dalam 1 detik. Gimana caranya?",
+        "body": "Banyak serangan modern tidak lagi menebak password, melainkan mencuri Session Cookie yang sudah aktif lewat ekstensi browser palsu, Wi-Fi publik tanpa TLS ketat, atau XSS di web lawas. Begitu token sesi berpindah tangan, server mengira penyerang adalah kamu.",
+        "cta": "Simpan checklist 4 pengunci sesi ini, lalu cek keamanan header web kamu gratis lewat link di bio @cyberbyte.id.",
+        "slides": [
+          {
+            "tag": "CYBERBYTE ALERT",
+            "headline": "1 Detik Sebelum Akun Kena Session Hijacking",
+            "body": "Password kuat dan 2FA bukan jaminan aman kalau session cookie kamu bocor.",
+            "highlight": "Geser untuk lihat anatomi serangannya →"
+          },
+          {
+            "tag": "CARA KERJA",
+            "headline": "Kenapa Penyerang Tidak Butuh Password?",
+            "body": "Setelah login, server memberi tiket bernama Session Token agar kamu tidak login ulang terus-menerus.",
+            "highlight": "Siapa pegang tiket = dianggap pemilik sah."
+          },
+          {
+            "tag": "TITIK BOCOR #1",
+            "headline": "Ekstensi Browser & Script Bajakan",
+            "body": "Ekstensi gratisan yang meminta izin baca semua tab bisa menyedot cookie aktif diam-diam di background.",
+            "highlight": "Audit ekstensi browser minimal sebulan sekali."
+          },
+          {
+            "tag": "TITIK BOCOR #2",
+            "headline": "Cookie Tanpa Flag HttpOnly & Secure",
+            "body": "Website yang lupa memasang flag HttpOnly membiarkan JavaScript (XSS) membaca token sesi dalam milidetik.",
+            "highlight": "Set-Cookie: HttpOnly; Secure; SameSite=Lax"
+          },
+          {
+            "tag": "KUNCI RAPAT #1",
+            "headline": "Wajibkan HTTPS + HSTS & Rotasi Sesi",
+            "body": "Aktifkan Strict-Transport-Security dan regenerasi ID sesi setiap kali user login atau ganti hak akses.",
+            "highlight": "Tutup celah downgrade di jaringan publik."
+          },
+          {
+            "tag": "KUNCI RAPAT #2",
+            "headline": "Batasi Masa Hidup Token & Deteksi Anomali",
+            "body": "Gunakan access token singkat (15 menit), refresh token terikat perangkat, dan logout otomatis saat IP mencurigakan.",
+            "highlight": "Damage radius turun drastis."
+          },
+          {
+            "tag": "LANGKAH CEPAT",
+            "headline": "Mau Cek Header Web Kamu Dalam 30 Detik?",
+            "body": "Pakai Checklist Hardening Web UMKM + Quick Header Checker dari tim CyberByte ID.",
+            "highlight": "Komen \"HEADER\" atau klik link bio @cyberbyte.id"
+          }
+        ]
+      },
+      "captions": {
+        "igTiktok": "Password udah 20 karakter + 2FA nyala, kok akun tetap bisa kebobolan?\n\nKenalan sama Session Hijacking: penyerang nggak nebak password kamu, tapi menyalin \"tiket masuk\" (session cookie) yang udah aktif di browser.\n\nGeser sampai slide 7 buat lihat 4 pengunci yang wajib dipasang developer & pemilik website UMKM.\n\nSimpan postingan ini biar nggak lupa, dan komen \"HEADER\" kalau mau link Web Security Header Checker gratis dari CyberByte ID.\n\n#CyberByteID #CyberSecurityIndonesia #OWASP #WebSecurity #BelajarInformatika",
+        "xThread": "1/ Password 20 karakter + 2FA aktif tetap bisa ditembus dalam 1 detik.\n\nNamanya Session Hijacking. Penyerang nggak butuh password — cukup curi session cookie aktif kamu.\n\nIni breakdown singkat + 4 cara kunci rapatnya 🧵👇\n\n2/ Setelah login, server ngasih \"tiket\" (session token). Selama tiket belum kadaluarsa, siapa pun yang memegangnya dianggap pemilik asli.\n\n3/ Titik bocor paling sering:\n- Ekstensi browser mencurigakan\n- Celah XSS pada cookie tanpa HttpOnly\n- Koneksi tanpa HSTS ketat\n\n4/ Wajib pasang di production:\n• HttpOnly; Secure; SameSite=Lax\n• Strict-Transport-Security (HSTS)\n• Rotasi session ID pasca-login\n• Access token pendek (≤15 menit)\n\n5/ Mau cek cepat security header website kamu atau klien? Link checklist + micro-tool gratis ada di reply 👇"
+      },
+      "carousel": {
+        "rendered": true,
+        "renderedAt": "2026-11-25T03:05:37.643Z",
+        "outputDir": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01",
+        "slides": [
+          {
+            "index": 1,
+            "tag": "CYBERBYTE ALERT",
+            "headline": "1 Detik Sebelum Akun Kena Session Hijacking",
+            "url": "/renders/socmed-cyberbyte-01/slide-01.png?v=1795575933586",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-01.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 223
+          },
+          {
+            "index": 2,
+            "tag": "CARA KERJA",
+            "headline": "Kenapa Penyerang Tidak Butuh Password?",
+            "url": "/renders/socmed-cyberbyte-01/slide-02.png?v=1795575933586",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-02.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 90
+          },
+          {
+            "index": 3,
+            "tag": "TITIK BOCOR #1",
+            "headline": "Ekstensi Browser & Script Bajakan",
+            "url": "/renders/socmed-cyberbyte-01/slide-03.png?v=1795575934997",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-03.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 137
+          },
+          {
+            "index": 4,
+            "tag": "TITIK BOCOR #2",
+            "headline": "Cookie Tanpa Flag HttpOnly & Secure",
+            "url": "/renders/socmed-cyberbyte-01/slide-04.png?v=1795575934997",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-04.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 95
+          },
+          {
+            "index": 5,
+            "tag": "KUNCI RAPAT #1",
+            "headline": "Wajibkan HTTPS + HSTS & Rotasi Sesi",
+            "url": "/renders/socmed-cyberbyte-01/slide-05.png?v=1795575936461",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-05.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 136
+          },
+          {
+            "index": 6,
+            "tag": "KUNCI RAPAT #2",
+            "headline": "Batasi Masa Hidup Token & Deteksi Anomali",
+            "url": "/renders/socmed-cyberbyte-01/slide-06.png?v=1795575936461",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-06.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 96
+          },
+          {
+            "index": 7,
+            "tag": "LANGKAH CEPAT",
+            "headline": "Mau Cek Header Web Kamu Dalam 30 Detik?",
+            "url": "/renders/socmed-cyberbyte-01/slide-07.png?v=1795575937502",
+            "filePath": "D:\\ai-studio-hq-app\\public\\renders\\socmed-cyberbyte-01\\slide-07.png",
+            "width": 1080,
+            "height": 1350,
+            "sizeKB": 202
+          }
+        ],
+        "designCritique": {
+          "reviewer": "Salsa (QA & Kritikus Desain)",
+          "checkedAt": "2026-11-25T03:05:37.642Z",
+          "score": 97,
+          "verdict": "Lulus QC — Siap Tayang 1080×1350",
+          "metrics": {
+            "resolution": "1080 × 1350 px (4:5 IG/TikTok)",
+            "slideCount": 7,
+            "avgWordsPerSlide": 20,
+            "totalSizeKB": 979,
+            "mascotConsistency": "Kiro Terverifikasi (Slide 1, 3, 5, 7)"
+          },
+          "notes": [
+            "Seluruh 7 slide PNG (1080×1350, total 979 KB) ter-render bersih oleh Chrome headless tanpa potongan teks.",
+            "Kepadatan teks rata-rata 20 kata/slide (tertinggi 23 kata) — nyaman dibaca cepat di layar seluler.",
+            "Kontras palet CyberByte ID (Obsidian + Emerald) memenuhi rasio ≥ 7:1.",
+            "Maskot studio Kiro muncul konsisten pada Cover (01), Penjelas (03 & 05), serta CTA penutup (07)."
+          ]
+        }
+      },
+      "revisions": []
+    },
+    {
+      "id": "socmed-aicraft-01",
+      "title": "Rahasia Karakter Animasi AI Konsisten 10 Episode Tanpa Ganti Wajah",
+      "category": "sosmed",
+      "divisionId": "divisi-content-growth",
+      "ownerId": "bima",
+      "brandId": "aicraft",
+      "platform": "Instagram + TikTok + Shorts",
+      "format": "Carousel 7 Slide (1080×1350)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "scheduledDate": "2026-11-26",
+      "scheduledTime": "18:30 WIB",
+      "summary": "Framework Character Bible & Style Anchor yang dipakai AI Craft Studio agar wajah, jaket, dan lighting karakter konsisten lintas scene di Flux, Kling, & Veo.",
+      "script": {
+        "hook": "Capek bikin animasi AI tapi di scene 2 wajah karakternya berubah jadi orang lain? Ini workflow studio kami.",
+        "body": "Kunci konsistensi bukan prompt panjang acak, melainkan 3 lapis kunci: Character Bible 1 paragraf baku, Reference Sheet 3 sudut (front/3-4/profile), dan Seed + Lighting Anchor yang selalu dikopi identik di tiap shot.",
+        "cta": "Ambil 30 template prompt & storyboard siap pakai AI Craft Studio di Lynk.id (Rp59k) lewat link bio.",
+        "slides": [
+          {
+            "tag": "AI CRAFT PLAYBOOK",
+            "headline": "Karakter Animasi AI Konsisten 10 Episode",
+            "body": "Berhenti gacha prompt! Pakai sistem 3 lapis yang bikin wajah dan outfit karakter terkunci rapi.",
+            "highlight": "Workflow produksi AI Craft Studio →"
+          },
+          {
+            "tag": "MASALAH UTAMA",
+            "headline": "Kenapa Wajah Selalu Berubah di Scene 2?",
+            "body": "Model AI mengisi detail kosong secara acak tiap kali kita mengubah deskripsi baju, kamera, atau pencahayaan.",
+            "highlight": "Prompt bebas = identitas ikut melayang."
+          },
+          {
+            "tag": "LAPIS #1",
+            "headline": "Kunci 1 Paragraf Character Anchor Baku",
+            "body": "Tulis usia, gaya rambut, warna hoodie, dan aksesori khas dalam blok teks tetap yang tidak pernah diubah.",
+            "highlight": "Contoh: \"terracotta hoodie, round black glasses\""
+          },
+          {
+            "tag": "LAPIS #2",
+            "headline": "Generate Turnaround Sheet Lebih Dulu",
+            "body": "Buat 1 gambar referensi berisi pose depan, 3/4, dan samping di latar netral sebelum membuat scene aksi.",
+            "highlight": "Jadikan gambar ini Image Reference di semua shot."
+          },
+          {
+            "tag": "LAPIS #3",
+            "headline": "Pisahkan Prompt Aksi dari Style Anchor",
+            "body": "Struktur baku: [CHARACTER ANCHOR] + [AKSI & KAMERA] + [LIGHTING & STYLE LOCK]. Rapi dan mudah direvisi.",
+            "highlight": "Ganti aksi tanpa merusak estetika episode."
+          },
+          {
+            "tag": "BONUS MOTION",
+            "headline": "Atur Pergerakan Kamera Pelan di Veo / Kling",
+            "body": "Gerakan kamera ekstrem merusak morfologi wajah. Gunakan slow dolly-in atau gentle pan untuk menjaga detail.",
+            "highlight": "Gerakan halus = hasil jauh lebih sinematik."
+          },
+          {
+            "tag": "TEMPLATE SIAP PAKAI",
+            "headline": "Mau 30 Template Prompt & Storyboard Siap Render?",
+            "body": "Sudah termasuk Character Bible, struktur 8 scene 9:16, dan cue SFX untuk YouTube Shorts & Reels.",
+            "highlight": "Cek Kit Prompt Animasi AI di Lynk.id (@aicraft.studio)"
+          }
+        ]
+      },
+      "captions": {
+        "igTiktok": "Pernah bikin animasi AI, baru pindah ke scene 2 wajah karakternya udah berubah total?\n\nDi AI Craft Studio, kami pakai sistem 3 lapis (Character Anchor + Turnaround Reference + Lighting Lock) biar 1 karakter bisa dipakai sampai 10 episode berturut-turut.\n\nSimpan carousel ini buat panduan produksi kamu minggu ini. Mau langsung pakai 30 template prompt + storyboard siap render kami? Cek link Lynk.id di bio @aicraft.studio.\n\n#AICraftStudio #AnimasiAI #PromptEngineering #Veo #KlingAI #KreatorAI",
+        "xThread": "1/ Masalah terbesar bikin seri Animasi AI: scene 1 dan scene 2 wajah karakternya beda orang.\n\nIni sistem 3 lapis yang kami pakai di AI Craft Studio biar karakter konsisten sampai 10 episode 🧵\n\n2/ Kunci 1 blok teks \"Character Anchor\" yang tidak pernah berubah (warna jaket, kacamata, proporsi wajah).\n\n3/ Buat Turnaround Sheet (depan, 3/4, samping) di latar polos dulu, lalu jadikan image reference di setiap generasi shot.\n\n4/ Pisahkan bagian [AKSI] dan [STYLE LOCK], lalu pakai pergerakan kamera pelan di Veo/Kling.\n\n5/ 30 template storyboard & prompt lengkapnya kami kemas rapi di Lynk.id (Rp59k) 👇"
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": {
+          "reviewer": "Salsa (QA & Kritikus Desain)",
+          "score": 92,
+          "verdict": "Siap Render — Estetika Nordic Terracotta Kuat",
+          "notes": [
+            "Palet warm alabaster (#F6F1EA) + aksen terakota (#C85A32) menciptakan ciri khas kuat dibanding akun AI yang serba neon ungu.",
+            "Hierarki tipografi jelas antara tag kategori, judul besar, dan kotak highlight bawah.",
+            "Rekomendasi: pastikan Slide 7 menonjolkan harga tripwire Rp59k secara jujur di caption."
+          ]
+        }
+      },
+      "revisions": []
+    },
+    {
+      "id": "socmed-personal-01",
+      "title": "Gimana Gue Bangun Kantor 10 Agen AI di Laptop Sendiri Pakai Drive D:",
+      "category": "sosmed",
+      "divisionId": "divisi-content-growth",
+      "ownerId": "bima",
+      "brandId": "personal",
+      "platform": "X + Instagram + LinkedIn",
+      "format": "Carousel 7 Slide (1080×1350)",
+      "status": "antrean",
+      "priority": "P2",
+      "scheduledDate": "2026-11-27",
+      "scheduledTime": "20:00 WIB",
+      "summary": "Cerita build-in-public Rifqy membangun sistem 7 divisi agency AI di lokal Drive D: dengan kendali Human-in-the-Loop agar tetap terukur di sela kuliah.",
+      "script": {
+        "hook": "Mahasiswa Informatika ngurus 3 brand konten, produk digital, freelance, dan audit security sendirian? Ini arsitektur kantor AI gue.",
+        "body": "Alih-alih chat satu AI generik dari nol tiap hari, gue bagi jadi 10 agen spesialis di 7 divisi dengan memori revisi terpisah dan tombol approve manual sebelum konten tayang.",
+        "cta": "Follow @rifqy.builds buat ikuti seri build-in-public AI Studio HQ dan micro-tool gratis berikutnya.",
+        "slides": [
+          {
+            "tag": "BUILD IN PUBLIC",
+            "headline": "Kantor 10 Agen AI di Laptop Sendiri",
+            "body": "Bagaimana 1 mahasiswa Informatika mengelola 7 divisi kreatif & cyber security dengan ritme terukur.",
+            "highlight": "Intip arsitektur AI Studio HQ →"
+          },
+          {
+            "tag": "KENAPA BUKAN 1 CHAT?",
+            "headline": "Satu Chat Umum Cepat Kehilangan Konteks",
+            "body": "Saat riset tren, coding, dan bikin caption dicampur di 1 obrolan, kualitas output turun drastis.",
+            "highlight": "Solusinya: pisah peran + folder kerja nyata."
+          },
+          {
+            "tag": "ARSITEKTUR 7 DIVISI",
+            "headline": "Setiap Agen Punya Meja & Memori Sendiri",
+            "body": "Raka riset tren, Tiara bikin storyboard, Bima garap sosmed, Fajar audit OWASP, Ayu & Arif fokus cuan.",
+            "highlight": "10 agen spesialis terhubung via Antigravity CLI."
+          },
+          {
+            "tag": "HUMAN IN THE LOOP",
+            "headline": "AI Drafting, Manusia Pegang Kendali Akhir",
+            "body": "Semua output masuk antrean \"Butuh Lu\". Tidak ada konten atau proposal yang keluar tanpa persetujuan gue.",
+            "highlight": "Cepat tapi tetap punya standar rasa."
+          },
+          {
+            "tag": "MEMORI REVISI",
+            "headline": "Sekali Minta Revisi, Seluruh Divisi Belajar",
+            "body": "Catatan revisi otomatis tersimpan ke RULES_MEMORY.md divisi sehingga kesalahan yang sama tidak terulang.",
+            "highlight": "Makin lama dipakai, makin mirip gaya kita."
+          },
+          {
+            "tag": "DISIPLIN RESOURCE",
+            "headline": "Semua Proyek & Cache Rapi di Drive D:",
+            "body": "Aplikasi lokal ringan, pantau RAM bebas real-time, dan render 7 slide carousel otomatis via headless Chrome.",
+            "highlight": "Nol biaya langganan SaaS berlapis."
+          },
+          {
+            "tag": "IKUTI PERJALANANNYA",
+            "headline": "Mau Breakdown Teknis atau Template Sistemnya?",
+            "body": "Gue dokumentasikan progres micro-SaaS, audit security, dan eksperimen monetisasi secara terbuka.",
+            "highlight": "Follow @rifqy.builds & simpan post ini!"
+          }
+        ]
+      },
+      "captions": {
+        "igTiktok": "Banyak yang nanya gimana cara bagi waktu kuliah Informatika sambil jalanin konten, riset cyber security, dan proyek freelance.\n\nJawabannya bukan kerja 18 jam sehari, tapi bangun sistem kerja terstruktur: 10 agen AI spesialis, 7 divisi jelas, dan antrean Human-in-the-Loop biar kendali kualitas tetap di tangan gue.\n\nMau gue bahas bagian mana dulu di part 2? Arsitektur hook real-time-nya atau generator carousel PNG otomatisnya? Tulis di komentar!\n\n#BuildInPublic #Informatika #AIWorkflow #SoloFounder #StudentBuilder",
+        "xThread": "1/ Gue baru nyelesain v1 kantor virtual 10 agen AI yang jalan lokal di Drive D: laptop sendiri.\n\nBukan gimmick visual doang — tiap karakter terhubung ke worker Antigravity nyata + sistem Human-in-the-Loop.\n\nIni alasan kenapa arsitekturnya gue rancang kayak gini 🧵"
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": {
+          "reviewer": "Salsa (QA & Kritikus Desain)",
+          "score": 91,
+          "verdict": "Siap Render — Storytelling Personal Autentik",
+          "notes": [
+            "Nada tulisan jujur dan membumi (cocok untuk brand Personal Rifqy di X & LinkedIn).",
+            "Palet sage-ivory & forest green (#2F6B55) membedakan jelas dari CyberByte ID dan AI Craft Studio."
+          ]
+        }
+      },
+      "revisions": []
+    },
+    {
+      "id": "anim-mina-padi-01",
+      "title": "Mina Padi: Dia Memanen Ikan Dari Tengah Sawahnya (3D CGI 9:16)",
+      "category": "animasi",
+      "divisionId": "divisi-animasi-ai",
+      "ownerId": "tiara",
+      "brandId": "aicraft",
+      "platform": "TikTok + Reels + YouTube Shorts",
+      "format": "Animasi 3D CGI 9:16 (Ekologi Nusantara)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "fromAutopilot": true,
+      "viralScore": 98,
+      "topicArea": "Ekologi & Pertanian Cerdas",
+      "scheduledDate": "2026-11-26",
+      "scheduledTime": "19:00 WIB",
+      "summary": "Simulasi 3D CGI nyata sistem Mina Padi: ikan menyenggol batang padi agar hama jatuh lalu dimakan, mengaduk lumpur mencabut gulma, dan kotorannya menjadi pupuk alami — dipakai lebih dari 1.000 tahun.",
+      "animationPack": {
+        "duration": "60 detik (9:16 3D CGI)",
+        "aspectRatio": "9:16",
+        "styleBible": "Upgraded 3D Matte Diorama CGI (Three.js WebGL real-time + Veo/Kling ready): pencahayaan matahari tropis hangat, padi bergoyang halus, air berkilau dengan riak nyata, karakter 3D ekspresif (Petani caping & Juragan Darto batik-peci).",
+        "characters": [
+          "Petani Mina Padi: Figur 3D baju hijau teal + caping kuning ramah membawa ember biru.",
+          "Juragan Darto: Figur 3D batik cokelat-emas + peci hitam + kumis ekspresif yang awalnya skeptis."
+        ],
+        "scenes": [
+          {
+            "no": "01",
+            "time": "00:00-00:06",
+            "shot": "Close-up Hook: Petani menciduk jaring penuh ikan mas segar langsung dari parit tengah sawah padi menguning.",
+            "imagePrompt": "Stylized 3D diorama CGI 9:16 with bold outlines, sunlit golden Indonesian rice canal, farmer in conical caping scooping orange fish from trench",
+            "videoPrompt": "Smooth dolly-in through swaying golden rice stalks toward splashing orange fish",
+            "vo": "Dia memanen ikan langsung dari tengah sawahnya!",
+            "sfx": "Kecipak air + jaring terangkat"
+          },
+          {
+            "no": "02",
+            "time": "00:06-00:13",
+            "shot": "Aerial swoop ke pematang sawah hijau: Petani jongkok menuangkan ember biru berisi anak ikan ke air.",
+            "imagePrompt": "Stylized 3D isometric rice paddy 9:16, farmer kneeling pouring blue bucket of orange baby fish into flooded green rice plot with ripples",
+            "videoPrompt": "Aerial orbit descending toward expanding water ripples",
+            "vo": "Jadi begini, tiga bulan lalu waktu padinya baru seminggu ditanam, dia melepas seember anak ikan ke sawah.",
+            "sfx": "Air dituang + riak lembut"
+          },
+          {
+            "no": "03",
+            "time": "00:13-00:21",
+            "shot": "Close-up ekspresif Juragan Darto (batik & peci) menunjuk tajam sambil geleng kepala dan bicara skeptis.",
+            "imagePrompt": "Close-up stylized 3D cartoon character in Indonesian batik and black peci pointing accusingly with furrowed eyebrows",
+            "videoPrompt": "Dramatic close-up lip-sync talking with head shake",
+            "vo": "Juragan Darto langsung nyinyir: Sawah kok dijadikan kolam? Nanti padimu habis dimakan ikan!",
+            "sfx": "Nada konflik ringan"
+          },
+          {
+            "no": "04",
+            "time": "00:21-00:29",
+            "shot": "Kontras sawah Juragan Darto: 2 buruh bersarung menyemprot kabut obat hama dan membungkuk mencabuti rumput liar.",
+            "imagePrompt": "Stylized 3D diorama 9:16, two workers in checkered sarung, one spraying white pesticide mist from yellow backpack tank, one bending pulling weeds",
+            "videoPrompt": "Side action pan showing pesticide mist spraying and weeding",
+            "vo": "Sawah Juragan Darto tanpa ikan. Tiap minggu buruhnya menyemprot obat hama dan mencabuti rumput.",
+            "sfx": "Semprotan pestisida"
+          },
+          {
+            "no": "05",
+            "time": "00:29-00:38",
+            "shot": "MACRO ACTION: Ikan berenang menyenggol batang padi → hama jatuh ke riak air → ikan langsung menyambar & memakannya!",
+            "imagePrompt": "Macro 3D diorama inside green rice stalks 9:16, orange fish bumping stem causing brown bug to fall into water ripple and get eaten",
+            "videoPrompt": "Macro underwater-level action tracking fish chomping falling insect",
+            "vo": "Di sawah dia, ikan menyenggol batang padi. Serangga hama jatuh ke air lalu langsung dimakan ikan!",
+            "sfx": "Plop hama jatuh + hap!"
+          },
+          {
+            "no": "06",
+            "time": "00:38-00:47",
+            "shot": "Perbandingan simetris: 2 gunung keranjang panen emas pop-up sama melimpah, sedangkan botol pestisida berkurang 2/3!",
+            "imagePrompt": "Symmetrical 3D split diorama 9:16, twin golden woven harvest basket pyramids side by side with pesticide bottles shrinking by two thirds",
+            "videoPrompt": "Pop-in harvest baskets and disappearing pesticide bottles",
+            "vo": "Hasil panen padinya sama melimpah, tapi obat hamanya berkurang dua pertiga! Sudah dipakai lebih dari seribu tahun.",
+            "sfx": "Pop keranjang + ding!"
+          },
+          {
+            "no": "07",
+            "time": "00:47-00:54",
+            "shot": "Musim berikutnya: Juragan Darto berjalan di pematang membawa ember merah diikuti buruhnya.",
+            "imagePrompt": "Stylized 3D diorama 9:16, Juragan Darto walking happily along grassy bund carrying red bucket with worker behind",
+            "videoPrompt": "Tracking side-walk shot along sunny paddy bund",
+            "vo": "Musim berikutnya, Juragan Darto datang membawa ember merah untuk minta anak ikan.",
+            "sfx": "Langkah santai + musik hangat"
+          },
+          {
+            "no": "08",
+            "time": "00:54-01:02",
+            "shot": "Ending memuaskan: Petani memberi anak ikan, lalu menunjuk tangki semprot buruh Juragan Darto sambil menggeleng tegas.",
+            "imagePrompt": "Stylized 3D diorama 9:16, farmer handing fish then pointing to yellow pesticide tank shaking head gently",
+            "videoPrompt": "Expressive head shake warning gesture before warm loop end",
+            "vo": "Dia memberinya, lalu menunjuk tangki semprot sambil menggeleng: Obat hama bisa membunuh ikan!",
+            "sfx": "Chime penutup hangat"
+          }
+        ]
+      },
+      "script": {
+        "hook": "Dia memanen ikan langsung dari tengah sawahnya! Kok bisa padi nggak habis dimakan ikan?",
+        "body": "Sistem Mina Padi sudah teruji lebih dari 1.000 tahun: ikan memakan serangga hama yang jatuh dari batang padi, mengaduk lumpur sehingga gulma mati, dan kotorannya menyuburkan tanah sehingga pestisida turun hingga dua pertiga.",
+        "cta": "Simpan video ini & tulis teknik cerdas Nusantara atau fakta alam unik apa lagi yang mau kita buat 3D CGI-nya!"
+      },
+      "captions": {
+        "igTiktok": "Panen padi SEKALIGUS panen ikan dari satu sawah yang sama — tanpa semprot pestisida tiap minggu!\n\nItulah keajaiban ekosistem Mina Padi yang sudah teruji lebih dari 1.000 tahun dan terbukti memangkas penggunaan obat hama hingga 2/3.\n\nTulis topik pengetahuan unik apa lagi yang mau kita visualisasikan jadi animasi 3D!\n\n#AICraftStudio #MinaPadi #FaktaUnik #Animasi3D #EdukasiNusantara",
+        "xThread": "1/ Dia memanen ikan langsung dari tengah sawahnya — dan panen padinya justru utuh tanpa pestisida rutin.\n\nIni cara kerja ekosistem Mina Padi yang sudah teruji >1.000 tahun 🧵"
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": null
+      },
+      "revisions": [],
+      "renderedVideo": {
+        "videoUrl": "/videos/anim-mina-padi-01-cinema-1080x1920.mp4?v=1795577003267",
+        "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-mina-padi-01-cinema-1080x1920.mp4",
+        "resolution": "1080×1920 (9:16 Full HD)",
+        "sizeMB": 11.47,
+        "durationSec": 42.659,
+        "voice": "id-ID-ArdiNeural",
+        "audioPack": {
+          "voice": "id-ID-ArdiNeural",
+          "rate": "+8%",
+          "totalDuration": 42.659,
+          "masterAudioUrl": "/audio/anim-mina-padi-01/audio-master.mp3?v=1795576984323",
+          "voOnlyUrl": "/audio/anim-mina-padi-01/vo-full.mp3?v=1795576984323",
+          "masterAudioPath": "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\audio-master.mp3",
+          "timelineUrl": "/audio/anim-mina-padi-01/vo-timeline.json?v=1795576984323",
+          "timeline": {
+            "voice": "id-ID-ArdiNeural",
+            "rate": "+8%",
+            "totalDuration": 42.659,
+            "parts": [
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-01.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-02.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-03.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-04.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-05.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-06.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-07.mp3",
+              "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-08.mp3"
+            ],
+            "scenes": [
+              {
+                "sceneIdx": 0,
+                "no": "01",
+                "start": 0,
+                "end": 2.561,
+                "duration": 2.561,
+                "vo": "Dia memanen ikan langsung dari tengah sawahnya!",
+                "file": "scene-01.mp3",
+                "words": [
+                  {
+                    "word": "Dia",
+                    "start": 0.098,
+                    "end": 0.318,
+                    "sceneIdx": 0
+                  },
+                  {
+                    "word": "memanen",
+                    "start": 0.318,
+                    "end": 0.677,
+                    "sceneIdx": 0
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 0.677,
+                    "end": 0.885,
+                    "sceneIdx": 0
+                  },
+                  {
+                    "word": "langsung",
+                    "start": 0.885,
+                    "end": 1.221,
+                    "sceneIdx": 0
+                  },
+                  {
+                    "word": "dari",
+                    "start": 1.221,
+                    "end": 1.36,
+                    "sceneIdx": 0
+                  },
+                  {
+                    "word": "tengah",
+                    "start": 1.36,
+                    "end": 1.556,
+                    "sceneIdx": 0
+                  },
+                  {
+                    "word": "sawahnya",
+                    "start": 1.556,
+                    "end": 2.181,
+                    "sceneIdx": 0
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 1,
+                "no": "02",
+                "start": 2.561,
+                "end": 8.35,
+                "duration": 5.789,
+                "vo": "Jadi begini, tiga bulan lalu waktu padinya baru seminggu ditanam, dia melepas seember anak ikan ke sawah.",
+                "file": "scene-02.mp3",
+                "words": [
+                  {
+                    "word": "Jadi",
+                    "start": 2.669,
+                    "end": 2.923,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "begini",
+                    "start": 2.923,
+                    "end": 3.479,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "tiga",
+                    "start": 3.745,
+                    "end": 3.965,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "bulan",
+                    "start": 3.965,
+                    "end": 4.173,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "lalu",
+                    "start": 4.174,
+                    "end": 4.37,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "waktu",
+                    "start": 4.37,
+                    "end": 4.602,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "padinya",
+                    "start": 4.602,
+                    "end": 4.949,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "baru",
+                    "start": 4.949,
+                    "end": 5.111,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "seminggu",
+                    "start": 5.111,
+                    "end": 5.4,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "ditanam",
+                    "start": 5.4,
+                    "end": 5.944,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "dia",
+                    "start": 6.199,
+                    "end": 6.384,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "melepas",
+                    "start": 6.384,
+                    "end": 6.685,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "seember",
+                    "start": 6.685,
+                    "end": 6.94,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "anak",
+                    "start": 6.94,
+                    "end": 7.194,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 7.194,
+                    "end": 7.414,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "ke",
+                    "start": 7.414,
+                    "end": 7.472,
+                    "sceneIdx": 1
+                  },
+                  {
+                    "word": "sawah",
+                    "start": 7.472,
+                    "end": 7.97,
+                    "sceneIdx": 1
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 2,
+                "no": "03",
+                "start": 8.35,
+                "end": 14.311,
+                "duration": 5.961,
+                "vo": "Juragan Darto langsung nyinyir: Sawah kok dijadikan kolam? Nanti padimu habis dimakan ikan!",
+                "file": "scene-03.mp3",
+                "words": [
+                  {
+                    "word": "Juragan",
+                    "start": 8.448,
+                    "end": 8.865,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "Darto",
+                    "start": 8.865,
+                    "end": 9.119,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "langsung",
+                    "start": 9.119,
+                    "end": 9.409,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "nyinyir",
+                    "start": 9.409,
+                    "end": 9.883,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "Sawah",
+                    "start": 10.115,
+                    "end": 10.427,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "kok",
+                    "start": 10.427,
+                    "end": 10.543,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "dijadikan",
+                    "start": 10.543,
+                    "end": 10.971,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "kolam",
+                    "start": 10.971,
+                    "end": 11.388,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "Nanti",
+                    "start": 12.161,
+                    "end": 12.531,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "padimu",
+                    "start": 12.531,
+                    "end": 12.82,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "habis",
+                    "start": 12.82,
+                    "end": 13.168,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "dimakan",
+                    "start": 13.168,
+                    "end": 13.468,
+                    "sceneIdx": 2
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 13.469,
+                    "end": 13.931,
+                    "sceneIdx": 2
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 3,
+                "no": "04",
+                "start": 14.311,
+                "end": 20.144,
+                "duration": 5.833,
+                "vo": "Sawah Juragan Darto tanpa ikan. Tiap minggu buruhnya menyemprot obat hama dan mencabuti rumput.",
+                "file": "scene-04.mp3",
+                "words": [
+                  {
+                    "word": "Sawah",
+                    "start": 14.409,
+                    "end": 14.722,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "Juragan",
+                    "start": 14.722,
+                    "end": 15.08,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "Darto",
+                    "start": 15.08,
+                    "end": 15.393,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "tanpa",
+                    "start": 15.393,
+                    "end": 15.648,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 15.648,
+                    "end": 16.122,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "Tiap",
+                    "start": 16.894,
+                    "end": 17.114,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "minggu",
+                    "start": 17.114,
+                    "end": 17.334,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "buruhnya",
+                    "start": 17.334,
+                    "end": 17.739,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "menyemprot",
+                    "start": 17.739,
+                    "end": 18.098,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "obat",
+                    "start": 18.098,
+                    "end": 18.329,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "hama",
+                    "start": 18.329,
+                    "end": 18.665,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "dan",
+                    "start": 18.665,
+                    "end": 18.827,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "mencabuti",
+                    "start": 18.827,
+                    "end": 19.278,
+                    "sceneIdx": 3
+                  },
+                  {
+                    "word": "rumput",
+                    "start": 19.278,
+                    "end": 19.764,
+                    "sceneIdx": 3
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 4,
+                "no": "05",
+                "start": 20.144,
+                "end": 26.29,
+                "duration": 6.146,
+                "vo": "Di sawah dia, ikan menyenggol batang padi. Serangga hama jatuh ke air lalu langsung dimakan ikan!",
+                "file": "scene-05.mp3",
+                "words": [
+                  {
+                    "word": "Di",
+                    "start": 20.242,
+                    "end": 20.381,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "sawah",
+                    "start": 20.381,
+                    "end": 20.636,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "dia",
+                    "start": 20.636,
+                    "end": 21.087,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 21.33,
+                    "end": 21.573,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "menyenggol",
+                    "start": 21.573,
+                    "end": 21.955,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "batang",
+                    "start": 21.955,
+                    "end": 22.244,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "padi",
+                    "start": 22.244,
+                    "end": 22.696,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "Serangga",
+                    "start": 23.468,
+                    "end": 23.861,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "hama",
+                    "start": 23.861,
+                    "end": 24.035,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "jatuh",
+                    "start": 24.035,
+                    "end": 24.324,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "ke",
+                    "start": 24.324,
+                    "end": 24.382,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "air",
+                    "start": 24.382,
+                    "end": 24.602,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "lalu",
+                    "start": 24.602,
+                    "end": 24.891,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "langsung",
+                    "start": 24.891,
+                    "end": 25.204,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "dimakan",
+                    "start": 25.204,
+                    "end": 25.47,
+                    "sceneIdx": 4
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 25.47,
+                    "end": 25.91,
+                    "sceneIdx": 4
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 5,
+                "no": "06",
+                "start": 26.29,
+                "end": 33.165,
+                "duration": 6.875,
+                "vo": "Hasil panen padinya sama melimpah, tapi obat hamanya berkurang dua pertiga! Sudah dipakai lebih dari seribu tahun.",
+                "file": "scene-06.mp3",
+                "words": [
+                  {
+                    "word": "Hasil",
+                    "start": 26.388,
+                    "end": 26.712,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "panen",
+                    "start": 26.712,
+                    "end": 26.967,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "padinya",
+                    "start": 26.967,
+                    "end": 27.291,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "sama",
+                    "start": 27.291,
+                    "end": 27.499,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "melimpah",
+                    "start": 27.499,
+                    "end": 28.09,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "tapi",
+                    "start": 28.333,
+                    "end": 28.541,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "obat",
+                    "start": 28.541,
+                    "end": 28.761,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "hamanya",
+                    "start": 28.761,
+                    "end": 29.096,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "berkurang",
+                    "start": 29.097,
+                    "end": 29.444,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "dua",
+                    "start": 29.444,
+                    "end": 29.571,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "pertiga",
+                    "start": 29.571,
+                    "end": 30.127,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "Sudah",
+                    "start": 30.898,
+                    "end": 31.188,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "dipakai",
+                    "start": 31.188,
+                    "end": 31.558,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "lebih",
+                    "start": 31.558,
+                    "end": 31.836,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "dari",
+                    "start": 31.836,
+                    "end": 32.009,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "seribu",
+                    "start": 32.009,
+                    "end": 32.276,
+                    "sceneIdx": 5
+                  },
+                  {
+                    "word": "tahun",
+                    "start": 32.276,
+                    "end": 32.785,
+                    "sceneIdx": 5
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 6,
+                "no": "07",
+                "start": 33.165,
+                "end": 37.657,
+                "duration": 4.492,
+                "vo": "Musim berikutnya, Juragan Darto datang membawa ember merah untuk minta anak ikan.",
+                "file": "scene-07.mp3",
+                "words": [
+                  {
+                    "word": "Musim",
+                    "start": 33.273,
+                    "end": 33.516,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "berikutnya",
+                    "start": 33.516,
+                    "end": 34.129,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "Juragan",
+                    "start": 34.407,
+                    "end": 34.812,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "Darto",
+                    "start": 34.812,
+                    "end": 35.067,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "datang",
+                    "start": 35.067,
+                    "end": 35.356,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "membawa",
+                    "start": 35.356,
+                    "end": 35.634,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "ember",
+                    "start": 35.634,
+                    "end": 35.831,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "merah",
+                    "start": 35.831,
+                    "end": 36.143,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "untuk",
+                    "start": 36.143,
+                    "end": 36.386,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "minta",
+                    "start": 36.386,
+                    "end": 36.618,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "anak",
+                    "start": 36.618,
+                    "end": 36.815,
+                    "sceneIdx": 6
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 36.815,
+                    "end": 37.277,
+                    "sceneIdx": 6
+                  }
+                ]
+              },
+              {
+                "sceneIdx": 7,
+                "no": "08",
+                "start": 37.657,
+                "end": 42.659,
+                "duration": 5.002,
+                "vo": "Dia memberinya, lalu menunjuk tangki semprot sambil menggeleng: Obat hama bisa membunuh ikan!",
+                "file": "scene-08.mp3",
+                "words": [
+                  {
+                    "word": "Dia",
+                    "start": 37.765,
+                    "end": 37.938,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "memberinya",
+                    "start": 37.938,
+                    "end": 38.54,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "lalu",
+                    "start": 38.795,
+                    "end": 39.038,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "menunjuk",
+                    "start": 39.038,
+                    "end": 39.374,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "tangki",
+                    "start": 39.374,
+                    "end": 39.582,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "semprot",
+                    "start": 39.582,
+                    "end": 39.86,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "sambil",
+                    "start": 39.86,
+                    "end": 40.114,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "menggeleng",
+                    "start": 40.114,
+                    "end": 40.658,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "Obat",
+                    "start": 40.901,
+                    "end": 41.179,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "hama",
+                    "start": 41.179,
+                    "end": 41.376,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "bisa",
+                    "start": 41.376,
+                    "end": 41.573,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "membunuh",
+                    "start": 41.573,
+                    "end": 41.839,
+                    "sceneIdx": 7
+                  },
+                  {
+                    "word": "ikan",
+                    "start": 41.839,
+                    "end": 42.279,
+                    "sceneIdx": 7
+                  }
+                ]
+              }
+            ],
+            "words": [
+              {
+                "word": "Dia",
+                "start": 0.098,
+                "end": 0.318,
+                "sceneIdx": 0
+              },
+              {
+                "word": "memanen",
+                "start": 0.318,
+                "end": 0.677,
+                "sceneIdx": 0
+              },
+              {
+                "word": "ikan",
+                "start": 0.677,
+                "end": 0.885,
+                "sceneIdx": 0
+              },
+              {
+                "word": "langsung",
+                "start": 0.885,
+                "end": 1.221,
+                "sceneIdx": 0
+              },
+              {
+                "word": "dari",
+                "start": 1.221,
+                "end": 1.36,
+                "sceneIdx": 0
+              },
+              {
+                "word": "tengah",
+                "start": 1.36,
+                "end": 1.556,
+                "sceneIdx": 0
+              },
+              {
+                "word": "sawahnya",
+                "start": 1.556,
+                "end": 2.181,
+                "sceneIdx": 0
+              },
+              {
+                "word": "Jadi",
+                "start": 2.669,
+                "end": 2.923,
+                "sceneIdx": 1
+              },
+              {
+                "word": "begini",
+                "start": 2.923,
+                "end": 3.479,
+                "sceneIdx": 1
+              },
+              {
+                "word": "tiga",
+                "start": 3.745,
+                "end": 3.965,
+                "sceneIdx": 1
+              },
+              {
+                "word": "bulan",
+                "start": 3.965,
+                "end": 4.173,
+                "sceneIdx": 1
+              },
+              {
+                "word": "lalu",
+                "start": 4.174,
+                "end": 4.37,
+                "sceneIdx": 1
+              },
+              {
+                "word": "waktu",
+                "start": 4.37,
+                "end": 4.602,
+                "sceneIdx": 1
+              },
+              {
+                "word": "padinya",
+                "start": 4.602,
+                "end": 4.949,
+                "sceneIdx": 1
+              },
+              {
+                "word": "baru",
+                "start": 4.949,
+                "end": 5.111,
+                "sceneIdx": 1
+              },
+              {
+                "word": "seminggu",
+                "start": 5.111,
+                "end": 5.4,
+                "sceneIdx": 1
+              },
+              {
+                "word": "ditanam",
+                "start": 5.4,
+                "end": 5.944,
+                "sceneIdx": 1
+              },
+              {
+                "word": "dia",
+                "start": 6.199,
+                "end": 6.384,
+                "sceneIdx": 1
+              },
+              {
+                "word": "melepas",
+                "start": 6.384,
+                "end": 6.685,
+                "sceneIdx": 1
+              },
+              {
+                "word": "seember",
+                "start": 6.685,
+                "end": 6.94,
+                "sceneIdx": 1
+              },
+              {
+                "word": "anak",
+                "start": 6.94,
+                "end": 7.194,
+                "sceneIdx": 1
+              },
+              {
+                "word": "ikan",
+                "start": 7.194,
+                "end": 7.414,
+                "sceneIdx": 1
+              },
+              {
+                "word": "ke",
+                "start": 7.414,
+                "end": 7.472,
+                "sceneIdx": 1
+              },
+              {
+                "word": "sawah",
+                "start": 7.472,
+                "end": 7.97,
+                "sceneIdx": 1
+              },
+              {
+                "word": "Juragan",
+                "start": 8.448,
+                "end": 8.865,
+                "sceneIdx": 2
+              },
+              {
+                "word": "Darto",
+                "start": 8.865,
+                "end": 9.119,
+                "sceneIdx": 2
+              },
+              {
+                "word": "langsung",
+                "start": 9.119,
+                "end": 9.409,
+                "sceneIdx": 2
+              },
+              {
+                "word": "nyinyir",
+                "start": 9.409,
+                "end": 9.883,
+                "sceneIdx": 2
+              },
+              {
+                "word": "Sawah",
+                "start": 10.115,
+                "end": 10.427,
+                "sceneIdx": 2
+              },
+              {
+                "word": "kok",
+                "start": 10.427,
+                "end": 10.543,
+                "sceneIdx": 2
+              },
+              {
+                "word": "dijadikan",
+                "start": 10.543,
+                "end": 10.971,
+                "sceneIdx": 2
+              },
+              {
+                "word": "kolam",
+                "start": 10.971,
+                "end": 11.388,
+                "sceneIdx": 2
+              },
+              {
+                "word": "Nanti",
+                "start": 12.161,
+                "end": 12.531,
+                "sceneIdx": 2
+              },
+              {
+                "word": "padimu",
+                "start": 12.531,
+                "end": 12.82,
+                "sceneIdx": 2
+              },
+              {
+                "word": "habis",
+                "start": 12.82,
+                "end": 13.168,
+                "sceneIdx": 2
+              },
+              {
+                "word": "dimakan",
+                "start": 13.168,
+                "end": 13.468,
+                "sceneIdx": 2
+              },
+              {
+                "word": "ikan",
+                "start": 13.469,
+                "end": 13.931,
+                "sceneIdx": 2
+              },
+              {
+                "word": "Sawah",
+                "start": 14.409,
+                "end": 14.722,
+                "sceneIdx": 3
+              },
+              {
+                "word": "Juragan",
+                "start": 14.722,
+                "end": 15.08,
+                "sceneIdx": 3
+              },
+              {
+                "word": "Darto",
+                "start": 15.08,
+                "end": 15.393,
+                "sceneIdx": 3
+              },
+              {
+                "word": "tanpa",
+                "start": 15.393,
+                "end": 15.648,
+                "sceneIdx": 3
+              },
+              {
+                "word": "ikan",
+                "start": 15.648,
+                "end": 16.122,
+                "sceneIdx": 3
+              },
+              {
+                "word": "Tiap",
+                "start": 16.894,
+                "end": 17.114,
+                "sceneIdx": 3
+              },
+              {
+                "word": "minggu",
+                "start": 17.114,
+                "end": 17.334,
+                "sceneIdx": 3
+              },
+              {
+                "word": "buruhnya",
+                "start": 17.334,
+                "end": 17.739,
+                "sceneIdx": 3
+              },
+              {
+                "word": "menyemprot",
+                "start": 17.739,
+                "end": 18.098,
+                "sceneIdx": 3
+              },
+              {
+                "word": "obat",
+                "start": 18.098,
+                "end": 18.329,
+                "sceneIdx": 3
+              },
+              {
+                "word": "hama",
+                "start": 18.329,
+                "end": 18.665,
+                "sceneIdx": 3
+              },
+              {
+                "word": "dan",
+                "start": 18.665,
+                "end": 18.827,
+                "sceneIdx": 3
+              },
+              {
+                "word": "mencabuti",
+                "start": 18.827,
+                "end": 19.278,
+                "sceneIdx": 3
+              },
+              {
+                "word": "rumput",
+                "start": 19.278,
+                "end": 19.764,
+                "sceneIdx": 3
+              },
+              {
+                "word": "Di",
+                "start": 20.242,
+                "end": 20.381,
+                "sceneIdx": 4
+              },
+              {
+                "word": "sawah",
+                "start": 20.381,
+                "end": 20.636,
+                "sceneIdx": 4
+              },
+              {
+                "word": "dia",
+                "start": 20.636,
+                "end": 21.087,
+                "sceneIdx": 4
+              },
+              {
+                "word": "ikan",
+                "start": 21.33,
+                "end": 21.573,
+                "sceneIdx": 4
+              },
+              {
+                "word": "menyenggol",
+                "start": 21.573,
+                "end": 21.955,
+                "sceneIdx": 4
+              },
+              {
+                "word": "batang",
+                "start": 21.955,
+                "end": 22.244,
+                "sceneIdx": 4
+              },
+              {
+                "word": "padi",
+                "start": 22.244,
+                "end": 22.696,
+                "sceneIdx": 4
+              },
+              {
+                "word": "Serangga",
+                "start": 23.468,
+                "end": 23.861,
+                "sceneIdx": 4
+              },
+              {
+                "word": "hama",
+                "start": 23.861,
+                "end": 24.035,
+                "sceneIdx": 4
+              },
+              {
+                "word": "jatuh",
+                "start": 24.035,
+                "end": 24.324,
+                "sceneIdx": 4
+              },
+              {
+                "word": "ke",
+                "start": 24.324,
+                "end": 24.382,
+                "sceneIdx": 4
+              },
+              {
+                "word": "air",
+                "start": 24.382,
+                "end": 24.602,
+                "sceneIdx": 4
+              },
+              {
+                "word": "lalu",
+                "start": 24.602,
+                "end": 24.891,
+                "sceneIdx": 4
+              },
+              {
+                "word": "langsung",
+                "start": 24.891,
+                "end": 25.204,
+                "sceneIdx": 4
+              },
+              {
+                "word": "dimakan",
+                "start": 25.204,
+                "end": 25.47,
+                "sceneIdx": 4
+              },
+              {
+                "word": "ikan",
+                "start": 25.47,
+                "end": 25.91,
+                "sceneIdx": 4
+              },
+              {
+                "word": "Hasil",
+                "start": 26.388,
+                "end": 26.712,
+                "sceneIdx": 5
+              },
+              {
+                "word": "panen",
+                "start": 26.712,
+                "end": 26.967,
+                "sceneIdx": 5
+              },
+              {
+                "word": "padinya",
+                "start": 26.967,
+                "end": 27.291,
+                "sceneIdx": 5
+              },
+              {
+                "word": "sama",
+                "start": 27.291,
+                "end": 27.499,
+                "sceneIdx": 5
+              },
+              {
+                "word": "melimpah",
+                "start": 27.499,
+                "end": 28.09,
+                "sceneIdx": 5
+              },
+              {
+                "word": "tapi",
+                "start": 28.333,
+                "end": 28.541,
+                "sceneIdx": 5
+              },
+              {
+                "word": "obat",
+                "start": 28.541,
+                "end": 28.761,
+                "sceneIdx": 5
+              },
+              {
+                "word": "hamanya",
+                "start": 28.761,
+                "end": 29.096,
+                "sceneIdx": 5
+              },
+              {
+                "word": "berkurang",
+                "start": 29.097,
+                "end": 29.444,
+                "sceneIdx": 5
+              },
+              {
+                "word": "dua",
+                "start": 29.444,
+                "end": 29.571,
+                "sceneIdx": 5
+              },
+              {
+                "word": "pertiga",
+                "start": 29.571,
+                "end": 30.127,
+                "sceneIdx": 5
+              },
+              {
+                "word": "Sudah",
+                "start": 30.898,
+                "end": 31.188,
+                "sceneIdx": 5
+              },
+              {
+                "word": "dipakai",
+                "start": 31.188,
+                "end": 31.558,
+                "sceneIdx": 5
+              },
+              {
+                "word": "lebih",
+                "start": 31.558,
+                "end": 31.836,
+                "sceneIdx": 5
+              },
+              {
+                "word": "dari",
+                "start": 31.836,
+                "end": 32.009,
+                "sceneIdx": 5
+              },
+              {
+                "word": "seribu",
+                "start": 32.009,
+                "end": 32.276,
+                "sceneIdx": 5
+              },
+              {
+                "word": "tahun",
+                "start": 32.276,
+                "end": 32.785,
+                "sceneIdx": 5
+              },
+              {
+                "word": "Musim",
+                "start": 33.273,
+                "end": 33.516,
+                "sceneIdx": 6
+              },
+              {
+                "word": "berikutnya",
+                "start": 33.516,
+                "end": 34.129,
+                "sceneIdx": 6
+              },
+              {
+                "word": "Juragan",
+                "start": 34.407,
+                "end": 34.812,
+                "sceneIdx": 6
+              },
+              {
+                "word": "Darto",
+                "start": 34.812,
+                "end": 35.067,
+                "sceneIdx": 6
+              },
+              {
+                "word": "datang",
+                "start": 35.067,
+                "end": 35.356,
+                "sceneIdx": 6
+              },
+              {
+                "word": "membawa",
+                "start": 35.356,
+                "end": 35.634,
+                "sceneIdx": 6
+              },
+              {
+                "word": "ember",
+                "start": 35.634,
+                "end": 35.831,
+                "sceneIdx": 6
+              },
+              {
+                "word": "merah",
+                "start": 35.831,
+                "end": 36.143,
+                "sceneIdx": 6
+              },
+              {
+                "word": "untuk",
+                "start": 36.143,
+                "end": 36.386,
+                "sceneIdx": 6
+              },
+              {
+                "word": "minta",
+                "start": 36.386,
+                "end": 36.618,
+                "sceneIdx": 6
+              },
+              {
+                "word": "anak",
+                "start": 36.618,
+                "end": 36.815,
+                "sceneIdx": 6
+              },
+              {
+                "word": "ikan",
+                "start": 36.815,
+                "end": 37.277,
+                "sceneIdx": 6
+              },
+              {
+                "word": "Dia",
+                "start": 37.765,
+                "end": 37.938,
+                "sceneIdx": 7
+              },
+              {
+                "word": "memberinya",
+                "start": 37.938,
+                "end": 38.54,
+                "sceneIdx": 7
+              },
+              {
+                "word": "lalu",
+                "start": 38.795,
+                "end": 39.038,
+                "sceneIdx": 7
+              },
+              {
+                "word": "menunjuk",
+                "start": 39.038,
+                "end": 39.374,
+                "sceneIdx": 7
+              },
+              {
+                "word": "tangki",
+                "start": 39.374,
+                "end": 39.582,
+                "sceneIdx": 7
+              },
+              {
+                "word": "semprot",
+                "start": 39.582,
+                "end": 39.86,
+                "sceneIdx": 7
+              },
+              {
+                "word": "sambil",
+                "start": 39.86,
+                "end": 40.114,
+                "sceneIdx": 7
+              },
+              {
+                "word": "menggeleng",
+                "start": 40.114,
+                "end": 40.658,
+                "sceneIdx": 7
+              },
+              {
+                "word": "Obat",
+                "start": 40.901,
+                "end": 41.179,
+                "sceneIdx": 7
+              },
+              {
+                "word": "hama",
+                "start": 41.179,
+                "end": 41.376,
+                "sceneIdx": 7
+              },
+              {
+                "word": "bisa",
+                "start": 41.376,
+                "end": 41.573,
+                "sceneIdx": 7
+              },
+              {
+                "word": "membunuh",
+                "start": 41.573,
+                "end": 41.839,
+                "sceneIdx": 7
+              },
+              {
+                "word": "ikan",
+                "start": 41.839,
+                "end": 42.279,
+                "sceneIdx": 7
+              }
+            ]
+          },
+          "generatedAt": "2026-11-25T03:23:04.323Z"
+        },
+        "renderedAt": "2026-11-25T03:23:23.267Z"
+      },
+      "audioPack": {
+        "voice": "id-ID-ArdiNeural",
+        "rate": "+8%",
+        "totalDuration": 42.659,
+        "masterAudioUrl": "/audio/anim-mina-padi-01/audio-master.mp3?v=1795576984323",
+        "voOnlyUrl": "/audio/anim-mina-padi-01/vo-full.mp3?v=1795576984323",
+        "masterAudioPath": "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\audio-master.mp3",
+        "timelineUrl": "/audio/anim-mina-padi-01/vo-timeline.json?v=1795576984323",
+        "timeline": {
+          "voice": "id-ID-ArdiNeural",
+          "rate": "+8%",
+          "totalDuration": 42.659,
+          "parts": [
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-01.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-02.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-03.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-04.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-05.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-06.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-07.mp3",
+            "D:\\ai-studio-hq-app\\public\\audio\\anim-mina-padi-01\\scene-08.mp3"
+          ],
+          "scenes": [
+            {
+              "sceneIdx": 0,
+              "no": "01",
+              "start": 0,
+              "end": 2.561,
+              "duration": 2.561,
+              "vo": "Dia memanen ikan langsung dari tengah sawahnya!",
+              "file": "scene-01.mp3",
+              "words": [
+                {
+                  "word": "Dia",
+                  "start": 0.098,
+                  "end": 0.318,
+                  "sceneIdx": 0
+                },
+                {
+                  "word": "memanen",
+                  "start": 0.318,
+                  "end": 0.677,
+                  "sceneIdx": 0
+                },
+                {
+                  "word": "ikan",
+                  "start": 0.677,
+                  "end": 0.885,
+                  "sceneIdx": 0
+                },
+                {
+                  "word": "langsung",
+                  "start": 0.885,
+                  "end": 1.221,
+                  "sceneIdx": 0
+                },
+                {
+                  "word": "dari",
+                  "start": 1.221,
+                  "end": 1.36,
+                  "sceneIdx": 0
+                },
+                {
+                  "word": "tengah",
+                  "start": 1.36,
+                  "end": 1.556,
+                  "sceneIdx": 0
+                },
+                {
+                  "word": "sawahnya",
+                  "start": 1.556,
+                  "end": 2.181,
+                  "sceneIdx": 0
+                }
+              ]
+            },
+            {
+              "sceneIdx": 1,
+              "no": "02",
+              "start": 2.561,
+              "end": 8.35,
+              "duration": 5.789,
+              "vo": "Jadi begini, tiga bulan lalu waktu padinya baru seminggu ditanam, dia melepas seember anak ikan ke sawah.",
+              "file": "scene-02.mp3",
+              "words": [
+                {
+                  "word": "Jadi",
+                  "start": 2.669,
+                  "end": 2.923,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "begini",
+                  "start": 2.923,
+                  "end": 3.479,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "tiga",
+                  "start": 3.745,
+                  "end": 3.965,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "bulan",
+                  "start": 3.965,
+                  "end": 4.173,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "lalu",
+                  "start": 4.174,
+                  "end": 4.37,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "waktu",
+                  "start": 4.37,
+                  "end": 4.602,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "padinya",
+                  "start": 4.602,
+                  "end": 4.949,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "baru",
+                  "start": 4.949,
+                  "end": 5.111,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "seminggu",
+                  "start": 5.111,
+                  "end": 5.4,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "ditanam",
+                  "start": 5.4,
+                  "end": 5.944,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "dia",
+                  "start": 6.199,
+                  "end": 6.384,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "melepas",
+                  "start": 6.384,
+                  "end": 6.685,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "seember",
+                  "start": 6.685,
+                  "end": 6.94,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "anak",
+                  "start": 6.94,
+                  "end": 7.194,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "ikan",
+                  "start": 7.194,
+                  "end": 7.414,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "ke",
+                  "start": 7.414,
+                  "end": 7.472,
+                  "sceneIdx": 1
+                },
+                {
+                  "word": "sawah",
+                  "start": 7.472,
+                  "end": 7.97,
+                  "sceneIdx": 1
+                }
+              ]
+            },
+            {
+              "sceneIdx": 2,
+              "no": "03",
+              "start": 8.35,
+              "end": 14.311,
+              "duration": 5.961,
+              "vo": "Juragan Darto langsung nyinyir: Sawah kok dijadikan kolam? Nanti padimu habis dimakan ikan!",
+              "file": "scene-03.mp3",
+              "words": [
+                {
+                  "word": "Juragan",
+                  "start": 8.448,
+                  "end": 8.865,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "Darto",
+                  "start": 8.865,
+                  "end": 9.119,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "langsung",
+                  "start": 9.119,
+                  "end": 9.409,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "nyinyir",
+                  "start": 9.409,
+                  "end": 9.883,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "Sawah",
+                  "start": 10.115,
+                  "end": 10.427,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "kok",
+                  "start": 10.427,
+                  "end": 10.543,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "dijadikan",
+                  "start": 10.543,
+                  "end": 10.971,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "kolam",
+                  "start": 10.971,
+                  "end": 11.388,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "Nanti",
+                  "start": 12.161,
+                  "end": 12.531,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "padimu",
+                  "start": 12.531,
+                  "end": 12.82,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "habis",
+                  "start": 12.82,
+                  "end": 13.168,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "dimakan",
+                  "start": 13.168,
+                  "end": 13.468,
+                  "sceneIdx": 2
+                },
+                {
+                  "word": "ikan",
+                  "start": 13.469,
+                  "end": 13.931,
+                  "sceneIdx": 2
+                }
+              ]
+            },
+            {
+              "sceneIdx": 3,
+              "no": "04",
+              "start": 14.311,
+              "end": 20.144,
+              "duration": 5.833,
+              "vo": "Sawah Juragan Darto tanpa ikan. Tiap minggu buruhnya menyemprot obat hama dan mencabuti rumput.",
+              "file": "scene-04.mp3",
+              "words": [
+                {
+                  "word": "Sawah",
+                  "start": 14.409,
+                  "end": 14.722,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "Juragan",
+                  "start": 14.722,
+                  "end": 15.08,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "Darto",
+                  "start": 15.08,
+                  "end": 15.393,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "tanpa",
+                  "start": 15.393,
+                  "end": 15.648,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "ikan",
+                  "start": 15.648,
+                  "end": 16.122,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "Tiap",
+                  "start": 16.894,
+                  "end": 17.114,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "minggu",
+                  "start": 17.114,
+                  "end": 17.334,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "buruhnya",
+                  "start": 17.334,
+                  "end": 17.739,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "menyemprot",
+                  "start": 17.739,
+                  "end": 18.098,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "obat",
+                  "start": 18.098,
+                  "end": 18.329,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "hama",
+                  "start": 18.329,
+                  "end": 18.665,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "dan",
+                  "start": 18.665,
+                  "end": 18.827,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "mencabuti",
+                  "start": 18.827,
+                  "end": 19.278,
+                  "sceneIdx": 3
+                },
+                {
+                  "word": "rumput",
+                  "start": 19.278,
+                  "end": 19.764,
+                  "sceneIdx": 3
+                }
+              ]
+            },
+            {
+              "sceneIdx": 4,
+              "no": "05",
+              "start": 20.144,
+              "end": 26.29,
+              "duration": 6.146,
+              "vo": "Di sawah dia, ikan menyenggol batang padi. Serangga hama jatuh ke air lalu langsung dimakan ikan!",
+              "file": "scene-05.mp3",
+              "words": [
+                {
+                  "word": "Di",
+                  "start": 20.242,
+                  "end": 20.381,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "sawah",
+                  "start": 20.381,
+                  "end": 20.636,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "dia",
+                  "start": 20.636,
+                  "end": 21.087,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "ikan",
+                  "start": 21.33,
+                  "end": 21.573,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "menyenggol",
+                  "start": 21.573,
+                  "end": 21.955,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "batang",
+                  "start": 21.955,
+                  "end": 22.244,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "padi",
+                  "start": 22.244,
+                  "end": 22.696,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "Serangga",
+                  "start": 23.468,
+                  "end": 23.861,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "hama",
+                  "start": 23.861,
+                  "end": 24.035,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "jatuh",
+                  "start": 24.035,
+                  "end": 24.324,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "ke",
+                  "start": 24.324,
+                  "end": 24.382,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "air",
+                  "start": 24.382,
+                  "end": 24.602,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "lalu",
+                  "start": 24.602,
+                  "end": 24.891,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "langsung",
+                  "start": 24.891,
+                  "end": 25.204,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "dimakan",
+                  "start": 25.204,
+                  "end": 25.47,
+                  "sceneIdx": 4
+                },
+                {
+                  "word": "ikan",
+                  "start": 25.47,
+                  "end": 25.91,
+                  "sceneIdx": 4
+                }
+              ]
+            },
+            {
+              "sceneIdx": 5,
+              "no": "06",
+              "start": 26.29,
+              "end": 33.165,
+              "duration": 6.875,
+              "vo": "Hasil panen padinya sama melimpah, tapi obat hamanya berkurang dua pertiga! Sudah dipakai lebih dari seribu tahun.",
+              "file": "scene-06.mp3",
+              "words": [
+                {
+                  "word": "Hasil",
+                  "start": 26.388,
+                  "end": 26.712,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "panen",
+                  "start": 26.712,
+                  "end": 26.967,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "padinya",
+                  "start": 26.967,
+                  "end": 27.291,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "sama",
+                  "start": 27.291,
+                  "end": 27.499,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "melimpah",
+                  "start": 27.499,
+                  "end": 28.09,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "tapi",
+                  "start": 28.333,
+                  "end": 28.541,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "obat",
+                  "start": 28.541,
+                  "end": 28.761,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "hamanya",
+                  "start": 28.761,
+                  "end": 29.096,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "berkurang",
+                  "start": 29.097,
+                  "end": 29.444,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "dua",
+                  "start": 29.444,
+                  "end": 29.571,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "pertiga",
+                  "start": 29.571,
+                  "end": 30.127,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "Sudah",
+                  "start": 30.898,
+                  "end": 31.188,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "dipakai",
+                  "start": 31.188,
+                  "end": 31.558,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "lebih",
+                  "start": 31.558,
+                  "end": 31.836,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "dari",
+                  "start": 31.836,
+                  "end": 32.009,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "seribu",
+                  "start": 32.009,
+                  "end": 32.276,
+                  "sceneIdx": 5
+                },
+                {
+                  "word": "tahun",
+                  "start": 32.276,
+                  "end": 32.785,
+                  "sceneIdx": 5
+                }
+              ]
+            },
+            {
+              "sceneIdx": 6,
+              "no": "07",
+              "start": 33.165,
+              "end": 37.657,
+              "duration": 4.492,
+              "vo": "Musim berikutnya, Juragan Darto datang membawa ember merah untuk minta anak ikan.",
+              "file": "scene-07.mp3",
+              "words": [
+                {
+                  "word": "Musim",
+                  "start": 33.273,
+                  "end": 33.516,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "berikutnya",
+                  "start": 33.516,
+                  "end": 34.129,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "Juragan",
+                  "start": 34.407,
+                  "end": 34.812,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "Darto",
+                  "start": 34.812,
+                  "end": 35.067,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "datang",
+                  "start": 35.067,
+                  "end": 35.356,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "membawa",
+                  "start": 35.356,
+                  "end": 35.634,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "ember",
+                  "start": 35.634,
+                  "end": 35.831,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "merah",
+                  "start": 35.831,
+                  "end": 36.143,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "untuk",
+                  "start": 36.143,
+                  "end": 36.386,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "minta",
+                  "start": 36.386,
+                  "end": 36.618,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "anak",
+                  "start": 36.618,
+                  "end": 36.815,
+                  "sceneIdx": 6
+                },
+                {
+                  "word": "ikan",
+                  "start": 36.815,
+                  "end": 37.277,
+                  "sceneIdx": 6
+                }
+              ]
+            },
+            {
+              "sceneIdx": 7,
+              "no": "08",
+              "start": 37.657,
+              "end": 42.659,
+              "duration": 5.002,
+              "vo": "Dia memberinya, lalu menunjuk tangki semprot sambil menggeleng: Obat hama bisa membunuh ikan!",
+              "file": "scene-08.mp3",
+              "words": [
+                {
+                  "word": "Dia",
+                  "start": 37.765,
+                  "end": 37.938,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "memberinya",
+                  "start": 37.938,
+                  "end": 38.54,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "lalu",
+                  "start": 38.795,
+                  "end": 39.038,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "menunjuk",
+                  "start": 39.038,
+                  "end": 39.374,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "tangki",
+                  "start": 39.374,
+                  "end": 39.582,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "semprot",
+                  "start": 39.582,
+                  "end": 39.86,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "sambil",
+                  "start": 39.86,
+                  "end": 40.114,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "menggeleng",
+                  "start": 40.114,
+                  "end": 40.658,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "Obat",
+                  "start": 40.901,
+                  "end": 41.179,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "hama",
+                  "start": 41.179,
+                  "end": 41.376,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "bisa",
+                  "start": 41.376,
+                  "end": 41.573,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "membunuh",
+                  "start": 41.573,
+                  "end": 41.839,
+                  "sceneIdx": 7
+                },
+                {
+                  "word": "ikan",
+                  "start": 41.839,
+                  "end": 42.279,
+                  "sceneIdx": 7
+                }
+              ]
+            }
+          ],
+          "words": [
+            {
+              "word": "Dia",
+              "start": 0.098,
+              "end": 0.318,
+              "sceneIdx": 0
+            },
+            {
+              "word": "memanen",
+              "start": 0.318,
+              "end": 0.677,
+              "sceneIdx": 0
+            },
+            {
+              "word": "ikan",
+              "start": 0.677,
+              "end": 0.885,
+              "sceneIdx": 0
+            },
+            {
+              "word": "langsung",
+              "start": 0.885,
+              "end": 1.221,
+              "sceneIdx": 0
+            },
+            {
+              "word": "dari",
+              "start": 1.221,
+              "end": 1.36,
+              "sceneIdx": 0
+            },
+            {
+              "word": "tengah",
+              "start": 1.36,
+              "end": 1.556,
+              "sceneIdx": 0
+            },
+            {
+              "word": "sawahnya",
+              "start": 1.556,
+              "end": 2.181,
+              "sceneIdx": 0
+            },
+            {
+              "word": "Jadi",
+              "start": 2.669,
+              "end": 2.923,
+              "sceneIdx": 1
+            },
+            {
+              "word": "begini",
+              "start": 2.923,
+              "end": 3.479,
+              "sceneIdx": 1
+            },
+            {
+              "word": "tiga",
+              "start": 3.745,
+              "end": 3.965,
+              "sceneIdx": 1
+            },
+            {
+              "word": "bulan",
+              "start": 3.965,
+              "end": 4.173,
+              "sceneIdx": 1
+            },
+            {
+              "word": "lalu",
+              "start": 4.174,
+              "end": 4.37,
+              "sceneIdx": 1
+            },
+            {
+              "word": "waktu",
+              "start": 4.37,
+              "end": 4.602,
+              "sceneIdx": 1
+            },
+            {
+              "word": "padinya",
+              "start": 4.602,
+              "end": 4.949,
+              "sceneIdx": 1
+            },
+            {
+              "word": "baru",
+              "start": 4.949,
+              "end": 5.111,
+              "sceneIdx": 1
+            },
+            {
+              "word": "seminggu",
+              "start": 5.111,
+              "end": 5.4,
+              "sceneIdx": 1
+            },
+            {
+              "word": "ditanam",
+              "start": 5.4,
+              "end": 5.944,
+              "sceneIdx": 1
+            },
+            {
+              "word": "dia",
+              "start": 6.199,
+              "end": 6.384,
+              "sceneIdx": 1
+            },
+            {
+              "word": "melepas",
+              "start": 6.384,
+              "end": 6.685,
+              "sceneIdx": 1
+            },
+            {
+              "word": "seember",
+              "start": 6.685,
+              "end": 6.94,
+              "sceneIdx": 1
+            },
+            {
+              "word": "anak",
+              "start": 6.94,
+              "end": 7.194,
+              "sceneIdx": 1
+            },
+            {
+              "word": "ikan",
+              "start": 7.194,
+              "end": 7.414,
+              "sceneIdx": 1
+            },
+            {
+              "word": "ke",
+              "start": 7.414,
+              "end": 7.472,
+              "sceneIdx": 1
+            },
+            {
+              "word": "sawah",
+              "start": 7.472,
+              "end": 7.97,
+              "sceneIdx": 1
+            },
+            {
+              "word": "Juragan",
+              "start": 8.448,
+              "end": 8.865,
+              "sceneIdx": 2
+            },
+            {
+              "word": "Darto",
+              "start": 8.865,
+              "end": 9.119,
+              "sceneIdx": 2
+            },
+            {
+              "word": "langsung",
+              "start": 9.119,
+              "end": 9.409,
+              "sceneIdx": 2
+            },
+            {
+              "word": "nyinyir",
+              "start": 9.409,
+              "end": 9.883,
+              "sceneIdx": 2
+            },
+            {
+              "word": "Sawah",
+              "start": 10.115,
+              "end": 10.427,
+              "sceneIdx": 2
+            },
+            {
+              "word": "kok",
+              "start": 10.427,
+              "end": 10.543,
+              "sceneIdx": 2
+            },
+            {
+              "word": "dijadikan",
+              "start": 10.543,
+              "end": 10.971,
+              "sceneIdx": 2
+            },
+            {
+              "word": "kolam",
+              "start": 10.971,
+              "end": 11.388,
+              "sceneIdx": 2
+            },
+            {
+              "word": "Nanti",
+              "start": 12.161,
+              "end": 12.531,
+              "sceneIdx": 2
+            },
+            {
+              "word": "padimu",
+              "start": 12.531,
+              "end": 12.82,
+              "sceneIdx": 2
+            },
+            {
+              "word": "habis",
+              "start": 12.82,
+              "end": 13.168,
+              "sceneIdx": 2
+            },
+            {
+              "word": "dimakan",
+              "start": 13.168,
+              "end": 13.468,
+              "sceneIdx": 2
+            },
+            {
+              "word": "ikan",
+              "start": 13.469,
+              "end": 13.931,
+              "sceneIdx": 2
+            },
+            {
+              "word": "Sawah",
+              "start": 14.409,
+              "end": 14.722,
+              "sceneIdx": 3
+            },
+            {
+              "word": "Juragan",
+              "start": 14.722,
+              "end": 15.08,
+              "sceneIdx": 3
+            },
+            {
+              "word": "Darto",
+              "start": 15.08,
+              "end": 15.393,
+              "sceneIdx": 3
+            },
+            {
+              "word": "tanpa",
+              "start": 15.393,
+              "end": 15.648,
+              "sceneIdx": 3
+            },
+            {
+              "word": "ikan",
+              "start": 15.648,
+              "end": 16.122,
+              "sceneIdx": 3
+            },
+            {
+              "word": "Tiap",
+              "start": 16.894,
+              "end": 17.114,
+              "sceneIdx": 3
+            },
+            {
+              "word": "minggu",
+              "start": 17.114,
+              "end": 17.334,
+              "sceneIdx": 3
+            },
+            {
+              "word": "buruhnya",
+              "start": 17.334,
+              "end": 17.739,
+              "sceneIdx": 3
+            },
+            {
+              "word": "menyemprot",
+              "start": 17.739,
+              "end": 18.098,
+              "sceneIdx": 3
+            },
+            {
+              "word": "obat",
+              "start": 18.098,
+              "end": 18.329,
+              "sceneIdx": 3
+            },
+            {
+              "word": "hama",
+              "start": 18.329,
+              "end": 18.665,
+              "sceneIdx": 3
+            },
+            {
+              "word": "dan",
+              "start": 18.665,
+              "end": 18.827,
+              "sceneIdx": 3
+            },
+            {
+              "word": "mencabuti",
+              "start": 18.827,
+              "end": 19.278,
+              "sceneIdx": 3
+            },
+            {
+              "word": "rumput",
+              "start": 19.278,
+              "end": 19.764,
+              "sceneIdx": 3
+            },
+            {
+              "word": "Di",
+              "start": 20.242,
+              "end": 20.381,
+              "sceneIdx": 4
+            },
+            {
+              "word": "sawah",
+              "start": 20.381,
+              "end": 20.636,
+              "sceneIdx": 4
+            },
+            {
+              "word": "dia",
+              "start": 20.636,
+              "end": 21.087,
+              "sceneIdx": 4
+            },
+            {
+              "word": "ikan",
+              "start": 21.33,
+              "end": 21.573,
+              "sceneIdx": 4
+            },
+            {
+              "word": "menyenggol",
+              "start": 21.573,
+              "end": 21.955,
+              "sceneIdx": 4
+            },
+            {
+              "word": "batang",
+              "start": 21.955,
+              "end": 22.244,
+              "sceneIdx": 4
+            },
+            {
+              "word": "padi",
+              "start": 22.244,
+              "end": 22.696,
+              "sceneIdx": 4
+            },
+            {
+              "word": "Serangga",
+              "start": 23.468,
+              "end": 23.861,
+              "sceneIdx": 4
+            },
+            {
+              "word": "hama",
+              "start": 23.861,
+              "end": 24.035,
+              "sceneIdx": 4
+            },
+            {
+              "word": "jatuh",
+              "start": 24.035,
+              "end": 24.324,
+              "sceneIdx": 4
+            },
+            {
+              "word": "ke",
+              "start": 24.324,
+              "end": 24.382,
+              "sceneIdx": 4
+            },
+            {
+              "word": "air",
+              "start": 24.382,
+              "end": 24.602,
+              "sceneIdx": 4
+            },
+            {
+              "word": "lalu",
+              "start": 24.602,
+              "end": 24.891,
+              "sceneIdx": 4
+            },
+            {
+              "word": "langsung",
+              "start": 24.891,
+              "end": 25.204,
+              "sceneIdx": 4
+            },
+            {
+              "word": "dimakan",
+              "start": 25.204,
+              "end": 25.47,
+              "sceneIdx": 4
+            },
+            {
+              "word": "ikan",
+              "start": 25.47,
+              "end": 25.91,
+              "sceneIdx": 4
+            },
+            {
+              "word": "Hasil",
+              "start": 26.388,
+              "end": 26.712,
+              "sceneIdx": 5
+            },
+            {
+              "word": "panen",
+              "start": 26.712,
+              "end": 26.967,
+              "sceneIdx": 5
+            },
+            {
+              "word": "padinya",
+              "start": 26.967,
+              "end": 27.291,
+              "sceneIdx": 5
+            },
+            {
+              "word": "sama",
+              "start": 27.291,
+              "end": 27.499,
+              "sceneIdx": 5
+            },
+            {
+              "word": "melimpah",
+              "start": 27.499,
+              "end": 28.09,
+              "sceneIdx": 5
+            },
+            {
+              "word": "tapi",
+              "start": 28.333,
+              "end": 28.541,
+              "sceneIdx": 5
+            },
+            {
+              "word": "obat",
+              "start": 28.541,
+              "end": 28.761,
+              "sceneIdx": 5
+            },
+            {
+              "word": "hamanya",
+              "start": 28.761,
+              "end": 29.096,
+              "sceneIdx": 5
+            },
+            {
+              "word": "berkurang",
+              "start": 29.097,
+              "end": 29.444,
+              "sceneIdx": 5
+            },
+            {
+              "word": "dua",
+              "start": 29.444,
+              "end": 29.571,
+              "sceneIdx": 5
+            },
+            {
+              "word": "pertiga",
+              "start": 29.571,
+              "end": 30.127,
+              "sceneIdx": 5
+            },
+            {
+              "word": "Sudah",
+              "start": 30.898,
+              "end": 31.188,
+              "sceneIdx": 5
+            },
+            {
+              "word": "dipakai",
+              "start": 31.188,
+              "end": 31.558,
+              "sceneIdx": 5
+            },
+            {
+              "word": "lebih",
+              "start": 31.558,
+              "end": 31.836,
+              "sceneIdx": 5
+            },
+            {
+              "word": "dari",
+              "start": 31.836,
+              "end": 32.009,
+              "sceneIdx": 5
+            },
+            {
+              "word": "seribu",
+              "start": 32.009,
+              "end": 32.276,
+              "sceneIdx": 5
+            },
+            {
+              "word": "tahun",
+              "start": 32.276,
+              "end": 32.785,
+              "sceneIdx": 5
+            },
+            {
+              "word": "Musim",
+              "start": 33.273,
+              "end": 33.516,
+              "sceneIdx": 6
+            },
+            {
+              "word": "berikutnya",
+              "start": 33.516,
+              "end": 34.129,
+              "sceneIdx": 6
+            },
+            {
+              "word": "Juragan",
+              "start": 34.407,
+              "end": 34.812,
+              "sceneIdx": 6
+            },
+            {
+              "word": "Darto",
+              "start": 34.812,
+              "end": 35.067,
+              "sceneIdx": 6
+            },
+            {
+              "word": "datang",
+              "start": 35.067,
+              "end": 35.356,
+              "sceneIdx": 6
+            },
+            {
+              "word": "membawa",
+              "start": 35.356,
+              "end": 35.634,
+              "sceneIdx": 6
+            },
+            {
+              "word": "ember",
+              "start": 35.634,
+              "end": 35.831,
+              "sceneIdx": 6
+            },
+            {
+              "word": "merah",
+              "start": 35.831,
+              "end": 36.143,
+              "sceneIdx": 6
+            },
+            {
+              "word": "untuk",
+              "start": 36.143,
+              "end": 36.386,
+              "sceneIdx": 6
+            },
+            {
+              "word": "minta",
+              "start": 36.386,
+              "end": 36.618,
+              "sceneIdx": 6
+            },
+            {
+              "word": "anak",
+              "start": 36.618,
+              "end": 36.815,
+              "sceneIdx": 6
+            },
+            {
+              "word": "ikan",
+              "start": 36.815,
+              "end": 37.277,
+              "sceneIdx": 6
+            },
+            {
+              "word": "Dia",
+              "start": 37.765,
+              "end": 37.938,
+              "sceneIdx": 7
+            },
+            {
+              "word": "memberinya",
+              "start": 37.938,
+              "end": 38.54,
+              "sceneIdx": 7
+            },
+            {
+              "word": "lalu",
+              "start": 38.795,
+              "end": 39.038,
+              "sceneIdx": 7
+            },
+            {
+              "word": "menunjuk",
+              "start": 39.038,
+              "end": 39.374,
+              "sceneIdx": 7
+            },
+            {
+              "word": "tangki",
+              "start": 39.374,
+              "end": 39.582,
+              "sceneIdx": 7
+            },
+            {
+              "word": "semprot",
+              "start": 39.582,
+              "end": 39.86,
+              "sceneIdx": 7
+            },
+            {
+              "word": "sambil",
+              "start": 39.86,
+              "end": 40.114,
+              "sceneIdx": 7
+            },
+            {
+              "word": "menggeleng",
+              "start": 40.114,
+              "end": 40.658,
+              "sceneIdx": 7
+            },
+            {
+              "word": "Obat",
+              "start": 40.901,
+              "end": 41.179,
+              "sceneIdx": 7
+            },
+            {
+              "word": "hama",
+              "start": 41.179,
+              "end": 41.376,
+              "sceneIdx": 7
+            },
+            {
+              "word": "bisa",
+              "start": 41.376,
+              "end": 41.573,
+              "sceneIdx": 7
+            },
+            {
+              "word": "membunuh",
+              "start": 41.573,
+              "end": 41.839,
+              "sceneIdx": 7
+            },
+            {
+              "word": "ikan",
+              "start": 41.839,
+              "end": 42.279,
+              "sceneIdx": 7
+            }
+          ]
+        },
+        "generatedAt": "2026-11-25T03:23:04.323Z"
+      }
+    },
+    {
+      "id": "anim-auto-beton-romawi-self-healing",
+      "title": "Kenapa Dermaga Romawi 2.000 Tahun Makin Keras Saat Terkena Air Laut?",
+      "category": "animasi",
+      "divisionId": "divisi-animasi-ai",
+      "ownerId": "tiara",
+      "brandId": "aicraft",
+      "platform": "YouTube Shorts + Reels + TikTok",
+      "format": "Animasi 3D CGI 9:16 (Sejarah & Rekayasa Sains)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "fromAutopilot": true,
+      "viralScore": 96,
+      "topicArea": "Sejarah & Rekayasa Sains",
+      "scheduledDate": "2026-11-27",
+      "scheduledTime": "19:00 WIB",
+      "summary": "Fakta sains nyata (riset MIT 2023): beton modern retak dalam 50 tahun, sedangkan pelabuhan Romawi kuno justru menyembuhkan retakannya sendiri saat terkena air laut.",
+      "animationPack": {
+        "duration": "58 detik (9:16 3D CGI)",
+        "aspectRatio": "9:16",
+        "styleBible": "Upgraded 3D Matte Diorama CGI: ombak laut Mediterania dinamis, dermaga travertine Romawi kokoh vs pilar beton modern keropos, dan simulasi makro kristal kalsit tumbuh menutup retakan.",
+        "characters": [
+          "Arka (Insinyur Muda): Figur 3D helm proyek kuning & baju teal.",
+          "Pak Mandor (Skeptis): Figur 3D rompi oranye berkumis tebal."
+        ],
+        "scenes": [
+          {
+            "no": "01",
+            "time": "00:00-00:09",
+            "shot": "Dermaga Romawi kuno berdiri kokoh diterjang ombak biru sementara pilar beton modern di sebelahnya mulai keropos.",
+            "imagePrompt": "Stylized 3D diorama 9:16, solid Roman travertine harbor pier beside crumbling modern concrete pillar in turquoise waves",
+            "videoPrompt": "Smooth tracking dolly over dynamic ocean waves",
+            "vo": "Beton modern hancur dalam lima puluh tahun kena air laut. Tapi dermaga Romawi ini sudah dua ribu tahun dan justru makin keras!",
+            "sfx": "Deburan ombak + whoosh lembut"
+          },
+          {
+            "no": "02",
+            "time": "00:09-00:20",
+            "shot": "Pak Mandor menunjuk bintik putih pada potongan beton Romawi sambil menggeleng skeptis.",
+            "imagePrompt": "Stylized 3D closeup 9:16, clay foreman inspecting white lime clasts inside ancient concrete",
+            "videoPrompt": "Foreman shakes head skeptically",
+            "vo": "Dulu para ahli mengira bintik putih di dalam beton Romawi itu cuma kesalahan tukang yang malas mengaduk.",
+            "sfx": "Ketukan batu ringan"
+          },
+          {
+            "no": "03",
+            "time": "00:20-00:36",
+            "shot": "Kamera menyelam masuk ke celah retakan mikro: air laut menyentuh kapur tohor lalu kristal kalsium langsung tumbuh menambal retakan!",
+            "imagePrompt": "Macro 3D cutaway 9:16 inside concrete fissure, glowing seawater touching white lime clast growing cyan calcite crystals sealing the crack",
+            "videoPrompt": "Crystals smoothly grow across fissure until sealed",
+            "vo": "Peneliti MIT 2023 membuktikan: tukang Romawi mencampur kapur tohor panas! Begitu retakan muncul dan air laut masuk, kristal kalsium langsung tumbuh menambal retakannya sendiri!",
+            "sfx": "Chime kristal tumbuh"
+          },
+          {
+            "no": "04",
+            "time": "00:36-00:58",
+            "shot": "Pak Mandor tersenyum kagum sambil mencatat resep kapur panas bersama Arka di dermaga senja.",
+            "imagePrompt": "Stylized 3D diorama 9:16, happy foreman and engineer smiling at sunny Roman harbor",
+            "videoPrompt": "Warm golden pull-back over timeless pier",
+            "vo": "Teknologi penyembuh diri berusia dua ribu tahun ini kini ditiru lagi untuk konstruksi masa depan. Keren banget kan?",
+            "sfx": "Musik hangat penutup"
+          }
+        ]
+      },
+      "script": {
+        "hook": "Beton modern hancur dalam 50 tahun kena air laut. Tapi dermaga Romawi ini sudah 2.000 tahun dan justru makin keras!",
+        "body": "Riset MIT 2023 menemukan butiran putih \"lime clasts\" (kapur tohor) yang dimasak pada suhu tinggi membuat retakan beton Romawi otomatis menambal diri saat air laut masuk.",
+        "cta": "Kira-kira teknologi kuno mana lagi yang diam-diam lebih pintar dari zaman sekarang? Tulis di komentar!"
+      },
+      "captions": {
+        "igTiktok": "Beton modern retak dalam 50 tahun kena air laut — tapi dermaga Romawi kuno sudah 2.000 tahun dan justru makin keras!\n\nRahasianya ada di kapur tohor (lime clasts) yang otomatis menambal retakan begitu tersentuh air laut (riset MIT 2023).\n\n#AICraftStudio #FaktaUnik #SainsPopuler #Animasi3D",
+        "xThread": "1/ Beton modern keropos kena air laut dalam 50 tahun. Dermaga Romawi kuno? Sudah 2.000 tahun dan makin keras 🧵"
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": null
+      },
+      "revisions": [],
+      "opuscarFilm": {
+        "engine": "lemo-opuscar",
+        "styleSlug": "iso-infographic",
+        "styleTitle": "Isometric Infographic — Style Prompt",
+        "engineFamily": "iso-infographic",
+        "filmDir": "D:\\ai-studio-hq\\divisi-animasi-ai\\films\\anim-auto-beton-romawi-self-healing-iso-infographic",
+        "videoUrl": "/videos/anim-auto-beton-romawi-self-healing-iso-infographic-1080x1920.mp4?v=1795578342438",
+        "posterUrl": "/videos/anim-auto-beton-romawi-self-healing-iso-infographic-poster.jpg?v=1795578342438",
+        "srtUrl": "/videos/anim-auto-beton-romawi-self-healing-iso-infographic.srt?v=1795578342438",
+        "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-auto-beton-romawi-self-healing-iso-infographic-1080x1920.mp4",
+        "resolution": "1080×1920 (9:16 • 24fps Deterministik)",
+        "sizeMB": 4.28,
+        "durationSec": 30.68,
+        "totalFrames": 736,
+        "foleyEvents": 15,
+        "voice": "id-ID-ArdiNeural",
+        "loudness": {
+          "integratedLUFS": -14,
+          "lraLU": 2.3,
+          "truePeakDB": -5
+        },
+        "renderedAt": "2026-11-25T03:45:42.439Z"
+      }
+    },
+    {
+      "id": "anim-pilot-01",
+      "title": "Pilot Ep.01 — 1 Detik Sebelum Server Diretas (Session Hijacking 3D 9:16)",
+      "category": "animasi",
+      "divisionId": "divisi-animasi-ai",
+      "ownerId": "tiara",
+      "brandId": "aicraft",
+      "platform": "YouTube Shorts + Reels + TikTok",
+      "format": "Animasi AI 9:16 (42 Detik, 6 Scene)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "scheduledDate": "2026-11-28",
+      "scheduledTime": "19:30 WIB",
+      "summary": "Episode pilot gabungan Cyber Security + Animasi AI 3D sinematik: memvisualisasikan pencurian token sesi di dalam terowongan data sebelum firewall bereaksi.",
+      "animationPack": {
+        "duration": "42 detik (9:16 Vertikal)",
+        "aspectRatio": "9:16",
+        "styleBible": "Stylized 3D architectural cyberpunk matte-clay meets volumetric glass refraction. Dominan obsidian slate (#0F1720), sinyal data emerald (#28C78E), alarm bahaya terracotta-crimson (#D95338). Tanpa gore, bersih & sinematik.",
+        "characters": [
+          "Kiro (Guardian Mascot): Ceramic-ivory robotic cat bertudung terakota & kacamata bulat tipis, penjaga gerbang data.",
+          "Shadow Proxy: Siluet transparan gelap berbentuk paket data retak berpendar merah muda-oranye."
+        ],
+        "scenes": [
+          {
+            "no": "01",
+            "time": "00:00–00:04",
+            "shot": "Extreme close-up mata kaca Kiro memantulkan baris kode login yang tiba-tiba berubah merah.",
+            "imagePrompt": "Stylized 3D matte clay render, vertical 9:16, close-up of ceramic robotic cat Kiro wearing round black glasses and muted terracotta hoodie inside a dark glass server loft, emerald light shifting abruptly to warning orange reflection on glasses, shallow depth of field, Octane editorial lighting",
+            "videoPrompt": "Slow dramatic push-in toward glowing lenses, floating light particles freeze mid-air as warning pulse sweeps across glass reflections, 24fps smooth cinematic",
+            "vo": "\"Password kamu 20 karakter. Tapi kenapa akun ini baru saja kebobolan dalam 1 detik?\"",
+            "sfx": "Sub-bass drop + glass chime reverse"
+          },
+          {
+            "no": "02",
+            "time": "00:04–00:12",
+            "shot": "Kamera menukik ke dalam pipa serat optik kaca; sebuah tiket emas bertuliskan SESSION meluncur tenang.",
+            "imagePrompt": "Stylized 3D cutaway inside translucent dark glass fiber tunnel, glowing golden-emerald geometric keycard floating forward cleanly, minimalist architectural lighting, vertical 9:16, crisp matte textures",
+            "videoPrompt": "Smooth tracking shot gliding alongside the glowing session keycard gliding effortlessly through emerald light rings",
+            "vo": "\"Saat kamu login, server memberimu tiket rahasia bernama Session Cookie.\"",
+            "sfx": "Warm crystalline hum + soft electronic whoosh"
+          },
+          {
+            "no": "03",
+            "time": "00:12–00:21",
+            "shot": "Dari bayangan ekstensi browser retak, Shadow Proxy menyambar salinan tiket emas itu secara senyap.",
+            "imagePrompt": "Stylized 3D scene, smoky obsidian translucent shadow figure reaching from a cracked browser window shard to clone a glowing golden-emerald keycard, stark terracotta rim light, dramatic tension, vertical 9:16",
+            "videoPrompt": "Subtle slow-motion duplication ripple as shadow hand splits the glowing keycard into two identical copies without triggering alarms",
+            "vo": "\"Penyerang tidak menebak password-mu. Mereka cukup menyalin tiket itu lewat ekstensi palsu atau celah XSS.\"",
+            "sfx": "Digital glitch snap + faint heartbeat pulse"
+          },
+          {
+            "no": "04",
+            "time": "00:21–00:31",
+            "shot": "Kiro mengaktifkan 3 perisai kaca geometris berlabel simbol kunci: HttpOnly, Secure, HSTS.",
+            "imagePrompt": "Stylized 3D ceramic cat mascot Kiro in terracotta hoodie projecting three clean interlocking translucent emerald hexagonal glass shields inside obsidian SOC room, architectural clean composition, vertical 9:16",
+            "videoPrompt": "Kiro raises hand smoothly, three translucent glass shields unfold sequentially with crisp geometric light refraction, blocking the red shadow ripple",
+            "vo": "\"Solusinya? Kunci cookie dengan HttpOnly, paksa HSTS, dan rotasi token otomatis tiap sesi sensitif.\"",
+            "sfx": "Crisp glass lock clicks x3 + reassuring warm chord"
+          },
+          {
+            "no": "05",
+            "time": "00:31–00:38",
+            "shot": "Shadow Proxy terpental hancur menjadi piksel debu halus; layar SOC kembali hijau tenang.",
+            "imagePrompt": "Dark glass Cyber SOC command desk returning to calm emerald equilibrium, dissolving red geometric shards drifting upward safely, Kiro nodding calmly, vertical 9:16",
+            "videoPrompt": "Gentle pull-back shot as red interference dissolves into calm floating emerald dust, lighting settles evenly",
+            "vo": "\"Tiket curian langsung hangus, aksesmu tetap aman.\"",
+            "sfx": "Soft power-down shimmer"
+          },
+          {
+            "no": "06",
+            "time": "00:38–00:42",
+            "shot": "Loop cut: Kiro menatap kamera sambil mengetuk ringan kacamata, menyambung mulus kembali ke frame 01.",
+            "imagePrompt": "Stylized 3D portrait of Kiro in warm terracotta hoodie tapping round glasses knowingly inside sunlit-meets-dark-glass studio, clean negative space below for captions, vertical 9:16",
+            "videoPrompt": "Gentle confident head tilt and subtle glass tap transitioning cleanly into emerald reflection loop",
+            "vo": "\"Sudah cek security header web kamu hari ini? Karena hanya butuh...\" (loop ke 00:00)",
+            "sfx": "Clean minimalist tick leading seamlessly to start"
+          }
+        ]
+      },
+      "script": {
+        "hook": "Password kamu 20 karakter. Tapi kenapa akun ini baru saja kebobolan dalam 1 detik?",
+        "body": "Visualisasi 3D sinematik perjalanan Session Cookie dari login normal hingga disalin diam-diam oleh ekstensi berbahaya, lalu ditangkal oleh Kiro dengan HttpOnly + HSTS + Rotasi Token.",
+        "cta": "Cek security header website kamu gratis di link bio + ikuti episode Cyber-Story berikutnya."
+      },
+      "captions": {
+        "igTiktok": "Pernah kepikiran kayak apa bentuk serangan Session Hijacking kalau dilihat dari dalam server?\n\nIni Episode Pilot #01 dari AI Craft Studio x CyberByte ID.\n\nTulis topik cyber security apa lagi yang pengen kami visualisasikan di Episode #02!\n\n#AnimasiAI #CyberStory #CyberByteID #AICraftStudio",
+        "xThread": "Pilot Ep.01 Animasi AI (9:16, 42s): \"1 Detik Sebelum Server Diretas\"\n\nStoryboard 6 scene + prompt Flux/Veo/Kling konsisten sudah siap produksi."
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": null
+      },
+      "revisions": []
+    },
+    {
+      "id": "biz-lynk-01",
+      "title": "Kit Prompt & Storyboard Animasi AI Sinematik (30 Template — Lynk.id Rp59k / Gumroad $9)",
+      "category": "cuan",
+      "divisionId": "divisi-produk-digital",
+      "ownerId": "ayu",
+      "brandId": "aicraft",
+      "platform": "Lynk.id + Gumroad",
+      "format": "Produk Digital (Tripwire → Core)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "scheduledDate": "2026-11-29",
+      "scheduledTime": "12:00 WIB",
+      "summary": "Paket produk digital siap jual berisi 30 template prompt karakter konsisten, lembar storyboard 9:16 (Veo/Kling/Flux), dan panduan cue SFX untuk kreator Indonesia & global.",
+      "businessSpec": {
+        "channel": "Lynk.id (ID) & Gumroad (Global)",
+        "pricing": "Rp59.000 (Promo Early Bird Rp49.000) / $9 USD",
+        "targetMargin": "95% bersih (digital delivery otomatis)",
+        "valueLadder": "Gratis: Carousel 3 Lapis Konsistensi → Tripwire Rp59k: Kit 30 Template Prompt → Upsell Rp149k: Mini-Workshop + Notion Production OS",
+        "salesCopy": {
+          "headline": "Bikin Animasi AI 9:16 yang Wajah Karakternya Konsisten dari Scene 1 sampai 10 — Tanpa Buang Kredit Uji Coba",
+          "painPoints": [
+            "Kredit Veo / Kling / Runway habis duluan gara-gara prompt acak dan karakter berubah-ubah.",
+            "Bingung menyusun alur 40 detik yang menahan penonton lewat 3 detik pertama.",
+            "Ingin jual jasa video explainer AI ke UMKM tapi belum punya SOP storyboard yang rapi."
+          ],
+          "deliverables": [
+            "30 Blueprint Prompt Terstruktur (Character Anchor + Scene Motion + Lighting Lock)",
+            "5 Template Character Bible siap duplikasi (Tech, Edukasi, Produk UMKM, Storytelling, Maskot)",
+            "Template Storyboard 9:16 (Notion & PDF Cetak) + Daftar 25 Cue SFX Gratis Bebas Royalti",
+            "Bonus: Contoh Paket Produksi Lengkap Pilot Ep.01 Cyber-Story"
+          ]
+        }
+      },
+      "script": {
+        "hook": "Hemat puluhan ribu kredit generasi AI dengan 30 blueprint prompt karakter konsisten siap pakai.",
+        "body": "Dirancang langsung dari workflow produksi harian AI Craft Studio. Tinggal isi blok karakter & aksi, langsung siap tempel ke Flux, Midjourney, Veo, atau Kling.",
+        "cta": "Checkout instan di Lynk.id (QRIS/GoPay/VA) — akses selamanya + update template gratis."
+      },
+      "revisions": []
+    },
+    {
+      "id": "biz-freelance-01",
+      "title": "Proposal & 3-Step Outreach: Jasa Audit Security Header & Hardening Web UMKM/Klinik (Rp2,5jt)",
+      "category": "cuan",
+      "divisionId": "divisi-freelance-outreach",
+      "ownerId": "arif",
+      "brandId": "cyberbyte",
+      "platform": "WhatsApp Bisnis + LinkedIn + Email",
+      "format": "Proposal & Skrip Outreach Personal",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "scheduledDate": "2026-11-27",
+      "scheduledTime": "10:00 WIB",
+      "summary": "Penawaran jasa freelance white-hat dengan pendekatan value-first: kirim ringkasan skor header publik (tanpa intrusion) lalu tawarkan paket hardening 3 hari selesai.",
+      "businessSpec": {
+        "channel": "Direct Outreach (Klinik Gigi, Travel, Agency Kreatif, Toko Online Lokal)",
+        "pricing": "Starter Rp1.500.000 | Growth Hardening Rp2.500.000 | Monthly Watch Rp750.000/bln",
+        "targetMargin": "85% (pengerjaan 2–3 hari di sela jam kuliah)",
+        "outreachSteps": [
+          "Step 1 (Pembuka Santun — maks 4 kalimat): \"Halo Kak [Nama], saya Rifqy (mahasiswa Informatika fokus keamanan web). Kemarin sempat buka website [domain] dan melihat konfigurasi security header-nya (CSP & HSTS) belum aktif sehingga rawan klik-jacking/peringatan browser. Saya sudah buatkan ringkasan 1 halaman gratis berisi skor & cara perbaikannya — boleh saya kirimkan ke sini?\"",
+          "Step 2 (Kirim Mini-Report PDF): Berisi skor A–F dari Header Checker Kirana + 3 prioritas perbaikan paling berdampak untuk kepercayaan pelanggan.",
+          "Step 3 (Follow-up H+3): \"Halo Kak [Nama], izin follow-up singkat untuk ringkasan keamanan web kemarin. Kalau tim internal sedang padat, saya bisa bantu pasangkan hardening + uji ulang sampai skor A dalam 3 hari kerja tanpa mengganggu website aktif.\""
+        ],
+        "pricingTiers": [
+          {
+            "name": "Starter Quick Fix",
+            "price": "Rp1.500.000",
+            "scope": "Konfigurasi 6 HTTP Security Headers, SSL/HSTS ketat, & verifikasi ulang skor A."
+          },
+          {
+            "name": "Growth Web Hardening",
+            "price": "Rp2.500.000",
+            "scope": "Semua di Starter + Audit OWASP Top 10 dasar (berizin), sanitasi form/login, proteksi cookie, & laporan eksekutif PDF."
+          },
+          {
+            "name": "Retainer Security Watch",
+            "price": "Rp750.000 / bln",
+            "scope": "Pemantauan rutin bulanan, cek kebocoran dependensi & digest perbaikan cepat."
+          }
+        ]
+      },
+      "script": {
+        "hook": "Outreach tanpa hard-selling: beri bukti skor header gratis dulu baru tawarkan jasa perbaikan.",
+        "body": "Menggabungkan micro-tool buatan Kirana + template audit Fajar sehingga UMKM langsung melihat nilai konkret dalam 2 menit pertama.",
+        "cta": "Approve draf ini untuk mulai dikirim ke 5 prospek prioritas minggu ini."
+      },
+      "revisions": []
+    },
+    {
+      "id": "biz-saas-01",
+      "title": "MVP Web Security Header & Quick Exposure Checker (Micro-Tool Lead Magnet)",
+      "category": "cuan",
+      "divisionId": "divisi-engineering",
+      "ownerId": "kirana",
+      "brandId": "personal",
+      "platform": "Web App (Lead Magnet Gratis)",
+      "format": "Micro-SaaS Utility + CTA Audit",
+      "status": "jalan",
+      "priority": "P1",
+      "scheduledDate": "2026-11-30",
+      "scheduledTime": "16:00 WIB",
+      "summary": "Tool web gratis milik AI Studio HQ untuk mengecek CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, dan Permissions-Policy secara aman anti-SSRF.",
+      "businessSpec": {
+        "channel": "Landing Page + Link Bio CyberByte ID & Personal Rifqy",
+        "pricing": "Gratis (Lead Magnet → Konversi ke Checklist Rp79k atau Jasa Hardening Rp2,5jt)",
+        "targetMargin": "Akuisisi lead organik Rp0 biaya iklan",
+        "engineeringNotes": [
+          "Validasi DNS & pemblokiran IP privat (127.0.0.0/8, 10.0.0.0/8, 169.254.169.254, ::1) untuk mencegah SSRF.",
+          "Output skor huruf A–F lengkap dengan potongan konfigurasi Nginx, Apache, Cloudflare, dan Next.js.",
+          "Salsa (QA) sudah menyiapkan 14 test case edge-case termasuk redirect loop & timeout."
+        ]
+      },
+      "script": {
+        "hook": "Input domain, dapat skor keamanan header A–F dalam 5 detik.",
+        "body": "Menjadi mesin penghasil prospek otomatis untuk Divisi Produk Digital (Ayu) dan Divisi Freelance (Arif).",
+        "cta": "Pantau progres Kirana & Salsa atau kirim tugas lanjutan via agy --agent coder."
+      },
+      "revisions": []
+    },
+    {
+      "id": "soc-audit-01",
+      "title": "Template Laporan Audit Keamanan Web OWASP Top 10 & Hardening UMKM (White-Hat Berizin)",
+      "category": "cyber",
+      "divisionId": "divisi-cyber-security",
+      "ownerId": "fajar",
+      "brandId": "cyberbyte",
+      "platform": "Deliverable Klien & Produk Digital",
+      "format": "Laporan Audit AppSec (PDF/MD)",
+      "status": "butuh-lu",
+      "priority": "P1",
+      "scheduledDate": "2026-11-26",
+      "scheduledTime": "14:00 WIB",
+      "summary": "Standar dokumen audit white-hat profesional untuk klien UMKM/startup — memetakan temuan OWASP Top 10 ke dampak bisnis dan skrip perbaikan siap salin.",
+      "cyberReport": {
+        "scope": "Pengujian White-Hat Berizin (Authorized Scope Only — Web App & HTTP Layer)",
+        "compliance": "OWASP Top 10:2021 + OWASP ASVS Level 1",
+        "findings": [
+          {
+            "id": "SEC-01",
+            "severity": "Tinggi",
+            "title": "Missing Content-Security-Policy & Strict-Transport-Security",
+            "impact": "Memperbesar permukaan serangan XSS & downgrade HTTPS di jaringan publik.",
+            "fix": "Pasang header CSP non-unsafe-inline + HSTS max-age=31536000; includeSubDomains."
+          },
+          {
+            "id": "SEC-02",
+            "severity": "Tinggi",
+            "title": "Session Cookie Tanpa Atribut HttpOnly & SameSite",
+            "impact": "Token sesi dapat dibaca skrip lintas situs (session hijacking).",
+            "fix": "Aktifkan HttpOnly, Secure, dan SameSite=Lax/Strict di middleware autentikasi."
+          },
+          {
+            "id": "SEC-03",
+            "severity": "Sedang",
+            "title": "Tidak Ada Rate Limiting pada Endpoint Login & Reset Password",
+            "impact": "Memungkinkan brute-force kredensial atau spam OTP.",
+            "fix": "Terapkan sliding-window rate limit (maks 5 percobaan/menit per IP + lockout bertahap)."
+          },
+          {
+            "id": "SEC-04",
+            "severity": "Rendah",
+            "title": "Kebocoran Versi Server di Header X-Powered-By / Server",
+            "impact": "Memudahkan tahap pengintaian (fingerprinting) oleh pihak tidak berwenang.",
+            "fix": "Nonaktifkan header X-Powered-By dan samarkan banner versi web server."
+          }
+        ],
+        "contentHandoff": "Temuan SEC-02 langsung disinkronkan menjadi materi Carousel CyberByte ID & Episode Pilot Animasi AI!"
+      },
+      "script": {
+        "hook": "Laporan audit keamanan yang dipahami pemilik bisnis sekaligus langsung bisa dieksekusi developer.",
+        "body": "Dilengkapi tabel risiko, bukti reproduksi non-destruktif, dan potongan konfigurasi hardening siap pakai.",
+        "cta": "Approve template ini agar siap dipakai Arif untuk klien perdana & dikemas Ayu ke Lynk.id."
+      },
+      "revisions": []
+    },
+    {
+      "id": "soc-cve-01",
+      "title": "Weekly CVE & Threat Intel Digest — Session Token Leakage, SSRF Webhook & Supply-Chain npm",
+      "category": "cyber",
+      "divisionId": "divisi-cyber-security",
+      "ownerId": "dimas",
+      "brandId": "cyberbyte",
+      "platform": "Internal SOC + Handoff Konten",
+      "format": "Threat Intel Briefing Mingguan",
+      "status": "butuh-lu",
+      "priority": "P2",
+      "scheduledDate": "2026-11-25",
+      "scheduledTime": "17:00 WIB",
+      "summary": "Ringkasan 3 pola kerentanan web & ekosistem JS paling relevan minggu ini beserta langkah mitigasi cepat dan sudut cerita untuk Divisi Animasi AI.",
+      "cyberReport": {
+        "scope": "Pemantauan Advisory Publik (NVD / GHSA / Vendor Advisories)",
+        "compliance": "Defensive Blue-Team & AppSec Awareness",
+        "findings": [
+          {
+            "id": "INTEL-01",
+            "severity": "Tinggi",
+            "title": "Pola Kebocoran Token Sesi pada Proxy Cache Salah Konfigurasi",
+            "impact": "Response halaman terautentikasi ikut tersimpan di CDN/edge cache sehingga terbaca pengguna lain.",
+            "fix": "Pastikan seluruh route privat mengirim Cache-Control: private, no-store dan Vary: Cookie."
+          },
+          {
+            "id": "INTEL-02",
+            "severity": "Tinggi",
+            "title": "SSRF pada Fitur Preview URL & Webhook Tester",
+            "impact": "Server dapat diarahkan mengakses metadata cloud internal atau layanan localhost.",
+            "fix": "Validasi skema https saja, resolusi IP tujuan sebelum fetch, blokir rentang RFC1918 & link-local."
+          },
+          {
+            "id": "INTEL-03",
+            "severity": "Sedang",
+            "title": "Typosquatting Paket npm Berisi Skrip Postinstall Berbahaya",
+            "impact": "Mencuri file .env dan token lokal saat developer menjalankan npm install tanpa pemeriksaan.",
+            "fix": "Gunakan lockfile ketat, audit dependensi berkala, dan pertimbangkan --ignore-scripts pada proyek sensitif."
+          }
+        ],
+        "contentHandoff": "Sudut Ep.02 Animasi AI: \"Ketika CDN Salah Menyimpan Kunci Masuk — Kisah 1 Baris Header Cache-Control\"."
+      },
+      "script": {
+        "hook": "3 pola kerentanan web yang wajib diwaspadai developer & UMKM minggu ini.",
+        "body": "Dirangkum oleh Fajar & Dimas di Dark Glass Cyber SOC Pod; siap diteruskan jadi konten edukasi CyberByte ID.",
+        "cta": "Approve digest atau kirim langsung sudut ceritanya ke Tiara (Animasi AI)."
+      },
+      "revisions": []
+    },
+    {
+      "id": "socmed-cyberbyte-02",
+      "title": "Cek 6 Security Header Website UMKM dalam 30 Detik",
+      "category": "sosmed",
+      "divisionId": "divisi-content-growth",
+      "ownerId": "bima",
+      "brandId": "cyberbyte",
+      "platform": "Instagram + X",
+      "format": "Carousel 7 Slide (1080×1350)",
+      "status": "selesai",
+      "priority": "P2",
+      "scheduledDate": "2026-11-25",
+      "scheduledTime": "12:30 WIB",
+      "summary": "Panduan cepat membaca 6 HTTP security header utama (CSP, HSTS, X-Frame-Options, Referrer-Policy, Permissions-Policy, X-Content-Type-Options).",
+      "script": {
+        "hook": "Website sudah HTTPS gembok hijau? Ternyata belum tentu aman kalau 6 header ini masih kosong.",
+        "body": "Panduan ringkas 6 header HTTP paling penting untuk melindungi pengunjung website bisnis dari clickjacking dan injeksi skrip.",
+        "cta": "Simpan buat dicek bareng developer kamu sore ini."
+      },
+      "captions": {
+        "igTiktok": "Gembok hijau HTTPS cuma langkah pertama. Pastikan 6 HTTP Security Header ini juga terpasang rapi di server website bisnis kamu.\n\n#CyberByteID #WebHardening #SecurityHeaders",
+        "xThread": "HTTPS saja tidak cukup. Ini 6 HTTP Security Headers wajib di setiap website production 🧵"
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": null
+      },
+      "revisions": []
+    },
+    {
+      "id": "socmed-personal-02",
+      "title": "Eksperimen Jual Prompt Pack Pertama di Lynk.id: Transparansi Angka & Funnel",
+      "category": "sosmed",
+      "divisionId": "divisi-content-growth",
+      "ownerId": "bima",
+      "brandId": "personal",
+      "platform": "X + LinkedIn",
+      "format": "Case Study Post",
+      "status": "parkir",
+      "priority": "P3",
+      "scheduledDate": "2026-12-01",
+      "scheduledTime": "19:00 WIB",
+      "summary": "Diparkir menunggu data penjualan riil minggu pertama setelah Kit Prompt Animasi AI resmi diluncurkan Ayu.",
+      "script": {
+        "hook": "Hari ke-7 jualan produk digital pertama di Lynk.id — ini angka mentah tanpa bumbu.",
+        "body": "Akan diisi angka traffic aktual, rasio klik bio, dan evaluasi halaman penjualan setelah produk live 7 hari.",
+        "cta": "Diparkir sampai data aktual tersedia (no fake numbers)."
+      },
+      "captions": {
+        "igTiktok": "Menunggu data aktual 7 hari pasca-peluncuran.",
+        "xThread": "Diparkir sampai data aktual tersedia."
+      },
+      "carousel": {
+        "rendered": false,
+        "renderedAt": null,
+        "slides": [],
+        "designCritique": null
+      },
+      "revisions": []
+    }
+  ],
+  "calendar": [
+    {
+      "id": "cal-1",
+      "date": "2026-11-25",
+      "time": "12:30",
+      "brandId": "cyberbyte",
+      "platform": "Instagram",
+      "title": "Cek 6 Security Header Website UMKM",
+      "itemId": "socmed-cyberbyte-02",
+      "status": "terjadwal"
+    },
+    {
+      "id": "cal-2",
+      "date": "2026-11-25",
+      "time": "19:00",
+      "brandId": "cyberbyte",
+      "platform": "IG + TikTok",
+      "title": "1 Detik Sebelum Session Hijacking",
+      "itemId": "socmed-cyberbyte-01",
+      "status": "review"
+    },
+    {
+      "id": "cal-3",
+      "date": "2026-11-26",
+      "time": "18:30",
+      "brandId": "aicraft",
+      "platform": "IG + Reels",
+      "title": "Karakter Animasi AI Konsisten 10 Episode",
+      "itemId": "socmed-aicraft-01",
+      "status": "review"
+    },
+    {
+      "id": "cal-4",
+      "date": "2026-11-27",
+      "time": "20:00",
+      "brandId": "personal",
+      "platform": "X + LinkedIn",
+      "title": "Kantor 10 Agen AI Lokal di Drive D:",
+      "itemId": "socmed-personal-01",
+      "status": "draft"
+    },
+    {
+      "id": "cal-5",
+      "date": "2026-11-28",
+      "time": "19:30",
+      "brandId": "aicraft",
+      "platform": "YT Shorts",
+      "title": "Pilot Ep.01 — 1 Detik Sebelum Server Diretas",
+      "itemId": "anim-pilot-01",
+      "status": "review"
+    },
+    {
+      "id": "cal-6",
+      "date": "2026-11-29",
+      "time": "12:00",
+      "brandId": "aicraft",
+      "platform": "Lynk.id + IG",
+      "title": "Soft Launch Kit 30 Prompt Animasi AI",
+      "itemId": "biz-lynk-01",
+      "status": "draft"
+    },
+    {
+      "id": "cal-7",
+      "date": "2026-11-30",
+      "time": "16:00",
+      "brandId": "personal",
+      "platform": "X + IG",
+      "title": "Demo MVP Web Security Header Checker",
+      "itemId": "biz-saas-01",
+      "status": "draft"
+    },
+    {
+      "id": "cal-8",
+      "date": "2026-12-01",
+      "time": "19:00",
+      "brandId": "cyberbyte",
+      "platform": "Instagram",
+      "title": "Weekly CVE & Threat Intel Visual",
+      "itemId": "soc-cve-01",
+      "status": "review"
+    }
+  ],
+  "activityLog": [
+    {
+      "id": "log-1795579379341-yheg",
+      "ts": "2026-11-25T04:02:59.341Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579377710-tk6n",
+      "ts": "2026-11-25T04:02:57.710Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579375814-tkcg",
+      "ts": "2026-11-25T04:02:55.814Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579348499-oxww",
+      "ts": "2026-11-25T04:02:28.499Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579249761-brxj",
+      "ts": "2026-11-25T04:00:49.761Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Stop • Nadia selesai bertugas",
+      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
+    },
+    {
+      "id": "log-1795579232595-0d5d",
+      "ts": "2026-11-25T04:00:32.595Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579232309-8u87",
+      "ts": "2026-11-25T04:00:32.309Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579222391-5h4e",
+      "ts": "2026-11-25T04:00:22.391Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579222028-1adn",
+      "ts": "2026-11-25T04:00:22.028Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579219768-d3gk",
+      "ts": "2026-11-25T04:00:19.768Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579218044-uxjs",
+      "ts": "2026-11-25T04:00:18.044Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579216248-5nur",
+      "ts": "2026-11-25T04:00:16.248Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579214564-e4pk",
+      "ts": "2026-11-25T04:00:14.564Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579093269-gfo1",
+      "ts": "2026-11-25T03:58:13.269Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579092951-rqit",
+      "ts": "2026-11-25T03:58:12.951Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579092658-7qxy",
+      "ts": "2026-11-25T03:58:12.658Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579092406-gew1",
+      "ts": "2026-11-25T03:58:12.406Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579092040-jmbi",
+      "ts": "2026-11-25T03:58:12.040Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579091770-224y",
+      "ts": "2026-11-25T03:58:11.770Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579091452-xouc",
+      "ts": "2026-11-25T03:58:11.452Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579073819-glaz",
+      "ts": "2026-11-25T03:57:53.819Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579073532-r6xe",
+      "ts": "2026-11-25T03:57:53.532Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (search_web)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579071020-5ywk",
+      "ts": "2026-11-25T03:57:51.020Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579070680-5gp8",
+      "ts": "2026-11-25T03:57:50.680Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579070337-5b9h",
+      "ts": "2026-11-25T03:57:50.337Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579069995-8m78",
+      "ts": "2026-11-25T03:57:49.995Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579069641-j6x6",
+      "ts": "2026-11-25T03:57:49.641Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579069366-ji98",
+      "ts": "2026-11-25T03:57:49.366Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579060405-5ha5",
+      "ts": "2026-11-25T03:57:40.405Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579059464-lw4h",
+      "ts": "2026-11-25T03:57:39.464Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579059208-qktb",
+      "ts": "2026-11-25T03:57:39.208Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579058817-mw54",
+      "ts": "2026-11-25T03:57:38.817Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579058421-3lom",
+      "ts": "2026-11-25T03:57:38.421Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579058037-ijmr",
+      "ts": "2026-11-25T03:57:38.037Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579038930-rx3u",
+      "ts": "2026-11-25T03:57:18.930Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795579020907-si9o",
+      "ts": "2026-11-25T03:57:00.907Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "oke gas lakukannn"
+    },
+    {
+      "id": "log-1795578973815-1821",
+      "ts": "2026-11-25T03:56:13.815Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Stop • Nadia selesai bertugas",
+      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
+    },
+    {
+      "id": "log-1795578949909-pa13",
+      "ts": "2026-11-25T03:55:49.909Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "kalau ini gimana menurut anda?# AI STUDIO HQ — MASTER DEVELOPMENT CHARTE"
+    },
+    {
+      "id": "log-1795578604543-mrxx",
+      "ts": "2026-11-25T03:50:04.543Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Stop • Nadia selesai bertugas",
+      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
+    },
+    {
+      "id": "log-1795578554570-y84t",
+      "ts": "2026-11-25T03:49:14.570Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
+    },
+    {
+      "id": "log-1795578554286-2fye",
+      "ts": "2026-11-25T03:49:14.286Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (search_web)",
+      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
+    },
+    {
+      "id": "log-1795578550330-a4sm",
+      "ts": "2026-11-25T03:49:10.330Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (search_web)",
+      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
+    },
+    {
+      "id": "log-1795578536088-osmv",
+      "ts": "2026-11-25T03:48:56.088Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
+    },
+    {
+      "id": "log-1795578378430-j6zb",
+      "ts": "2026-11-25T03:46:18.430Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Stop • Nadia selesai bertugas",
+      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
+    },
+    {
+      "id": "log-1795578359893-is40",
+      "ts": "2026-11-25T03:45:59.893Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578359648-6col",
+      "ts": "2026-11-25T03:45:59.648Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578351622-t3wj",
+      "ts": "2026-11-25T03:45:51.622Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578351335-a5xz",
+      "ts": "2026-11-25T03:45:51.335Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578351020-8ip5",
+      "ts": "2026-11-25T03:45:51.020Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (read_file)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578343460-q5qj",
+      "ts": "2026-11-25T03:45:43.460Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578343113-n2xz",
+      "ts": "2026-11-25T03:45:43.113Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578342441-d0nr",
+      "ts": "2026-11-25T03:45:42.441Z",
+      "source": "video",
+      "employeeId": "tiara",
+      "title": "Film Lemo-Opuscar (iso-infographic) selesai (4.28 MB • -14 LUFS)",
+      "detail": "736 frame deterministik • 15 foley cues • D:\\ai-studio-hq-app\\public\\videos\\anim-auto-beton-romawi-self-healing-iso-infographic-1080x1920.mp4"
+    },
+    {
+      "id": "log-1795578291542-fmiz",
+      "ts": "2026-11-25T03:44:51.542Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Stop • Nadia selesai bertugas",
+      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
+    },
+    {
+      "id": "log-1795578285813-ffka",
+      "ts": "2026-11-25T03:44:45.813Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578261618-n6o4",
+      "ts": "2026-11-25T03:44:21.618Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578243405-uk60",
+      "ts": "2026-11-25T03:44:03.405Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578241460-c592",
+      "ts": "2026-11-25T03:44:01.460Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578239369-uv9p",
+      "ts": "2026-11-25T03:43:59.369Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578213838-xo0m",
+      "ts": "2026-11-25T03:43:33.838Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    },
+    {
+      "id": "log-1795578213378-v8zu",
+      "ts": "2026-11-25T03:43:33.378Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "nahh itu jadikan skill tersebut dan pelajari untuk divisi animasi ai"
+    }
+  ]
+}
