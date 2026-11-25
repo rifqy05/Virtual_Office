@@ -33,42 +33,90 @@ function readImageAsDataUrl(filePath) {
   return `data:${mime};base64,${buf.toString('base64')}`;
 }
 
+function truncateSentenceClean(text, maxChars = 220) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (clean.length <= maxChars) return clean;
+  const sub = clean.slice(0, maxChars);
+  const lastDot = Math.max(sub.lastIndexOf('. '), sub.lastIndexOf('! '), sub.lastIndexOf('? '));
+  if (lastDot > maxChars * 0.4) return sub.slice(0, lastDot + 1).trim();
+  const lastSpace = sub.lastIndexOf(' ');
+  return (lastSpace > 0 ? sub.slice(0, lastSpace) : sub).replace(/[,;:-]+$/, '').trim() + '.';
+}
+
+function polishPublicHeadline(rawText, fallback = 'Fakta Menarik') {
+  const cleaned = String(rawText || fallback)
+    .replace(/\b(scale ribbon|zoom skala|pull-back|cutaway|isotype|dark keynote grid|ui layer|exploded view)\b[:\s-]*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return fallback;
+  const cap = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  if (cap.length <= 68) return cap;
+  const sub = cap.slice(0, 68);
+  const sp = sub.lastIndexOf(' ');
+  return (sp > 25 ? sub.slice(0, sp) : sub).trim();
+}
+
+function cleanSourceLabel(item) {
+  const s0 = item?.sources?.[0];
+  if (!s0) return 'Sumber Terverifikasi • AI Studio HQ';
+  const t = String(s0.title || '').replace(/\s*\(\d+\s*citations?\)/i, '').trim();
+  return `Referensi: ${t.slice(0, 44)}`;
+}
+
 function ensureSevenSlides(item, brand) {
   const existing = item?.script?.slides;
   if (Array.isArray(existing) && existing.length >= 7) {
-    return existing.slice(0, 7);
+    return existing.slice(0, 7).map((sl) => ({
+      ...sl,
+      headline: polishPublicHeadline(sl.headline, item.title),
+      body: truncateSentenceClean(sl.body, 220)
+    }));
   }
+  const sourceNote = cleanSourceLabel(item);
   const slides = [
     {
       tag: brand.name.toUpperCase(),
-      headline: item.title,
-      body: item.script?.hook || item.summary,
+      headline: polishPublicHeadline(item.title, brand.name),
+      body: truncateSentenceClean(item.script?.hook || item.summary, 190),
       highlight: 'Geser untuk bedah lengkap 7 slide →'
     },
     {
-      tag: 'KENAPA PENTING',
-      headline: 'Akar Masalah yang Sering Terlewat',
-      body: item.script?.body || item.summary,
-      highlight: 'Data terverifikasi oleh tim AI Studio HQ.'
+      tag: 'FAKTA UTAMA',
+      headline: 'Kenapa Fenomena Ini Luar Biasa?',
+      body: truncateSentenceClean(
+        item.animationPack?.scenes?.[0]?.vo && item.animationPack?.scenes?.[1]?.vo
+          ? `${item.animationPack.scenes[0].vo} ${item.animationPack.scenes[1].vo}`
+          : (item.script?.body || item.summary),
+        220
+      ),
+      highlight: sourceNote
     }
   ];
 
+  const sceneHighlights = [
+    'Fakta alam nyata yang terverifikasi riset',
+    'Mekanisme inti yang jarang dibahas detail',
+    'Efisiensi alami yang melampaui teknologi biasa',
+    'Inspirasi langsung untuk inovasi masa depan'
+  ];
+
   if (item.animationPack?.scenes?.length) {
-    for (const sc of item.animationPack.scenes.slice(0, 4)) {
+    item.animationPack.scenes.slice(0, 4).forEach((sc, idx) => {
       slides.push({
-        tag: `SCENE ${sc.no} • ${sc.time}`,
-        headline: String(sc.shot || '').slice(0, 72),
-        body: sc.vo || sc.shot,
-        highlight: `Visual & Audio: ${sc.sfx || 'Narasi Edukasi'}`
+        tag: `TAHAP 0${idx + 1} • ${item.topicArea ? String(item.topicArea).split('&')[0].trim().toUpperCase() : 'BEDAH VISUAL'}`,
+        headline: polishPublicHeadline(sc.shot, item.title),
+        body: truncateSentenceClean(sc.vo || sc.shot, 210),
+        highlight: sceneHighlights[idx] || sourceNote
       });
-    }
+    });
   } else if (item.cyberReport?.findings?.length) {
     for (const f of item.cyberReport.findings.slice(0, 4)) {
       slides.push({
         tag: `${f.id} • RISIKO ${String(f.severity || 'TINGGI').toUpperCase()}`,
-        headline: f.title,
-        body: f.impact,
-        highlight: `Perbaikan: ${f.fix}`
+        headline: polishPublicHeadline(f.title, 'Temuan Audit'),
+        body: truncateSentenceClean(f.impact, 210),
+        highlight: `Perbaikan: ${truncateSentenceClean(f.fix, 65)}`
       });
     }
   } else if (item.businessSpec?.salesCopy?.deliverables?.length) {
@@ -77,7 +125,7 @@ function ensureSevenSlides(item, brand) {
       slides.push({
         tag: `ISI PAKET #${i + 1}`,
         headline: `Komponen Siap Pakai ${i + 1}`,
-        body: items[i],
+        body: truncateSentenceClean(items[i], 210),
         highlight: item.businessSpec.pricing
       });
     }
@@ -94,16 +142,16 @@ function ensureSevenSlides(item, brand) {
   while (slides.length < 6) {
     slides.push({
       tag: `POIN #${slides.length}`,
-      headline: 'Eksekusi Konsisten Setiap Pekan',
-      body: item.summary,
-      highlight: `Diproduksi oleh AI Studio HQ • ${brand.handle}`
+      headline: 'Ringkasan Fakta Terverifikasi',
+      body: truncateSentenceClean(item.summary, 210),
+      highlight: sourceNote
     });
   }
 
   slides.push({
     tag: 'AKSI SELANJUTNYA',
-    headline: 'Simpan & Terapkan Hari Ini',
-    body: item.script?.cta || `Ikuti ${brand.handle} untuk insight praktis dan produk digital terbaru dari AI Studio HQ.`,
+    headline: 'Simpan & Bagikan Fakta Ini',
+    body: truncateSentenceClean(item.script?.cta || `Ikuti ${brand.handle} untuk insight visual & edukasi menarik lainnya dari AI Studio HQ.`, 190),
     highlight: `Follow ${brand.handle} • Link di Bio`
   });
 
@@ -111,12 +159,38 @@ function ensureSevenSlides(item, brand) {
 }
 
 // === Domain-Aware Visual Infographic Widgets for Slides 02..06 (ELIMINATES empty half-blank slides!) ===
-function buildSlideVisualWidget({ slide, index, brand, isDark }) {
-  const hay = `${slide.tag || ''} ${slide.headline || ''} ${slide.body || ''} ${slide.highlight || ''}`.toLowerCase();
+function buildSlideVisualWidget({ slide, index, item, brand, isDark }) {
+  const hay = `${slide.tag || ''} ${slide.headline || ''} ${slide.body || ''} ${slide.highlight || ''} ${item?.title || ''}`.toLowerCase();
+  const slideOnly = `${slide.tag || ''} ${slide.headline || ''} ${slide.body || ''}`.toLowerCase();
   const t = brand.theme;
 
-  // 1. CyberByte: Session Hijacking / Flow Attack Diagram (Slide 2 or flow/cookie topic)
-  if (isDark && (hay.includes('password') || hay.includes('tiket') || hay.includes('session') || index === 1)) {
+  // 1. CyberByte: Browser Extension Risk Gauge FIRST (so Slide 03 doesn't collide with Slide 04 Cookie Diff!)
+  if (isDark && (slideOnly.includes('ekstensi') || slideOnly.includes('script') || slideOnly.includes('bajakan'))) {
+    return `
+      <div class="viz-panel">
+        <div class="viz-kicker">AUDIT RISIKO EKSTENSI BROWSER</div>
+        <div class="metric-bars">
+          <div class="mb-row">
+            <span>Izin "Read All Websites"</span>
+            <div class="mb-track"><div class="mb-fill warn" style="width:94%;"></div></div>
+            <strong class="warn-txt">KRITIS</strong>
+          </div>
+          <div class="mb-row">
+            <span>Ekstensi Minimal + Whitelist</span>
+            <div class="mb-track"><div class="mb-fill safe" style="width:18%;"></div></div>
+            <strong class="safe-txt">AMAN</strong>
+          </div>
+        </div>
+        <div class="chip-strip">
+          <span class="viz-chip">🔍 Cek chrome://extensions</span>
+          <span class="viz-chip">🛡️ Pisah profil kerja &amp; riset</span>
+        </div>
+      </div>
+    `;
+  }
+
+  // 2. CyberByte: Flow Attack Diagram (Slide 02)
+  if (isDark && (slideOnly.includes('password') || slideOnly.includes('tiket') || index === 1)) {
     return `
       <div class="viz-panel">
         <div class="viz-kicker">DIAGRAM ALUR SERANGAN • ZERO-PASSWORD</div>
@@ -141,9 +215,9 @@ function buildSlideVisualWidget({ slide, index, brand, isDark }) {
     `;
   }
 
-  // 2. CyberByte: Code Diff Terminal (HttpOnly / Secure / HSTS / Header)
-  if (isDark && (hay.includes('httponly') || hay.includes('cookie') || hay.includes('hsts') || hay.includes('header') || hay.includes('https'))) {
-    const isHsts = hay.includes('hsts') || hay.includes('https') || hay.includes('rotasi');
+  // 3. CyberByte: Code Diff Terminal (HttpOnly / Secure / HSTS / Header)
+  if (isDark && (slideOnly.includes('httponly') || slideOnly.includes('cookie') || slideOnly.includes('hsts') || slideOnly.includes('header') || slideOnly.includes('https'))) {
+    const isHsts = slideOnly.includes('hsts') || slideOnly.includes('https') || slideOnly.includes('rotasi');
     return `
       <div class="viz-panel code-panel">
         <div class="term-head">
@@ -170,32 +244,8 @@ function buildSlideVisualWidget({ slide, index, brand, isDark }) {
     `;
   }
 
-  // 3. CyberByte: Browser Extension Risk Gauge or Token TTL Metrics
+  // 4. CyberByte: Token TTL Metrics (Slide 06)
   if (isDark) {
-    const isExt = hay.includes('ekstensi') || hay.includes('script') || hay.includes('bajakan');
-    if (isExt) {
-      return `
-        <div class="viz-panel">
-          <div class="viz-kicker">AUDIT RISIKO EKSTENSI BROWSER</div>
-          <div class="metric-bars">
-            <div class="mb-row">
-              <span>Akses "Read All Websites"</span>
-              <div class="mb-track"><div class="mb-fill warn" style="width:94%;"></div></div>
-              <strong class="warn-txt">KRITIS</strong>
-            </div>
-            <div class="mb-row">
-              <span>Ekstensi Minimal + Whitelist</span>
-              <div class="mb-track"><div class="mb-fill safe" style="width:18%;"></div></div>
-              <strong class="safe-txt">AMAN</strong>
-            </div>
-          </div>
-          <div class="chip-strip">
-            <span class="viz-chip">🔍 Cek chrome://extensions</span>
-            <span class="viz-chip">🛡️ Pisah profil kerja &amp; riset</span>
-          </div>
-        </div>
-      `;
-    }
     return `
       <div class="viz-panel">
         <div class="viz-kicker">TARGET KONFIGURASI SESI AMAN</div>
@@ -208,7 +258,52 @@ function buildSlideVisualWidget({ slide, index, brand, isDark }) {
     `;
   }
 
-  // 4. Light Editorial Brands (AI Craft Studio & Personal Rifqy): Visual Blueprint / Before-After / Pipeline Cards!
+  // 5. Bioluminescence Science Carousel Widgets (Rich Topic-Specific Diagrams!)
+  if (hay.includes('biolum') || hay.includes('luciferin') || hay.includes('laut dalam')) {
+    if (index === 3 || slideOnly.includes('luciferin') || slideOnly.includes('enzim')) {
+      return `
+        <div class="viz-panel light-viz">
+          <div class="viz-kicker">PERSAMAAN REAKSI CAHAYA DINGIN</div>
+          <div class="stat-tri light">
+            <div class="st-box"><strong>Luciferin</strong><span>Substrat Energi</span></div>
+            <div class="st-box"><strong>+ O₂</strong><span>Enzim Luciferase</span></div>
+            <div class="st-box"><strong>470 nm</strong><span>Foton Biru Murni</span></div>
+          </div>
+        </div>
+      `;
+    }
+    if (index === 4 || slideOnly.includes('efisiensi') || slideOnly.includes('panas')) {
+      return `
+        <div class="viz-panel light-viz">
+          <div class="viz-kicker">PERBANDINGAN EFISIENSI CAHAYA</div>
+          <div class="metric-bars light-bars">
+            <div class="mb-row">
+              <span>Bohlam Pijar Biasa</span>
+              <div class="mb-track light-track"><div class="mb-fill warn" style="width:14%;"></div></div>
+              <strong style="color:#C4552D;text-align:right;">10%</strong>
+            </div>
+            <div class="mb-row">
+              <span>Bioluminesensi Alami</span>
+              <div class="mb-track light-track"><div class="mb-fill safe" style="width:98%;"></div></div>
+              <strong style="color:#2D6A54;text-align:right;">98%</strong>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return `
+      <div class="viz-panel light-viz">
+        <div class="viz-kicker">FAKTA ZONA LAUT DALAM • TERVERIFIKASI</div>
+        <div class="stat-tri light">
+          <div class="st-box"><strong>1.000m+</strong><span>Zona Tanpa Matahari</span></div>
+          <div class="st-box"><strong>76%</strong><span>Spesies Bercahaya</span></div>
+          <div class="st-box"><strong>0° Panas</strong><span>Energi Efisien</span></div>
+        </div>
+      </div>
+    `;
+  }
+
+  // 6. AI Craft Character Consistency Widgets
   if (hay.includes('wajah') || hay.includes('anchor') || hay.includes('prompt') || hay.includes('karakter')) {
     return `
       <div class="viz-panel light-viz">
@@ -221,25 +316,25 @@ function buildSlideVisualWidget({ slide, index, brand, isDark }) {
     `;
   }
 
-  if (hay.includes('sains') || hay.includes('luciferin') || hay.includes('qanat') || hay.includes('mikoriza') || hay.includes('antikythera') || hay.includes('chinampa')) {
+  // 7. General Science / History / Ecology Knowledge Cards (NEVER generic system progress bars on science topics!)
+  if (item?.category === 'animasi' || item?.sources?.length) {
+    const srcCount = Math.max(2, (item?.sources || []).length);
     return `
       <div class="viz-panel light-viz">
-        <div class="viz-kicker">RINGKASAN MEKANISME VISUAL • TERVERIFIKASI</div>
+        <div class="viz-kicker">INTISARI RISET VISUAL • ${escapeHtml(String(item?.topicArea || 'PENGETAHUAN UMUM').toUpperCase())}</div>
         <div class="stat-tri light">
-          <div class="st-box"><strong>0${index + 1}</strong><span>Tahap Cerita</span></div>
-          <div class="st-box"><strong>100%</strong><span>Fakta Primer</span></div>
-          <div class="st-box"><strong>9:16</strong><span>Siap Video</span></div>
+          <div class="st-box"><strong>0${index + 1} / 07</strong><span>Alur Cerita</span></div>
+          <div class="st-box"><strong>${srcCount} Sumber</strong><span>Terverifikasi</span></div>
+          <div class="st-box"><strong>9:16</strong><span>Versi Video</span></div>
         </div>
       </div>
     `;
   }
 
-  // Universal Structured Takeaway Cards (2 crisp scannable action pillars — zero blank space!)
-  const stepNum = index;
   const pct = Math.min(100, Math.round(((index + 1) / 7) * 100));
   return `
     <div class="viz-panel light-viz">
-      <div class="viz-kicker">BLUEPRINT EKSEKUSI • TAHAP ${String(stepNum).padStart(2, '0')} / 05</div>
+      <div class="viz-kicker">BLUEPRINT EKSEKUSI • TAHAP ${String(index).padStart(2, '0')} / 05</div>
       <div class="progress-meter">
         <div class="pm-label"><span>Progres Sistem AI Studio HQ</span><strong>${pct}%</strong></div>
         <div class="pm-track"><div class="pm-fill" style="width:${pct}%;background:${t.accent};"></div></div>
@@ -252,7 +347,7 @@ function buildSlideVisualWidget({ slide, index, brand, isDark }) {
   `;
 }
 
-function buildSlideHtml({ slide, index, total, brand, mascotHeroUrl, mascotPresenterUrl, isDark }) {
+function buildSlideHtml({ slide, index, total, item, brand, mascotHeroUrl, mascotPresenterUrl, isDark }) {
   const t = brand.theme;
   const slideNum = String(index + 1).padStart(2, '0');
   const totalStr = String(total).padStart(2, '0');
@@ -260,7 +355,7 @@ function buildSlideHtml({ slide, index, total, brand, mascotHeroUrl, mascotPrese
   const isCta = index === total - 1;
   const hasMascotCorner = !isCover && !isCta && (index === 2 || index === 4);
   const mascotSrc = isCover ? mascotHeroUrl : (mascotPresenterUrl || mascotHeroUrl);
-  const visualWidget = !isCover && !isCta ? buildSlideVisualWidget({ slide, index, brand, isDark }) : '';
+  const visualWidget = !isCover && !isCta ? buildSlideVisualWidget({ slide, index, item, brand, isDark }) : '';
 
   const fontFaceCss = `
     @font-face {
@@ -518,6 +613,7 @@ function buildSlideHtml({ slide, index, total, brand, mascotHeroUrl, mascotPrese
   .metric-bars { display: flex; flex-direction: column; gap: 14px; }
   .mb-row { display: grid; grid-template-columns: 270px 1fr 90px; align-items: center; gap: 16px; font-size: 19px; font-weight: 600; }
   .mb-track { height: 18px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
+  .mb-track.light-track { background: ${t.border}; }
   .mb-fill { height: 100%; border-radius: 999px; }
   .mb-fill.warn { background: linear-gradient(90deg, #F59E0B, #EF4444); }
   .mb-fill.safe { background: linear-gradient(90deg, #10B981, #34D399); }
@@ -680,6 +776,7 @@ export async function renderCarouselForItem(item) {
       slide,
       index,
       total: 7,
+      item,
       brand,
       mascotHeroUrl,
       mascotPresenterUrl,

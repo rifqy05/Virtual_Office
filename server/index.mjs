@@ -24,7 +24,17 @@ const HOST = '127.0.0.1';
 const app = express();
 app.use(express.json({ limit: '2mb' }));
 
-// Static assets & rendered 1080x1350 carousel PNGs (all on Drive D:)
+// Static assets & rendered 1080x1350 carousel PNGs (all on Drive D:; no-store for renders/videos so browser always shows newest output!)
+app.use('/renders', express.static(path.join(APP_ROOT, 'public', 'renders'), {
+  etag: false,
+  maxAge: 0,
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-store')
+}));
+app.use('/videos', express.static(path.join(APP_ROOT, 'public', 'videos'), {
+  etag: false,
+  maxAge: 0,
+  setHeaders: (res) => res.setHeader('Cache-Control', 'no-store')
+}));
 app.use(express.static(path.join(APP_ROOT, 'public')));
 
 // Serve official Lemo-Opuscar style posters directly from Drive D:\ai-studio-hq\skills\lemo-opuscar\styles\<slug>\poster.jpg

@@ -211,6 +211,8 @@ export async function fetchVerifiedPrimarySources({ wikiEn, wikiId, openAlexQuer
         source_type: 'reference_encyclopedia_id',
         verified_live: true
       });
+      // Prefer Bahasa Indonesia primary summary first so slides/descriptions stay clean & natural in ID!
+      extracts.unshift(idData.extract);
     }
   }
 
@@ -255,6 +257,16 @@ export async function fetchVerifiedPrimarySources({ wikiEn, wikiId, openAlexQuer
   }
 
   return { sources, extracts };
+}
+
+function truncateCleanSentence(text, maxChars = 340) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= maxChars) return clean;
+  const sub = clean.slice(0, maxChars);
+  const lastPeriod = Math.max(sub.lastIndexOf('. '), sub.lastIndexOf('! '), sub.lastIndexOf('? '));
+  if (lastPeriod > maxChars * 0.45) return sub.slice(0, lastPeriod + 1).trim();
+  const lastSpace = sub.lastIndexOf(' ');
+  return (lastSpace > 0 ? sub.slice(0, lastSpace) : sub).replace(/[,;:-]+$/, '').trim() + '.';
 }
 
 function selectNextDiscoveryCandidate({ existingHashes, customTopic, pillar }) {
@@ -363,7 +375,7 @@ export async function runRakaThreeStageResearch({
 
   // === STAGE 2: RESEARCH ANALYST (FACT CHECK & CREDIBILITY) ===
   setStage('Stage 2/3: Research Analyst', `Raka memverifikasi ${sources.length} sumber primer & cek duplikasi...`);
-  const liveSummary = (extracts[0] || '').trim().slice(0, 420);
+  const liveSummary = truncateCleanSentence(extracts[0] || '', 340);
   const claims = [
     {
       text: candidate.hookId,
