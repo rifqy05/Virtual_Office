@@ -164,8 +164,8 @@ export class OfficeLiveEngine {
     this.mochi = null;
     this.rafId = null;
     this.lastTs = 0;
-    this.autonomousMode = true;
-    this.scenarioCooldown = 4.5; // trigger first live agentic handoff quickly so office feels alive!
+    this.autonomousMode = false; // Default: LIVE BACKEND mode (Idle Lounge + Real Backend Jobs; toggle explicitly for SIMULATION)
+    this.scenarioCooldown = 4.5;
     this.scenarioIdx = 0;
     this.activeHandoff = null;
     this.roomFilter = 'all';
@@ -182,29 +182,28 @@ export class OfficeLiveEngine {
     }
     this.initialized = true;
 
-    // Seed an IMMEDIATELY ALIVE & AGENTIC initial composition!
-    // 4 employees actively working at desks across the 4 zones, 2 mid-walk along corridors,
-    // 4 relaxing/chatting with coffee in Botanical Lounge, and Mochi trotting!
-    const initialRoles = {
-      tiara:  { mode: 'auto_work', node: 'desk_tiara',  task: 'Storyboard 9:16 Ep.01' },
-      fajar:  { mode: 'auto_work', node: 'desk_fajar',  task: 'Scan CVE & OWASP' },
-      kirana: { mode: 'auto_work', node: 'desk_kirana', task: 'Header Checker MVP' },
-      ayu:    { mode: 'auto_work', node: 'desk_ayu',    task: 'Copy Lynk.id Rp59k' },
-      raka:   { mode: 'walk_to',   start: 'whiteboard', target: 'desk_nadia', task: 'Sinkron tren Q4 ke Nadia' },
-      nadia:  { mode: 'auto_work', node: 'desk_nadia',  task: 'Prioritas 7 Divisi' },
-      bima:   { mode: 'coffee',    node: 'espresso_front' },
-      salsa:  { mode: 'lounge',    node: 'sofa_left' },
-      dimas:  { mode: 'walk_to',   start: 'soc_door', target: 'espresso_left', task: 'Ambil kopi ke Lounge' },
-      arif:   { mode: 'lounge',    node: 'coffee_table' }
-    };
+    // Default IDLE LOUNGE composition: all idle employees relax naturally in Botanical Coffee Lounge
+    // until a REAL backend job/hook assigns them to their desk (or operator enables explicit SIMULATION).
+    const idleLoungeLayout = [
+      { mode: 'coffee', node: 'espresso_left' },
+      { mode: 'lounge', node: 'sofa_left' },
+      { mode: 'coffee', node: 'espresso_front' },
+      { mode: 'lounge', node: 'sofa_mid' },
+      { mode: 'lounge', node: 'coffee_table' },
+      { mode: 'lounge', node: 'sofa_front' },
+      { mode: 'lounge', node: 'monstera_spot' },
+      { mode: 'lounge', node: 'deck_south' },
+      { mode: 'coffee', node: 'lounge_entry' },
+      { mode: 'lounge', node: 'coffee_table' }
+    ];
 
     employees.forEach((emp, idx) => {
       const serverSt = serverStates[emp.id] || { status: 'idle' };
-      const preset = initialRoles[emp.id] || { mode: 'lounge', node: LOUNGE_SPOTS[idx % LOUNGE_SPOTS.length] };
+      const preset = idleLoungeLayout[idx % idleLoungeLayout.length];
       const startNodeId = serverSt.status === 'working'
         ? `desk_${emp.id}`
-        : (preset.start || preset.node || LOUNGE_SPOTS[idx % LOUNGE_SPOTS.length]);
-      const startPt = WAYPOINTS[startNodeId] || WAYPOINTS.hall_center;
+        : preset.node;
+      const startPt = WAYPOINTS[startNodeId] || WAYPOINTS.lounge_entry;
 
       const actor = {
         emp,
@@ -217,20 +216,18 @@ export class OfficeLiveEngine {
         speed: 9.2 + (idx % 3) * 1.1,
         walkPhase: idx * 1.3,
         idlePhase: idx * 0.9,
-        activity: serverSt.status === 'working' ? 'hook_work' : (preset.mode === 'walk_to' ? 'walking' : preset.mode),
-        nextActivity: preset.mode === 'walk_to' ? 'coffee' : null,
+        activity: serverSt.status === 'working' ? 'hook_work' : preset.mode,
+        nextActivity: null,
         serverWorking: serverSt.status === 'working',
-        taskLabel: serverSt.status === 'working' ? (serverSt.taskLabel || emp.defaultWorkTask) : (preset.task || WORK_HOLO_MAP[emp.id]?.label || emp.defaultWorkTask),
+        liveJob: null,
+        attentionState: null, // 'approval' | 'failed' | null
+        taskLabel: serverSt.status === 'working' ? (serverSt.taskLabel || emp.defaultWorkTask) : '',
         bubbleText: '',
         bubbleTimer: 0,
-        stateTimer: 5 + (idx * 2.1) % 11,
+        stateTimer: 8 + (idx * 2.3) % 12,
         stepFxTimer: 0,
         el: null
       };
-
-      if (preset.mode === 'walk_to' && !actor.serverWorking) {
-        this._routeActor(actor, preset.target, preset.target.startsWith('desk_') ? 'chatting' : 'coffee', preset.task);
-      }
 
       this.actors.set(emp.id, actor);
     });
@@ -291,6 +288,69 @@ export class OfficeLiveEngine {
         actor.bubbleTimer = 4.2;
       }
     }
+  }
+
+  /**
+   * Synchronize 2.5D office actors with REAL persistent SQLite Job Queue state (Charter V2 §12).
+   * Active RUNNING/VALIDATING jobs drive desk work; WAITING_APPROVAL & FAILED set clear attention badges.
+   */
+  syncBackendJobs(jobSummary) {
+    if (!jobSummary) return;
+    const activeByEmp = new Map();
+    const attentionByEmp = new Map();
+
+    for (const j of jobSummary.activeJobs || []) {
+      activeByEmp.set(j.employee_id, j);
+    }
+    for (const j of jobSummary.waitingApproval || []) {
+      if (!attentionByEmp.has(j.employee_id)) attentionByEmp.set(j.employee_id, { kind: 'approval', job: j });
+    }
+    for (const j of (jobSummary.recentJobs || []).slice(0, 12)) {
+      if (j.status === 'FAILED' && !attentionByEmp.has(j.employee_id)) {
+        attentionByEmp.set(j.employee_id, { kind: 'failed', job: j });
+      }
+    }
+
+    for (const actor of this.actors.values()) {
+      const liveJob = activeByEmp.get(actor.id) || null;
+      const att = attentionByEmp.get(actor.id) || null;
+      const hadJob = Boolean(actor.liveJob);
+      actor.liveJob = liveJob;
+      actor.attentionState = att ? att.kind : null;
+      actor.attentionJob = att ? att.job : null;
+
+      if (liveJob) {
+        actor.serverWorking = true;
+        actor.taskLabel = `${liveJob.stage || liveJob.job_type}`;
+        const deskId = `desk_${actor.id}`;
+        if (!hadJob || (actor.activity !== 'hook_work' && actor.targetNode !== deskId)) {
+          actor.speed = 15.5;
+          this._routeActor(actor, deskId, 'hook_work', actor.taskLabel);
+          actor.bubbleText = `[${liveJob.job_id.slice(0, 10)}] ${actor.taskLabel.slice(0, 28)}`;
+          actor.bubbleTimer = 3.5;
+        }
+      } else if (hadJob && !liveJob) {
+        actor.serverWorking = false;
+        actor.speed = 9.8;
+        const spot = LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
+        this._routeActor(actor, spot, 'coffee', '');
+      }
+    }
+  }
+
+  /**
+   * Play a real backend SQLite handoff packet animation between two employees!
+   */
+  playRealHandoff(handoff) {
+    if (!handoff) return;
+    const fromActor = this.actors.get(handoff.from_employee);
+    const toActor = this.actors.get(handoff.to_employee);
+    if (!fromActor || !toActor) return;
+    this._spawnHandoffPacket(fromActor, toActor, handoff.packet_label || 'Handoff', '#28C78E');
+    fromActor.bubbleText = `Kirim ${handoff.packet_label || 'Brief'} → ${toActor.emp.name}`;
+    fromActor.bubbleTimer = 3.4;
+    toActor.bubbleText = `Diterima! Siap proses (${handoff.packet_label || 'Task'})`;
+    toActor.bubbleTimer = 3.6;
   }
 
   setAutonomousMode(enabled) {
@@ -622,6 +682,20 @@ export class OfficeLiveEngine {
           actor.x += (dx / dist) * step;
           actor.y += (dy / dist) * step;
         }
+      } else if (!actor.serverWorking && !this.autonomousMode) {
+        // IDLE LOUNGE natural ambient behavior (alive in Botanical Coffee Lounge, NEVER faking desk work!)
+        actor.stateTimer -= dt;
+        if (actor.stateTimer <= 0) {
+          const roll = Math.random();
+          if (roll < 0.45) {
+            const nextSpot = LOUNGE_SPOTS[Math.floor(Math.random() * LOUNGE_SPOTS.length)];
+            this._routeActor(actor, nextSpot, nextSpot.startsWith('espresso') ? 'coffee' : 'lounge', '');
+          } else {
+            actor.stateTimer = 10 + Math.random() * 10;
+            actor.bubbleText = actor.emp.idleBubbles[Math.floor(Math.random() * actor.emp.idleBubbles.length)];
+            actor.bubbleTimer = 4.2;
+          }
+        }
       } else if (!actor.serverWorking && this.autonomousMode) {
         // Autonomous FSM transitions when not locked by a real Antigravity hook/worker
         actor.stateTimer -= dt;
@@ -738,6 +812,8 @@ export class OfficeLiveEngine {
       btn.classList.toggle('behind-desk', isBehindDesk);
       btn.classList.toggle('is-working', isWorking);
       btn.classList.toggle('is-hook-live', actor.serverWorking);
+      btn.classList.toggle('has-approval-badge', !isWorking && actor.attentionState === 'approval');
+      btn.classList.toggle('has-error-badge', !isWorking && actor.attentionState === 'failed');
       btn.classList.toggle('is-coffee', isCoffee);
       btn.classList.toggle('dimmed', dimmed);
       btn.classList.toggle('selected', selected);
@@ -794,7 +870,17 @@ export class OfficeLiveEngine {
       } else {
         r.bubble.classList.add('hidden');
         if (isWorking) {
-          r.workText.textContent = actor.serverWorking ? `AGY • ${actor.taskLabel}` : actor.taskLabel;
+          r.workText.textContent = actor.liveJob
+            ? `LIVE • ${actor.liveJob.stage || actor.liveJob.job_type}`
+            : actor.serverWorking
+            ? `AGY • ${actor.taskLabel}`
+            : `SIM • ${actor.taskLabel}`;
+          r.workTag.classList.remove('hidden');
+        } else if (actor.attentionState === 'failed') {
+          r.workText.textContent = 'ERROR • Cek Log';
+          r.workTag.classList.remove('hidden');
+        } else if (actor.attentionState === 'approval') {
+          r.workText.textContent = 'BUTUH APPROVAL';
           r.workTag.classList.remove('hidden');
         } else {
           r.workTag.classList.add('hidden');
@@ -846,19 +932,30 @@ export class OfficeLiveEngine {
     if (!a) return null;
     const isWorking = a.serverWorking || a.activity === 'auto_work' || a.activity === 'hook_work';
     const labelMap = {
-      hook_work: 'LIVE Antigravity di Meja',
-      auto_work: 'Aktif di Meja Kerja',
+      hook_work: a.liveJob ? `LIVE JOB (${a.liveJob.job_id.slice(0, 10)})` : 'LIVE Antigravity di Meja',
+      auto_work: 'SIMULATION — Meja Kerja',
       walking: 'Sedang Berjalan di Koridor',
-      coffee: 'Ngopi di Botanical Espresso Bar',
-      chatting: 'Diskusi / Handoff Lintas Divisi',
-      whiteboard: 'Brainstorming di Whiteboard',
-      lounge: 'Santai di Botanical Lounge'
+      coffee: 'IDLE LOUNGE — Espresso Bar',
+      chatting: 'Diskusi / Handoff',
+      whiteboard: 'SIMULATION — Whiteboard',
+      lounge: 'IDLE LOUNGE — Botanical Lounge'
     };
     return {
       activity: a.activity,
       isWorking,
       serverWorking: a.serverWorking,
-      statusText: a.serverWorking ? 'LIVE Antigravity di Meja' : (labelMap[a.activity] || 'Santai di Lounge'),
+      liveJob: a.liveJob || null,
+      attentionState: a.attentionState || null,
+      attentionJob: a.attentionJob || null,
+      statusText: a.liveJob
+        ? `LIVE JOB • ${a.liveJob.status}`
+        : a.serverWorking
+        ? 'LIVE Antigravity di Meja'
+        : a.attentionState === 'failed'
+        ? 'PERLU PERHATIAN (FAILED)'
+        : a.attentionState === 'approval'
+        ? 'MENUNGGU APPROVAL RIFQY'
+        : (labelMap[a.activity] || 'IDLE LOUNGE'),
       taskLabel: a.taskLabel || a.emp.defaultWorkTask
     };
   }

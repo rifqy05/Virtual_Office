@@ -2449,3 +2449,22 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+
+/* === Gate 4 Real Backend Attention Indicators (Approval & Error Badges) === */
+.living-actor.has-approval-badge .living-work-tag {
+  background: #5C370B;
+  border-color: #F59E0B;
+  color: #FEF3C7;
+}
+.living-actor.has-approval-badge .work-live-dot {
+  background: #F59E0B;
+}
+.living-actor.has-error-badge .living-work-tag {
+  background: #591414;
+  border-color: #EF4444;
+  color: #FEE2E2;
+}
+.living-actor.has-error-badge .work-live-dot {
+  background: #EF4444;
+}

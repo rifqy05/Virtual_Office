@@ -25,6 +25,10 @@ const ctx = {
   selectedItemId: null,
   renderingItemId: null,
   opuscar: { installed: false, count: 0, featured: [], styles: [] },
+  curatedSkills: { totalCuratedSkills: 0, groups: [] },
+  jobSummary: { counts: {}, activeJobs: [], waitingApproval: [], recentJobs: [], resources: null },
+  handoffs: [],
+  knowledgeCount: 0,
   selectedOpuscarStyle: 'iso-infographic',
   selectedOpuscarSpec: null,
   renderingOpuscarId: null,
@@ -86,9 +90,21 @@ function updateTopTelemetry() {
     const id = el.dataset.rosterState;
     const snap = officeEngine.getActorSnapshot(id);
     if (!snap) return;
-    const badge = snap.serverWorking ? 'AGY' : snap.activity === 'walking' ? 'JALAN' : snap.isWorking ? 'MEJA' : 'LOUNGE';
+    const badge = snap.liveJob
+      ? 'LIVE'
+      : snap.serverWorking
+      ? 'AGY'
+      : snap.attentionState === 'failed'
+      ? 'ERR'
+      : snap.attentionState === 'approval'
+      ? 'HITL'
+      : snap.activity === 'walking'
+      ? 'JALAN'
+      : snap.isWorking
+      ? 'SIM'
+      : 'IDLE';
     el.textContent = badge;
-    el.style.color = snap.isWorking ? '#2D6A54' : '#7C7165';
+    el.style.color = snap.attentionState === 'failed' ? '#C44536' : snap.attentionState === 'approval' ? '#B4691E' : snap.isWorking ? '#2D6A54' : '#7C7165';
     const chip = el.closest('.roster-chip');
     if (chip) {
       chip.classList.toggle('working', snap.isWorking);
@@ -214,19 +230,101 @@ function renderAutopilotBar() {
           id="autopilot-topic-input"
           class="input"
           style="width:230px;height:34px;font-size:12px;"
-          placeholder="Topik bebas (opsional, mis. Mina Padi)..."
+          placeholder="Topik bebas (mis. Qanat Persia / HSTS)..."
         />
-        <button type="button" class="btn btn-primary btn-sm" data-run-autopilot="smart" ${ap.running ? 'disabled' : ''}>
-          ${icon('sparkles')} ${ap.running ? 'Memproses...' : 'Riset & Usulkan ke Butuh Lu'}
+        <button type="button" class="btn btn-primary btn-sm" data-run-full-pipeline title="Jalankan Pipeline Nyata Gate 2: Scout → Analyst → Strategist → Nadia Score → Tiara Render MP4 → Salsa QC → Bima Approval">
+          ${icon('bolt')} Pipeline Penuh (Riset → Video → Approval)
         </button>
-        <button type="button" class="btn btn-secondary btn-sm" data-run-autopilot="live-agy" ${ap.running ? 'disabled' : ''} title="Jalankan agy --agent trend-researcher pencarian web nyata">
-          ${icon('terminal')} Riset Web Live (agy)
+        <button type="button" class="btn btn-secondary btn-sm" data-run-autopilot="smart" ${ap.running ? 'disabled' : ''}>
+          ${icon('sparkles')} ${ap.running ? 'Memproses...' : 'Usul Cepat'}
         </button>
         <button type="button" class="btn ${ap.enabled ? 'btn-sage' : 'btn-ghost'} btn-sm" data-toggle-autopilot>
-          ${ap.enabled ? 'Auto: ON' : 'Auto: OFF'}
+          ${ap.enabled ? 'Auto 60m: ON' : 'Auto 60m: OFF'}
         </button>
       </div>
     </section>
+  `;
+}
+
+function renderObservabilityPanel() {
+  const js = ctx.jobSummary || {};
+  const res = js.resources || { freeRamMB: 0, activeHeavy: 0, activeLight: 0, limits: { heavyMax: 1, lightMax: 2, minHeavyFreeRamMB: 900 } };
+  const recentJobs = (js.recentJobs || []).slice(0, 8);
+  const handoffs = (ctx.handoffs || []).slice(0, 5);
+  const skillsTotal = ctx.curatedSkills?.totalCuratedSkills || 0;
+
+  const statusTone = (st) =>
+    st === 'COMPLETED' ? 'sage' : st === 'FAILED' ? 'terracotta' : st === 'WAITING_APPROVAL' ? 'terracotta' : 'soc';
+
+  const jobRows = recentJobs.length
+    ? recentJobs
+        .map(
+          (j) => `
+      <tr>
+        <td class="mono" style="font-size:11px;font-weight:700;">${escapeHtml(j.job_id.slice(0, 14))}</td>
+        <td>
+          <div style="font-weight:700;font-size:12px;">${escapeHtml(j.description.slice(0, 56))}</div>
+          <div style="font-size:11px;color:var(--ink-muted);">${escapeHtml(j.employee_id)} • ${escapeHtml(j.stage || j.job_type)} ${j.defer_reason ? `• ⚠ ${escapeHtml(j.defer_reason)}` : ''}</div>
+        </td>
+        <td><span class="pill-tag ${statusTone(j.status)} mono" style="font-size:10px;">${escapeHtml(j.status)}</span></td>
+        <td class="mono" style="font-size:11px;">${j.retry_count}/${j.max_retries}</td>
+        <td class="mono" style="font-size:11px;">${j.duration_ms ? `${(j.duration_ms / 1000).toFixed(1)}s` : '-'}</td>
+        <td style="text-align:right;white-space:nowrap;">
+          ${j.status === 'FAILED' ? `<button type="button" class="btn btn-secondary btn-sm" data-retry-job="${j.job_id}">Retry</button>` : ''}
+          ${['PENDING', 'RETRYING'].includes(j.status) ? `<button type="button" class="btn btn-ghost btn-sm" data-cancel-job="${j.job_id}">Batal</button>` : ''}
+        </td>
+      </tr>
+    `
+        )
+        .join('')
+    : `<tr><td colspan="6" style="text-align:center;color:var(--ink-muted);padding:16px;">Belum ada job di SQLite Queue. Klik "Pipeline Penuh" di atas untuk memulai alur otonom nyata!</td></tr>`;
+
+  return `
+    <div class="panel" style="overflow:hidden;">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border-oak);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <h2 class="panel-title">Observability: Persistent SQLite Job Queue &amp; Resource Guard</h2>
+          <div style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;">
+            Heavy: <strong class="mono">${res.activeHeavy}/${res.limits?.heavyMax ?? 1}</strong> • Light: <strong class="mono">${res.activeLight}/${res.limits?.lightMax ?? 2}</strong> • RAM Floor Heavy: <strong class="mono">${res.limits?.minHeavyFreeRamMB ?? 900} MB</strong> (Bebas: <strong class="mono">${res.freeRamMB || 0} MB</strong>)
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <span class="pill-tag sage mono">KB Terverifikasi: ${ctx.knowledgeCount || 0}</span>
+          <span class="pill-tag mono">Skill MIT: ${skillsTotal} + Opuscar 99</span>
+          <span class="pill-tag terracotta mono">Handoff: ${handoffs.length}</span>
+        </div>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="division-table">
+          <thead>
+            <tr>
+              <th>Job ID</th>
+              <th>Tahapan &amp; Pemilik</th>
+              <th>Status</th>
+              <th>Retry</th>
+              <th>Durasi</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>${jobRows}</tbody>
+        </table>
+      </div>
+      ${
+        handoffs.length
+          ? `
+        <div style="padding:10px 16px;border-top:1px solid var(--border-oak);background:var(--bg-inset);display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <span style="font-size:11px;font-weight:700;color:var(--ink-secondary);">Handoff SQLite Terakhir:</span>
+          ${handoffs
+            .slice(0, 3)
+            .map(
+              (h) => `<span class="pill-tag mono" style="font-size:10.5px;">${escapeHtml(h.from_employee)} → ${escapeHtml(h.to_employee)}: ${escapeHtml(h.packet_label)}</span>`
+            )
+            .join('')}
+        </div>
+      `
+          : ''
+      }
+    </div>
   `;
 }
 
@@ -345,6 +443,8 @@ function renderRingkasanTab() {
     <div class="overview-grid">
       <div style="display:flex;flex-direction:column;gap:16px;">
         ${renderOfficeStageHtml(ctx, { compact: true })}
+
+        ${renderObservabilityPanel()}
 
         <div class="panel" style="overflow:hidden;">
           <div style="padding:14px 16px;border-bottom:1px solid var(--border-oak);display:flex;justify-content:space-between;align-items:center;">
@@ -596,10 +696,50 @@ document.addEventListener('click', async (ev) => {
   if (target.hasAttribute('data-toggle-autonomous')) {
     const next = !officeEngine.autonomousMode;
     officeEngine.setAutonomousMode(next);
-    target.className = `btn ${next ? 'btn-sage' : 'btn-secondary'} btn-sm`;
-    target.innerHTML = `${icon('sparkles')} Agentic: ${next ? 'AKTIF' : 'Hook Only'}`;
-    showToast(next ? 'Mode Agentic aktif — tim bergerak & berkolaborasi mandiri!' : 'Mode Hook Only — tim menunggu hook Antigravity nyata di Lounge.');
+    target.className = `btn ${next ? 'btn-primary' : 'btn-sage'} btn-sm`;
+    target.innerHTML = `${icon('sparkles')} ${next ? 'SIMULATION: ON' : 'Mode: LIVE BACKEND'}`;
+    showToast(next ? 'Mode SIMULATION aktif (hanya demo visual; job nyata tetap terpisah).' : 'Mode LIVE BACKEND aktif — meja hanya terisi saat job/hook nyata berjalan!');
     updateTopTelemetry();
+    return;
+  }
+
+  if (target.hasAttribute('data-run-full-pipeline')) {
+    const topic = document.getElementById('autopilot-topic-input')?.value?.trim() || '';
+    showToast('Memasukkan Pipeline Penuh ke SQLite Job Queue (Scout → Analyst → Nadia Score → Tiara Render → Salsa QC → Bima Approval)...');
+    try {
+      const res = await api('/api/pipeline/run', {
+        method: 'POST',
+        body: JSON.stringify({ topic, autoRender: true })
+      });
+      showToast(
+        res.duplicate
+          ? `Job identik sudah ada di antrean (${res.job.job_id.slice(0, 12)}) — anti-duplikat aktif!`
+          : `Pipeline Penuh dimulai (${res.job.job_id.slice(0, 12)})! Pantau progres live di tabel Observability & Kantor 2.5D.`,
+        'success'
+      );
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.retryJob) {
+    try {
+      await api(`/api/jobs/${target.dataset.retryJob}/retry`, { method: 'POST', body: '{}' });
+      showToast('Job dijadwalkan ulang (PENDING).', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.cancelJob) {
+    try {
+      await api(`/api/jobs/${target.dataset.cancelJob}/cancel`, { method: 'POST', body: '{}' });
+      showToast('Job dibatalkan.');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
     return;
   }
 
@@ -1136,11 +1276,29 @@ function connectWebSocket() {
         workers: msg.payload.workers,
         autopilot: msg.payload.autopilot || ctx.autopilot,
         opuscar: msg.payload.opuscar || ctx.opuscar,
+        curatedSkills: msg.payload.curatedSkills || ctx.curatedSkills,
+        jobSummary: msg.payload.jobSummary || ctx.jobSummary,
+        handoffs: msg.payload.handoffs || ctx.handoffs,
+        knowledgeCount: msg.payload.knowledgeCount ?? ctx.knowledgeCount,
         telemetry: msg.payload.telemetry,
         officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
       });
       officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
+      officeEngine.syncBackendJobs(ctx.jobSummary);
       renderCurrentViewSafe();
+    } else if (msg.type === 'jobs_summary') {
+      ctx.jobSummary = msg.payload;
+      officeEngine.syncBackendJobs(ctx.jobSummary);
+      if (ctx.tab === 'ringkasan') renderCurrentViewSafe();
+      else refreshInspectorOnly();
+      updateTopTelemetry();
+    } else if (msg.type === 'handoff_created') {
+      ctx.handoffs = [msg.payload, ...(ctx.handoffs || [])].slice(0, 20);
+      officeEngine.playRealHandoff(msg.payload);
+      if (ctx.tab === 'ringkasan') renderCurrentViewSafe();
+    } else if (msg.type === 'job_updated') {
+      refreshInspectorOnly();
+      updateTopTelemetry();
     } else if (msg.type === 'autopilot_status') {
       ctx.autopilot = msg.payload;
       if (!isUserTyping() && ['ringkasan', 'sosmed', 'animasi'].includes(ctx.tab)) {
@@ -1206,10 +1364,15 @@ api('/api/bootstrap')
       workers: data.workers,
       autopilot: data.autopilot || ctx.autopilot,
       opuscar: data.opuscar || ctx.opuscar,
+      curatedSkills: data.curatedSkills || ctx.curatedSkills,
+      jobSummary: data.jobSummary || ctx.jobSummary,
+      handoffs: data.handoffs || ctx.handoffs,
+      knowledgeCount: data.knowledgeCount ?? ctx.knowledgeCount,
       telemetry: data.telemetry,
       officeMode: params.get('mode') || data.state?.officeMode || 'siang'
     });
     officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
+    officeEngine.syncBackendJobs(ctx.jobSummary);
     renderCurrentView();
     connectWebSocket();
   })

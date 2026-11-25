@@ -50,11 +50,11 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
         </div>
 
         <div class="toolbar-group">
-          <button type="button" class="btn ${autoOn ? 'btn-sage' : 'btn-secondary'} btn-sm" data-toggle-autonomous title="Aktifkan/matikan pergerakan & kolaborasi otonom karyawan">
-            ${icon('sparkles')} Agentic: ${autoOn ? 'AKTIF' : 'Hook Only'}
+          <button type="button" class="btn ${autoOn ? 'btn-primary' : 'btn-sage'} btn-sm" data-toggle-autonomous title="Mode LIVE BACKEND hanya menggerakkan meja saat job nyata berjalan; klik untuk mode demo SIMULATION">
+            ${icon('sparkles')} ${autoOn ? 'SIMULATION: ON' : 'Mode: LIVE BACKEND'}
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-trigger-handoff title="Picu kolaborasi & serah terima tugas antar divisi secara langsung">
-            ${icon('send')} Handoff Divisi
+          <button type="button" class="btn btn-secondary btn-sm" data-trigger-handoff title="Simulasi demo serah terima antar divisi">
+            ${icon('send')} Demo Handoff
           </button>
           ${
             compact
@@ -89,7 +89,19 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
             .map((e) => {
               const snap = officeEngine.getActorSnapshot(e.id);
               const working = snap ? snap.isWorking : false;
-              const badge = snap?.serverWorking ? 'AGY' : snap?.activity === 'walking' ? 'JALAN' : working ? 'MEJA' : 'LOUNGE';
+              const badge = snap?.liveJob
+                ? 'LIVE'
+                : snap?.serverWorking
+                ? 'AGY'
+                : snap?.attentionState === 'failed'
+                ? 'ERR'
+                : snap?.attentionState === 'approval'
+                ? 'HITL'
+                : snap?.activity === 'walking'
+                ? 'JALAN'
+                : working
+                ? 'SIM'
+                : 'IDLE';
               return `
                 <button type="button" class="roster-chip ${selectedEmployeeId === e.id ? 'selected' : ''} ${working ? 'working' : ''}" data-select-employee="${e.id}">
                   <img src="${e.avatar}" alt="${escapeHtml(e.name)}" />
@@ -112,6 +124,8 @@ export function renderInspectorHtml(ctx) {
   const snap = officeEngine.getActorSnapshot(emp.id) || { isWorking: false, serverWorking: false, statusText: 'Santai di Lounge', taskLabel: emp.defaultWorkTask };
   const empWorker = workers.find((w) => w.employeeId === emp.id && w.status === 'running') || workers.find((w) => w.employeeId === emp.id);
   const mem = memories[emp.divisionId];
+  const empJobs = (ctx.jobSummary?.recentJobs || []).filter((j) => j.employee_id === emp.id).slice(0, 3);
+  const empSkills = (ctx.curatedSkills?.groups || []).flatMap((g) => g.skills || []).filter((s) => s.assignedEmployee === emp.id);
 
   const feedItems = (state.activityLog || [])
     .slice(0, 10)
@@ -176,6 +190,44 @@ export function renderInspectorHtml(ctx) {
           ? `
         <div class="terminal-box" id="worker-terminal">
           ${empWorker.logs.map((line) => `<div>${escapeHtml(line)}</div>`).join('')}
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        empJobs.length
+          ? `
+        <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--border-oak);">
+          <div style="font-size:11.5px;font-weight:700;margin-bottom:5px;">Job Queue Nyata (${emp.name})</div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            ${empJobs
+              .map(
+                (j) => `
+              <div style="padding:6px 8px;border-radius:8px;background:var(--bg-inset);border:1px solid var(--border-oak);font-size:11px;">
+                <div style="display:flex;justify-content:space-between;gap:6px;align-items:center;">
+                  <span class="mono" style="font-weight:700;">${escapeHtml(j.job_id.slice(0, 14))}</span>
+                  <span class="pill-tag ${j.status === 'COMPLETED' ? 'sage' : j.status === 'FAILED' ? 'terracotta' : j.status === 'WAITING_APPROVAL' ? 'terracotta' : 'soc'} mono" style="font-size:9.5px;padding:1px 6px;">${escapeHtml(j.status)}</span>
+                </div>
+                <div style="color:var(--ink-secondary);margin-top:2px;">${escapeHtml(j.stage || j.description)}</div>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        </div>
+      `
+          : ''
+      }
+
+      ${
+        empSkills.length
+          ? `
+        <div style="margin-top:10px;padding-top:9px;border-top:1px solid var(--border-oak);">
+          <div style="font-size:11.5px;font-weight:700;margin-bottom:5px;">Skill Modular MIT Aktif (${empSkills.length})</div>
+          <div style="display:flex;flex-wrap:wrap;gap:4px;">
+            ${empSkills.map((s) => `<span class="pill-tag mono" style="font-size:10px;" title="${escapeHtml(s.description)}">${escapeHtml(s.slug)}</span>`).join('')}
+          </div>
         </div>
       `
           : ''
