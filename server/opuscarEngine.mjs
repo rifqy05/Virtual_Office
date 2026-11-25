@@ -658,8 +658,9 @@ function activeKaraokeChunk(t) {
 function drawSafeZoneSubtitle(t, theme) {
   const k = activeKaraokeChunk(t);
   if (!k) return;
-  const s = W / 1080;
-  const subY = H - 485 * s; // Strictly above TikTok bottom UI (>= 420px from bottom)
+  const isPortrait = H > W;
+  const s = Math.min(W, H) / 1080;
+  const subY = isPortrait ? H - 485 * s : H - 125 * s; // Strictly above TikTok bottom UI on 9:16, bottom safe on 16:9/1:1!
   const enter = back(k.u, 1.35);
   const yPos = subY + (1 - enter) * 26 * s;
 
@@ -724,10 +725,11 @@ function drawSafeZoneSubtitle(t, theme) {
 
 // Draw crisp top editorial header strictly inside Safe Zone (top >= 230px)
 function drawHeaderPlate(t, scIdx, label, theme) {
-  const s = W / 1080;
-  const topY = 232 * s;
+  const isPortrait = H > W;
+  const s = Math.min(W, H) / 1080;
+  const topY = isPortrait ? 232 * s : 64 * s;
   const padX = 76 * s;
-  const maxW = W - 220 * s;
+  const maxW = W - (isPortrait ? 220 * s : 160 * s);
 
   ctx.save();
   // Small-caps chapter tag + progress rule

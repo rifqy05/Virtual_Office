@@ -15,6 +15,7 @@ import { resourceGuard } from './resourceGuard.mjs';
 import { PersistentJobQueue } from './jobQueue.mjs';
 import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
 import { evaluateContentIntelligence, DEFAULT_SCORING_CONFIG } from './contentIntelligence.mjs';
+import { registerProductionHandlers } from './productionOrchestrator.mjs';
 
 const PORT = Number(process.env.HQ_PORT || 4173);
 const HOST = '127.0.0.1';
@@ -60,8 +61,9 @@ const recoveredOnBoot = jobQueue.recoverOnBoot();
 if (recoveredOnBoot.length) {
   console.log(`[jobQueue] Recovered ${recoveredOnBoot.length} interrupted job(s) on boot.`);
 }
+registerProductionHandlers({ jobQueue, workers, broadcast });
 jobQueue.startDispatcher(2000);
-const autopilot = new AutopilotManager(workers, broadcast);
+const autopilot = new AutopilotManager(workers, broadcast, jobQueue);
 
 function getSystemTelemetry() {
   const freeBytes = os.freemem();
@@ -230,6 +232,39 @@ app.post('/api/knowledge', (req, res) => {
 
 app.get('/api/handoffs', (req, res) => {
   res.json({ ok: true, handoffs: jobQueue.listHandoffs(Number(req.query.limit) || 30) });
+});
+
+// === GATE 2 AUTONOMOUS PIPELINE ENDPOINT (Research -> Content Intelligence -> Animation -> Social Prep -> WAITING_APPROVAL) ===
+app.post('/api/pipeline/run', (req, res) => {
+  try {
+    const customTopic = String(req.body?.topic || req.body?.customTopic || '').trim();
+    const pillar = req.body?.pillar || null;
+    const visualStyle = req.body?.visualStyle || null;
+    const aspectRatio = req.body?.aspectRatio || '9:16';
+    const autoRender = req.body?.autoRender !== false;
+    const hourKey = new Date().toISOString().slice(0, 13);
+    const idemp = customTopic
+      ? `research:custom:${customTopic.toLowerCase().slice(0, 40)}:${hourKey}`
+      : `research:auto:${pillar || 'any'}:${hourKey}:${req.body?.forceNonce || '0'}`;
+
+    const enq = jobQueue.enqueueJob({
+      idempotencyKey: idemp,
+      jobType: 'research.pipeline',
+      resourceClass: 'light',
+      departmentId: 'hq-strategy',
+      employeeId: 'raka',
+      stage: 'Queued for Stage 1 Scout',
+      description: customTopic
+        ? `Pipeline Riset → Produksi: "${customTopic}"`
+        : `Pipeline Riset Otomatis (${pillar || '10 Pilar Pengetahuan'})`,
+      priority: 80,
+      payload: { customTopic, pillar, visualStyle, aspectRatio, autoRender }
+    });
+    jobQueue.tick().catch(() => {});
+    res.json({ ok: true, ...enq });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 // Lemo-Opuscar 99-Style Catalog & STYLE.md Spec Reader

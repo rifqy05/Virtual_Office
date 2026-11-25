@@ -418,16 +418,17 @@ export function exportAnimationProductionPack(item) {
 }
 
 export class AutopilotManager {
-  constructor(workerManager, broadcast) {
+  constructor(workerManager, broadcast, jobQueue = null) {
     this.workers = workerManager;
     this.broadcast = broadcast;
+    this.jobQueue = jobQueue;
     this.enabled = true;
     this.intervalMinutes = 60;
     this.timer = null;
     this.running = false;
     this.lastRunAt = null;
     this.nextRunAt = null;
-    this.lastSummary = 'Siap mencari ide pengetahuan unik & tren sosmed otomatis ke antrean Butuh Lu.';
+    this.lastSummary = 'Siap menjalankan siklus riset 60 menit (Scout → Analyst → Strategist → Scoring → Animasi → Approval).';
     this.runCount = 0;
 
     this._scheduleNext();
@@ -468,7 +469,29 @@ export class AutopilotManager {
     this.nextRunAt = new Date(Date.now() + ms).toISOString();
     this.timer = setInterval(() => {
       if (!this.running) {
-        this.runCycle({ mode: 'smart' }).catch(() => {});
+        if (this.jobQueue) {
+          const hourKey = new Date().toISOString().slice(0, 13);
+          try {
+            this.jobQueue.enqueueJob({
+              idempotencyKey: `autopilot:60m:${hourKey}`,
+              jobType: 'research.pipeline',
+              resourceClass: 'light',
+              departmentId: 'hq-strategy',
+              employeeId: 'raka',
+              stage: 'Scheduled 60m Research Scout',
+              description: `Autopilot 60 Menit — Riset 10 Pilar Pengetahuan (${hourKey})`,
+              priority: 65,
+              payload: { autoRender: true }
+            });
+            this.lastRunAt = new Date().toISOString();
+            this.runCount++;
+            this.nextRunAt = new Date(Date.now() + ms).toISOString();
+            this.lastSummary = 'Siklus Autopilot 60 menit dimasukkan ke Persistent Job Queue (Scout → Analyst → Strategist).';
+            this.broadcast({ type: 'autopilot_status', payload: this.getStatus() });
+          } catch {}
+        } else {
+          this.runCycle({ mode: 'smart' }).catch(() => {});
+        }
       }
     }, ms);
   }

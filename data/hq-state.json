@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-25T04:06:35.970Z",
+  "updatedAt": "2026-11-25T04:10:26.229Z",
   "officeMode": "siang",
   "items": [
     {
@@ -3883,6 +3883,182 @@
   ],
   "activityLog": [
     {
+      "id": "log-1795579826229-v65t",
+      "ts": "2026-11-25T04:10:26.229Z",
+      "source": "research",
+      "employeeId": "raka",
+      "title": "Riset selesai (60/100 • NEEDS_REVIEW)",
+      "detail": "FAILED_SOURCE_VERIFICATION: Wajib memiliki minimal 1 URL sumber primer valid dengan tanggal publikasi & nol klaim kritis tak terverifikasi."
+    },
+    {
+      "id": "log-1795579826065-o3d3",
+      "ts": "2026-11-25T04:10:26.065Z",
+      "source": "approval",
+      "employeeId": "bima",
+      "title": "Siap Approval Rifqy (Butuh Lu): Fakta Mengejutkan di Balik Chinampa Test Unique ",
+      "detail": "Video MP4 + Caption IG/TikTok/X/Shorts + Hashtag & Jadwal siap. Publikasi ditahan menunggu persetujuan manual."
+    },
+    {
+      "id": "log-1795579825928-hoae",
+      "ts": "2026-11-25T04:10:25.928Z",
+      "source": "video",
+      "employeeId": "tiara",
+      "title": "Animasi Selesai & Lulus QC Salsa (0.22 MB • -14 LUFS)",
+      "detail": "Otomatis diteruskan ke Bima (Sosmed) untuk persiapan caption & approval Rifqy."
+    },
+    {
+      "id": "log-1795579825794-hrqk",
+      "ts": "2026-11-25T04:10:25.794Z",
+      "source": "handoff",
+      "employeeId": "nadia",
+      "title": "Auto-Handoff Riset → Animasi AI (100/100)",
+      "detail": "Nadia meloloskan \"Fakta Mengejutkan di Balik Chinampa Test Unique \" (terverifikasi 2 sumber) ke Tiara."
+    },
+    {
+      "id": "log-1795579820286-xw5c",
+      "ts": "2026-11-25T04:10:20.286Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579818093-083y",
+      "ts": "2026-11-25T04:10:18.093Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579787844-3hbl",
+      "ts": "2026-11-25T04:09:47.844Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579787177-9lpg",
+      "ts": "2026-11-25T04:09:47.177Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579784915-i21b",
+      "ts": "2026-11-25T04:09:44.915Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579783178-2amz",
+      "ts": "2026-11-25T04:09:43.178Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579779735-4jzh",
+      "ts": "2026-11-25T04:09:39.735Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579777383-3zhu",
+      "ts": "2026-11-25T04:09:37.383Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579774178-m9h5",
+      "ts": "2026-11-25T04:09:34.178Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579771895-cshp",
+      "ts": "2026-11-25T04:09:31.895Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579769409-36fa",
+      "ts": "2026-11-25T04:09:29.409Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579766977-zhah",
+      "ts": "2026-11-25T04:09:26.977Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (write_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579764454-c744",
+      "ts": "2026-11-25T04:09:24.454Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (update_steps)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579623888-0woj",
+      "ts": "2026-11-25T04:07:03.888Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579623631-oczi",
+      "ts": "2026-11-25T04:07:03.631Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579620025-0wzh",
+      "ts": "2026-11-25T04:07:00.025Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (edit_file)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579608373-np2j",
+      "ts": "2026-11-25T04:06:48.373Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook PreInvocation • Nadia aktif di meja",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
+      "id": "log-1795579608134-maff",
+      "ts": "2026-11-25T04:06:48.134Z",
+      "source": "hook",
+      "employeeId": "nadia",
+      "title": "Hook Tool • Nadia (run_command)",
+      "detail": "eksekusi semuanyaa ajaa langsungg, kalau ada yang janggal atau kurang ba"
+    },
+    {
       "id": "log-1795579595970-tnwj",
       "ts": "2026-11-25T04:06:35.970Z",
       "source": "hook",
@@ -4185,182 +4361,6 @@
       "employeeId": "nadia",
       "title": "Hook PreInvocation • Nadia aktif di meja",
       "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579073532-r6xe",
-      "ts": "2026-11-25T03:57:53.532Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (search_web)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579071020-5ywk",
-      "ts": "2026-11-25T03:57:51.020Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579070680-5gp8",
-      "ts": "2026-11-25T03:57:50.680Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579070337-5b9h",
-      "ts": "2026-11-25T03:57:50.337Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579069995-8m78",
-      "ts": "2026-11-25T03:57:49.995Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579069641-j6x6",
-      "ts": "2026-11-25T03:57:49.641Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579069366-ji98",
-      "ts": "2026-11-25T03:57:49.366Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (update_steps)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579060405-5ha5",
-      "ts": "2026-11-25T03:57:40.405Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (run_command)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579059464-lw4h",
-      "ts": "2026-11-25T03:57:39.464Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579059208-qktb",
-      "ts": "2026-11-25T03:57:39.208Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579058817-mw54",
-      "ts": "2026-11-25T03:57:38.817Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579058421-3lom",
-      "ts": "2026-11-25T03:57:38.421Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579058037-ijmr",
-      "ts": "2026-11-25T03:57:38.037Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (read_file)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579038930-rx3u",
-      "ts": "2026-11-25T03:57:18.930Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (update_steps)",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795579020907-si9o",
-      "ts": "2026-11-25T03:57:00.907Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "oke gas lakukannn"
-    },
-    {
-      "id": "log-1795578973815-1821",
-      "ts": "2026-11-25T03:56:13.815Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Stop • Nadia selesai bertugas",
-      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
-    },
-    {
-      "id": "log-1795578949909-pa13",
-      "ts": "2026-11-25T03:55:49.909Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "kalau ini gimana menurut anda?# AI STUDIO HQ — MASTER DEVELOPMENT CHARTE"
-    },
-    {
-      "id": "log-1795578604543-mrxx",
-      "ts": "2026-11-25T03:50:04.543Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Stop • Nadia selesai bertugas",
-      "detail": "Nadia kembali santai ke Botanical Coffee Lounge."
-    },
-    {
-      "id": "log-1795578554570-y84t",
-      "ts": "2026-11-25T03:49:14.570Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
-    },
-    {
-      "id": "log-1795578554286-2fye",
-      "ts": "2026-11-25T03:49:14.286Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (search_web)",
-      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
-    },
-    {
-      "id": "log-1795578550330-a4sm",
-      "ts": "2026-11-25T03:49:10.330Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook Tool • Nadia (search_web)",
-      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
-    },
-    {
-      "id": "log-1795578536088-osmv",
-      "ts": "2026-11-25T03:48:56.088Z",
-      "source": "hook",
-      "employeeId": "nadia",
-      "title": "Hook PreInvocation • Nadia aktif di meja",
-      "detail": "# MASTER TASK: AI STUDIO HQ — MULTI-AGENT AUTONOMOUS WORKFLOW DEVELOPMEN"
     }
   ]
 }
