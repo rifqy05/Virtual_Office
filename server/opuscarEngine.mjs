@@ -517,6 +517,10 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
   const isChinampa = hay.includes('chinampa') || hay.includes('xochimilco') || hay.includes('aztec');
   const isRoman = hay.includes('romawi') || hay.includes('beton');
   const isMina = hay.includes('mina') || hay.includes('padi');
+  const isBiolum = hay.includes('biolum') || hay.includes('luciferin') || hay.includes('laut dalam') || hay.includes('menyala terang');
+  const isAntikythera = hay.includes('antikythera') || hay.includes('perunggu') || hay.includes('gerhana');
+  const isWoodWide = hay.includes('wood-wide') || hay.includes('wood wide') || hay.includes('mycorrhiz') || hay.includes('mikoriza') || hay.includes('jamur');
+  const isQanat = hay.includes('qanat') || hay.includes('persia') || hay.includes('aqueduct') || hay.includes('terowongan air');
   const isCyber = item.brandId === 'cyberbyte' || hay.includes('session') || hay.includes('cyber') || hay.includes('owasp') || hay.includes('hack');
 
   const scenes = timeline.scenes || [];
@@ -724,21 +728,169 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
       showSourceBadge: i === scenes.length - 1,
       callouts: []
     }));
-  } else {
-    // Dynamic Documentary Blueprint for ANY new Autopilot Research Topic (ZERO placeholders!)
-    domainKind = 'general';
+  } else if (isBiolum) {
+    domainKind = 'bioluminescence';
+    heroStat = {
+      big: '98% EFISIEN',
+      label: 'CAHAYA DINGIN ALAMI VS 10% BOHLAM PIJAR',
+      compare: [
+        { label: 'BOHLAM PIJAR', value: '10% CAHAYA • 90% PANAS', pct: 0.14, color: '#F97316' },
+        { label: 'BIOLUMINESENSI', value: '98% CAHAYA DINGIN', pct: 0.98, color: '#22D3EE' }
+      ]
+    };
+    stageLabels = [
+      'CAHAYA DI KEDALAMAN 4.000 METER',
+      'REAKSI LUCIFERIN + LUCIFERASE + O₂',
+      '98% EFISIENSI TANPA PANAS',
+      'MASA DEPAN LAMPU BIO-ALAMI'
+    ];
+    scaleStops = ['4.000 m • ABYSSAL', '15 cm • ORGAN CAHAYA', '2 nm • LUCIFERIN', '470 nm • FOTON'];
     sceneSpecs = scenes.map((sc, i) => ({
-      mode: keyframes.length > 0 ? 'keyframe' : 'editorial',
+      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'biolum-abyss' : i === 1 ? 'biolum-molecule' : i === 2 ? 'biolum-compare' : 'biolum-finale'),
+      kfIndex: i,
+      transition: i === 1 ? 'cutaway-wipe' : 'fade',
+      particles: i === 1 ? 'crystal-spark' : 'water-glint',
+      showStatCard: i === 2,
+      showSourceBadge: i === scenes.length - 1,
+      callouts: i === 0
+        ? [
+            { x: 0.48, y: 0.43, side: 'left', fig: 'ABYSSAL', title: '76% HEWAN LAUT DALAM', sub: 'Memproduksi cahaya kimia sendiri', accent: '#22D3EE', delay: 0.14 },
+            { x: 0.62, y: 0.56, side: 'left', fig: '470 nm', title: 'SPEKTRUM BIRU-CYAN', sub: 'Menembus air gelap paling jauh', accent: '#34D399', delay: 0.34 }
+          ]
+        : i === 1
+        ? [
+            { x: 0.32, y: 0.46, side: 'right', fig: 'SUBSTRAT', title: 'MOLEKUL LUCIFERIN', sub: 'Menyimpan energi kimia siap pendar', accent: '#FBBF24', delay: 0.14 },
+            { x: 0.68, y: 0.55, side: 'left', fig: 'KATALIS', title: 'ENZIM LUCIFERASE + O₂', sub: 'Melepas foton tanpa membakar panas', accent: '#22D3EE', delay: 0.34 }
+          ]
+        : []
+    }));
+  } else if (isAntikythera) {
+    domainKind = 'antikythera';
+    heroStat = {
+      big: '30+ GIGI',
+      label: 'KOMPUTER ANALOG PERUNGGU • 100 SM',
+      compare: [
+        { label: 'JAM MEKANIK EROPA', value: 'ABAD KE-14', pct: 0.30, color: '#94A3B8' },
+        { label: 'ANTIKYTHERA', value: '1.400 THN LEBIH AWAL', pct: 0.96, color: '#F59E0B' }
+      ]
+    };
+    stageLabels = [
+      'BANGKAI KAPAL 2.000 TAHUN',
+      '30+ RODA GIGI PERUNGGU PRESISI',
+      'PREDIKSI GERHANA & SIKLUS SAROS',
+      'KOMPUTER ANALOG PERTAMA DUNIA'
+    ];
+    scaleStops = ['45 m • LAUT AEGEA', '34 cm • KOTAK KAYU', '5 mm • RODA GIGI', '19 THN • ORBIT'];
+    sceneSpecs = scenes.map((sc, i) => ({
+      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'anti-wreck' : i === 1 ? 'anti-gears' : i === 2 ? 'anti-eclipse' : 'anti-gears'),
+      kfIndex: i,
+      transition: i === 1 ? 'cutaway-wipe' : 'fade',
+      particles: i === 0 ? 'water-glint' : 'sun-motes',
+      showStatCard: i === 2,
+      showSourceBadge: i === scenes.length - 1,
+      callouts: i === 1
+        ? [
+            { x: 0.50, y: 0.46, side: 'left', fig: 'GEAR b1', title: '223 GIGI SIKLUS SAROS', sub: 'Rasio astronomi presisi tinggi', accent: '#F59E0B', delay: 0.14 },
+            { x: 0.34, y: 0.58, side: 'right', fig: 'EPISIKEL', title: 'PIN-AND-SLOT BULAN', sub: 'Meniru orbit elips Kepler', accent: '#34D399', delay: 0.34 }
+          ]
+        : []
+    }));
+  } else if (isWoodWide) {
+    domainKind = 'wood-wide-web';
+    heroStat = {
+      big: '90% POHON',
+      label: 'TERHUBUNG JARINGAN JAMUR MIKORIZA',
+      compare: [
+        { label: 'AKAR TUNGGAL', value: 'JANGKAUAN SEMPIT', pct: 0.24, color: '#94A3B8' },
+        { label: 'JARINGAN MIKORIZA', value: '100× LUAS SERAPAN', pct: 0.96, color: '#34D399' }
+      ]
+    };
+    stageLabels = [
+      'INTERNET RAHASIA DI BAWAH HUTAN',
+      'SERAT HIFA JAMUR MIKORIZA',
+      'BARTER GULA, FOSFOR & SINYAL',
+      'EKOSISTEM SALING MENOPANG'
+    ];
+    scaleStops = ['40 m • KANOPI', '3 m • AKAR INDUK', '50 µm • HIFA JAMUR', '30% • KARBON'];
+    sceneSpecs = scenes.map((sc, i) => ({
+      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'wood-canopy' : i === 1 ? 'wood-hyphae' : i === 2 ? 'wood-exchange' : 'wood-hyphae'),
+      kfIndex: i,
+      transition: i === 1 ? 'cutaway-wipe' : 'fade',
+      particles: 'sun-motes',
+      showStatCard: i === 2,
+      showSourceBadge: i === scenes.length - 1,
+      callouts: i === 1
+        ? [
+            { x: 0.35, y: 0.56, side: 'right', fig: 'HIFA', title: 'SERAT MIKORIZA EMAS', sub: 'Menyambungkan akar antarpohon', accent: '#FBBF24', delay: 0.14 },
+            { x: 0.65, y: 0.45, side: 'left', fig: 'SIMBIOSIS', title: 'TRANSFER NUTRISI', sub: 'Pohon induk bantu bibit teduh', accent: '#34D399', delay: 0.34 }
+          ]
+        : []
+    }));
+  } else if (isQanat) {
+    domainKind = 'qanat';
+    heroStat = {
+      big: '3.000+ THN',
+      label: 'AIR GURUN MENGALIR TANPA POMPA & LISTRIK',
+      compare: [
+        { label: 'KANAL TERBUKA', value: '60% HILANG MENGUAP', pct: 0.34, color: '#F97316' },
+        { label: 'TEROWONGAN QANAT', value: '95% AIR TIBA DI OASIS', pct: 0.95, color: '#38BDF8' }
+      ]
+    };
+    stageLabels = [
+      'OASIS HIJAU DI TENGAH GURUN',
+      'SUMUR IBU & TEROWONGAN GRAVITASI',
+      'ANTI PENGUAPAN HINGGA 30 KM',
+      'REKAYASA AIR PERSIA ABADI'
+    ];
+    scaleStops = ['30 km • LERENG', '80 m • SUMUR IBU', '2 m • TEROWONGAN', '0 WATT • GRAVITASI'];
+    sceneSpecs = scenes.map((sc, i) => ({
+      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'qanat-desert' : i === 1 ? 'qanat-cutaway' : i === 2 ? 'qanat-evap' : 'qanat-cutaway'),
+      kfIndex: i,
+      transition: i === 1 ? 'cutaway-wipe' : 'fade',
+      particles: i === 1 ? 'water-glint' : 'sun-motes',
+      showStatCard: i === 2,
+      showSourceBadge: i === scenes.length - 1,
+      callouts: i === 1
+        ? [
+            { x: 0.25, y: 0.44, side: 'right', fig: 'AKUIFER', title: 'SUMUR IBU (MOTHER WELL)', sub: 'Menyadap air dingin di kaki gunung', accent: '#38BDF8', delay: 0.14 },
+            { x: 0.66, y: 0.56, side: 'left', fig: '0.1% SLOPE', title: 'KEMIRINGAN GRAVITASI', sub: 'Mengalir mulus tanpa mengikis dinding', accent: '#F59E0B', delay: 0.34 }
+          ]
+        : []
+    }));
+  } else {
+    // Dynamic Illustrated Motion-Design Blueprint for ANY new Autopilot Research Topic (ZERO empty text boxes!)
+    domainKind = 'general';
+    const topicLower = String(item.topicArea || '').toLowerCase();
+    const visualKind = (topicLower.includes('sains') || topicLower.includes('science') || topicLower.includes('fisika') || topicLower.includes('kimia'))
+      ? 'molecular'
+      : (topicLower.includes('sejarah') || topicLower.includes('history') || topicLower.includes('arsitektur') || topicLower.includes('teknik'))
+      ? 'cutaway'
+      : 'ecology';
+    sceneSpecs = scenes.map((sc, i) => ({
+      mode: keyframes.length > 0 ? 'keyframe' : 'smart-visual',
+      visualKind,
       kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
       zoomFrom: i % 2 === 0 ? 1.03 : 1.13,
       zoomTo: i % 2 === 0 ? 1.13 : 1.03,
       panXFrom: -0.015, panXTo: 0.015,
       panYFrom: 0, panYTo: -0.015,
-      particles: 'sun-motes',
+      particles: visualKind === 'molecular' ? 'crystal-spark' : 'sun-motes',
       warmGlow: i === scenes.length - 1,
+      showStatCard: i === Math.max(1, scenes.length - 2),
       showSourceBadge: i === scenes.length - 1,
       editorialNote: String(sc.shot || '').trim(),
-      callouts: []
+      callouts: [
+        {
+          x: i % 2 === 0 ? 0.36 : 0.64,
+          y: 0.48,
+          side: i % 2 === 0 ? 'right' : 'left',
+          fig: 'POIN 0' + (i + 1),
+          title: cleanSceneHeadline(sc, item.title, i).slice(0, 24),
+          sub: String(sc.shot || item.summary || '').slice(0, 38),
+          accent: i % 2 === 0 ? '#22D3EE' : '#F59E0B',
+          delay: 0.16
+        }
+      ]
     }));
   }
 
@@ -1327,73 +1479,497 @@ function drawCyberStageCanvas(t, u, beat) {
   ctx.restore();
 }
 
-// === BESPOKE FULL-BLEED CANVAS D: EDITORIAL VOX/KURZGESAGT DOCUMENTARY CANVAS (ANY GENERAL TOPIC — ZERO GEARS!) ===
-function drawEditorialDocCanvas(t, u, scene, spec, idx) {
+// === BESPOKE KURZGESAGT CANVAS D1: BIOLUMINESENSI LAUT DALAM (ABYSS, LUCIFERIN MOLECULAR REACTION, COLD LIGHT COMPARE) ===
+function drawBiolumCanvas(mode, t, u) {
   const s = W / 1080;
-  const palettes = [
-    ['#0F2936', '#1B4958', '#E09F3E'],
-    ['#1A2639', '#2E4365', '#34D399'],
-    ['#271E2E', '#4A3352', '#F59E0B'],
-    ['#122620', '#1E463A', '#38BDF8']
-  ];
-  const [cTop, cMid, cAcc] = palettes[idx % palettes.length];
+  // Deep Abyssal Midnight Ocean Gradient
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, cTop);
-  bg.addColorStop(0.55, cMid);
-  bg.addColorStop(1, '#0B1016');
+  bg.addColorStop(0, '#020817');
+  bg.addColorStop(0.42, '#061630');
+  bg.addColorStop(0.82, '#08203E');
+  bg.addColorStop(1, '#020612');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
 
-  // Layered illustrated editorial horizon silhouettes (parallax drift)
-  const drift = lerp(-24 * s, 24 * s, eio(u));
-  for (let layer = 0; layer < 3; layer++) {
-    const baseH = H * (0.52 + layer * 0.11);
-    ctx.fillStyle = layer === 0 ? 'rgba(255,255,255,0.06)' : layer === 1 ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.34)';
+  // Subtle volumetric abyssal ocean shafts from far above
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const rx = W * (0.15 + i * 0.24) + Math.sin(t * 0.4 + i) * 35 * s;
+    const shaft = ctx.createLinearGradient(rx, 0, rx - 90 * s, H * 0.72);
+    shaft.addColorStop(0, 'rgba(34, 211, 238, 0.09)');
+    shaft.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = shaft;
     ctx.beginPath();
-    ctx.moveTo(0, H);
-    for (let x = -40; x <= W + 40; x += 60 * s) {
-      const y = baseH + Math.sin((x + drift * (layer + 1)) * 0.0045 + layer * 2.1) * (58 - layer * 12) * s;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(W, H);
-    ctx.closePath();
-    ctx.fill();
+    ctx.moveTo(rx - 40 * s, 0); ctx.lineTo(rx + 65 * s, 0);
+    ctx.lineTo(rx + 180 * s, H * 0.72); ctx.lineTo(rx - 140 * s, H * 0.72);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+
+  // Bioluminescent marine snow plankton drifting gently
+  const rng = mulberry(8821);
+  for (let i = 0; i < 65; i++) {
+    const px = (rng() * W + Math.sin(t * 0.6 + i) * 28 * s + W) % W;
+    const py = (rng() * H - t * (12 + rng() * 18) * s + H * 3) % H;
+    const pr = (2 + rng() * 5.5) * s;
+    const pulse = 0.25 + 0.65 * Math.abs(Math.sin(t * (1.2 + rng() * 2) + i));
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(52, 211, 153, ' + pulse.toFixed(2) + ')' : 'rgba(34, 211, 238, ' + pulse.toFixed(2) + ')';
+    ctx.beginPath(); ctx.arc(px, py, pr, 0, TAU); ctx.fill();
   }
 
-  // Editorial Focus Card showcasing the REAL scene visual description & topic area (NEVER placeholder text!)
-  const enter = back(seg(u, 0.06, 0.34), 1.25);
-  const cw = W - 180 * s, ch = 430 * s;
-  const cx = 76 * s, cy = H * 0.34;
+  const cx = W * 0.5, cy = H * 0.46;
+
+  if (mode === 'biolum-abyss' || mode === 'biolum-finale') {
+    // Stylized Kurzgesagt Luminous Deep-Sea Jellyfish + Glowing Tentacles + Concentric Sonar Rings!
+    const bobY = Math.sin(t * 2.1) * 24 * s;
+    const jx = cx, jy = cy - 30 * s + bobY;
+    const expand = 1 + 0.06 * Math.sin(t * 2.1 - 0.5);
+
+    // Outer bioluminescent cyan aura
+    const aura = ctx.createRadialGradient(jx, jy, 20 * s, jx, jy, 420 * s);
+    aura.addColorStop(0, 'rgba(34, 211, 238, 0.42)');
+    aura.addColorStop(0.45, 'rgba(16, 185, 129, 0.16)');
+    aura.addColorStop(1, 'rgba(2, 8, 23, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(jx, jy, 420 * s, 0, TAU); ctx.fill();
+
+    // Flowing glowing tentacles (7 sinusoidal ribbons)
+    ctx.save();
+    for (let k = -3; k <= 3; k++) {
+      const tx = jx + k * 34 * s;
+      const len = (240 + (3 - Math.abs(k)) * 55) * s;
+      ctx.beginPath();
+      ctx.moveTo(tx, jy + 35 * s);
+      for (let step = 1; step <= 14; step++) {
+        const f = step / 14;
+        const wx = tx + Math.sin(t * 3.2 - f * 4.5 + k * 0.8) * (24 * f + 6) * s;
+        const wy = jy + 35 * s + f * len;
+        ctx.lineTo(wx, wy);
+      }
+      ctx.strokeStyle = Math.abs(k) % 2 === 0 ? 'rgba(34, 211, 238, 0.78)' : 'rgba(52, 211, 153, 0.65)';
+      ctx.lineWidth = (7 - Math.abs(k)) * s;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Translucent layered Kurzgesagt bell dome
+    ctx.save();
+    ctx.translate(jx, jy);
+    ctx.scale(expand, 2 - expand);
+    const bellG = ctx.createRadialGradient(0, -40 * s, 18 * s, 0, 0, 210 * s);
+    bellG.addColorStop(0, '#CFFAFE');
+    bellG.addColorStop(0.42, '#22D3EE');
+    bellG.addColorStop(0.82, '#0284C7');
+    bellG.addColorStop(1, 'rgba(14, 116, 144, 0.85)');
+    ctx.fillStyle = bellG;
+    ctx.beginPath();
+    ctx.arc(0, 35 * s, 185 * s, Math.PI, 0, false);
+    ctx.bezierCurveTo(185 * s, 85 * s, -185 * s, 85 * s, -185 * s, 35 * s);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#E0F2FE';
+    ctx.lineWidth = 4 * s;
+    ctx.stroke();
+
+    // Glowing photophore ribs inside the bell
+    for (let r = -2; r <= 2; r++) {
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.68)';
+      ctx.lineWidth = 4 * s;
+      ctx.beginPath();
+      ctx.moveTo(r * 22 * s, -125 * s);
+      ctx.quadraticCurveTo(r * 65 * s, -35 * s, r * 58 * s, 45 * s);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Secondary glowing anglerfish silhouette + glowing lure at bottom-right
+    const ax = W * 0.74 + Math.sin(t * 1.1) * 20 * s;
+    const ay = H * 0.62 + Math.cos(t * 1.4) * 14 * s;
+    const lureGlow = ctx.createRadialGradient(ax - 115 * s, ay - 60 * s, 4 * s, ax - 115 * s, ay - 60 * s, 72 * s);
+    lureGlow.addColorStop(0, '#FEF08A');
+    lureGlow.addColorStop(0.4, 'rgba(34, 211, 238, 0.65)');
+    lureGlow.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = lureGlow;
+    ctx.beginPath(); ctx.arc(ax - 115 * s, ay - 60 * s, 72 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#0B1D36';
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 3 * s;
+    ctx.beginPath(); ctx.ellipse(ax, ay, 72 * s, 48 * s, -0.1, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ax - 45 * s, ay - 35 * s); ctx.quadraticCurveTo(ax - 95 * s, ay - 105 * s, ax - 115 * s, ay - 60 * s); ctx.stroke();
+    ctx.fillStyle = '#FEF9C3';
+    ctx.beginPath(); ctx.arc(ax - 115 * s, ay - 60 * s, 11 * s, 0, TAU); ctx.fill();
+  } else if (mode === 'biolum-molecule') {
+    // TRUE MOLECULAR ZOOM: Luciferin (golden ring) + Luciferase (enzyme dock) + O2 converging & IGNITING into 470nm blue photon burst!
+    const dockP = eio(seg(u, 0.08, 0.56));
+    const igniteP = eo(seg(u, 0.50, 0.94));
+
+    // Precision Kurzgesagt circular microscope lens ring
+    ctx.save();
+    ctx.strokeStyle = 'rgba(34, 211, 238, 0.25)';
+    ctx.lineWidth = 3 * s;
+    ctx.setLineDash([14 * s, 10 * s]);
+    ctx.beginPath(); ctx.arc(cx, cy, 380 * s, t * 0.25, t * 0.25 + TAU); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255, 200, 74, 0.35)';
+    ctx.beginPath(); ctx.arc(cx, cy, 290 * s, 0, TAU); ctx.stroke();
+    ctx.restore();
+
+    // Expanding 470nm Cyan Photon Wave when molecules dock!
+    if (igniteP > 0.01) {
+      for (let w = 0; w < 3; w++) {
+        const wp = clamp(igniteP * 1.4 - w * 0.22);
+        if (wp <= 0) continue;
+        const rad = lerp(40 * s, 420 * s, wp);
+        ctx.strokeStyle = 'rgba(34, 211, 238, ' + ((1 - wp) * 0.85).toFixed(2) + ')';
+        ctx.lineWidth = (10 - wp * 7) * s;
+        ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.stroke();
+      }
+      const flash = ctx.createRadialGradient(cx, cy, 10 * s, cx, cy, 340 * s * igniteP);
+      flash.addColorStop(0, 'rgba(236, 254, 255, ' + (0.9 * igniteP).toFixed(2) + ')');
+      flash.addColorStop(0.35, 'rgba(34, 211, 238, ' + (0.65 * igniteP).toFixed(2) + ')');
+      flash.addColorStop(1, 'rgba(34, 211, 238, 0)');
+      ctx.fillStyle = flash;
+      ctx.beginPath(); ctx.arc(cx, cy, 340 * s * igniteP, 0, TAU); ctx.fill();
+    }
+
+    // Left: LUCIFERIN hexagonal aromatic molecule moving smoothly into center
+    const lx = lerp(W * 0.24, cx - 58 * s, dockP);
+    const ly = cy + Math.sin(t * 2.5) * 14 * s * (1 - dockP * 0.7);
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(lerp(-0.4, 0, dockP) + Math.sin(t * 1.6) * 0.08);
+    // Double hexagonal ring
+    ctx.strokeStyle = '#FBBF24';
+    ctx.lineWidth = 8 * s;
+    for (const ox of [-46 * s, 46 * s]) {
+      ctx.beginPath();
+      for (let v = 0; v < 6; v++) {
+        const a = (v / 6) * TAU;
+        const vx = ox + Math.cos(a) * 52 * s, vy = Math.sin(a) * 52 * s;
+        if (v === 0) ctx.moveTo(vx, vy); else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.22)';
+      ctx.fill(); ctx.stroke();
+    }
+    for (const [ax, ay, col] of [[-98*s, 0, '#FEF08A'], [0, -52*s, '#34D399'], [98*s, 0, '#22D3EE'], [0, 52*s, '#F59E0B']]) {
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(ax, ay, 18 * s, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3 * s; ctx.stroke();
+    }
+    ctx.fillStyle = '#FEF9C3';
+    ctx.font = '900 ' + Math.round(24 * s) + 'px Consolas, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('LUCIFERIN', 0, 96 * s);
+    ctx.restore();
+
+    // Right: LUCIFERASE enzyme C-shaped docking cradle
+    const ex = lerp(W * 0.76, cx + 62 * s, dockP);
+    const ey = cy - Math.sin(t * 2.2) * 14 * s * (1 - dockP * 0.7);
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.28)';
+    ctx.strokeStyle = '#38BDF8';
+    ctx.lineWidth = 7 * s;
+    ctx.beginPath();
+    ctx.arc(0, 0, 118 * s, 0.52, TAU - 0.52, false);
+    ctx.arc(-28 * s, 0, 52 * s, TAU - 0.7, 0.7, true);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#E0F2FE';
+    ctx.font = '900 ' + Math.round(24 * s) + 'px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('LUCIFERASE', 12 * s, 152 * s);
+    ctx.restore();
+
+    // Top: O2 diatomic oxygen molecule descending into active site!
+    const oy = lerp(H * 0.26, cy - 88 * s, dockP);
+    ctx.save();
+    ctx.translate(cx, oy);
+    ctx.fillStyle = '#34D399';
+    ctx.beginPath(); ctx.arc(-24 * s, 0, 26 * s, 0, TAU); ctx.arc(24 * s, 0, 26 * s, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3 * s; ctx.stroke();
+    ctx.fillStyle = '#022C22';
+    ctx.font = '900 ' + Math.round(24 * s) + 'px Consolas, monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('O₂', 0, 1 * s);
+    ctx.restore();
+
+    // Reaction Equation Pill cleanly above bottom safe zone
+    if (igniteP > 0.15) {
+      ctx.save();
+      ctx.globalAlpha = clamp(igniteP * 1.5);
+      ctx.fillStyle = 'rgba(6, 24, 48, 0.90)';
+      roundRect(ctx, 110 * s, H * 0.625, W - 220 * s, 72 * s, 999);
+      ctx.fill();
+      ctx.strokeStyle = '#22D3EE'; ctx.lineWidth = 3 * s; ctx.stroke();
+      ctx.fillStyle = '#E0F2FE';
+      ctx.font = '800 ' + Math.round(25 * s) + 'px Consolas, monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('LUCIFERIN + O₂  →  FOTON BIRU (470 nm) + 0° PANAS', cx, H * 0.625 + 36 * s);
+      ctx.restore();
+    }
+  } else {
+    // SCENE 3: Split Visual Efficiency Comparison (Hot Wasteful Bulb 10% vs Cold Bioluminescent Orb 98%)
+    const lx = W * 0.28, rx = W * 0.72, by = H * 0.38;
+    // Left: Incandescent Bulb radiating wasted red heat waves
+    for (let h = 1; h <= 3; h++) {
+      const hr = (80 + h * 46 + ((t * 45) % 46)) * s;
+      ctx.strokeStyle = 'rgba(249, 115, 22, ' + Math.max(0, 0.55 - h * 0.14).toFixed(2) + ')';
+      ctx.lineWidth = 4 * s;
+      ctx.setLineDash([12 * s, 10 * s]);
+      ctx.beginPath(); ctx.arc(lx, by, hr, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.fillStyle = '#EA580C';
+    ctx.beginPath(); ctx.arc(lx, by, 76 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#FDE047';
+    ctx.beginPath(); ctx.arc(lx, by, 34 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#475569';
+    roundRect(ctx, lx - 34 * s, by + 68 * s, 68 * s, 44 * s, 10 * s); ctx.fill();
+    ctx.fillStyle = '#FDBA74';
+    ctx.font = '900 ' + Math.round(30 * s) + 'px "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('BOHLAM PIJAR', lx, by + 150 * s);
+    ctx.fillStyle = '#F87171';
+    ctx.font = '800 ' + Math.round(24 * s) + 'px Consolas, monospace';
+    ctx.fillText('90% TERBUANG PANAS', lx, by + 186 * s);
+
+    // Right: Pure Cold Bioluminescent Orb (98% light!)
+    const coldG = ctx.createRadialGradient(rx, by, 14 * s, rx, by, 185 * s);
+    coldG.addColorStop(0, '#FFFFFF');
+    coldG.addColorStop(0.32, '#22D3EE');
+    coldG.addColorStop(0.68, 'rgba(52, 211, 153, 0.35)');
+    coldG.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    ctx.fillStyle = coldG;
+    ctx.beginPath(); ctx.arc(rx, by, 185 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#ECFEFF';
+    ctx.beginPath(); ctx.arc(rx, by, 74 * s * (0.96 + 0.04 * Math.sin(t * 4)), 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#34D399'; ctx.lineWidth = 5 * s; ctx.stroke();
+    ctx.fillStyle = '#67E8F9';
+    ctx.font = '900 ' + Math.round(30 * s) + 'px "Segoe UI", sans-serif';
+    ctx.fillText('BIOLUMINESENSI', rx, by + 150 * s);
+    ctx.fillStyle = '#34D399';
+    ctx.font = '800 ' + Math.round(24 * s) + 'px Consolas, monospace';
+    ctx.fillText('98% CAHAYA DINGIN', rx, by + 186 * s);
+  }
+}
+
+// === BESPOKE KURZGESAGT CANVAS D2: ANTIKYTHERA MECHANISM (INTERLOCKING BRONZE ASTRONOMICAL GEARS & SAROS ECLIPSE) ===
+function drawAntikytheraCanvas(mode, t, u) {
+  const s = W / 1080;
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, mode === 'anti-wreck' ? '#072235' : '#18130E');
+  bg.addColorStop(0.55, mode === 'anti-wreck' ? '#0C374F' : '#291F14');
+  bg.addColorStop(1, '#0C0906');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W * 0.5, cy = H * 0.45;
+  function drawBronzeGear(gx, gy, outerR, teeth, angle, fill, stroke) {
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    const innerR = outerR * 0.84;
+    for (let i = 0; i < teeth * 2; i++) {
+      const a = (i / (teeth * 2)) * TAU;
+      const r = i % 2 === 0 ? outerR : innerR;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = stroke; ctx.lineWidth = 3 * s; ctx.stroke();
+    // 4 antique spokes
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#14100B';
+    for (let k = 0; k < 4; k++) {
+      const a0 = k * Math.PI * 0.5 + 0.22;
+      const a1 = (k + 1) * Math.PI * 0.5 - 0.22;
+      ctx.beginPath();
+      ctx.arc(0, 0, innerR * 0.72, a0, a1);
+      ctx.arc(0, 0, innerR * 0.26, a1, a0, true);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = stroke;
+    ctx.beginPath(); ctx.arc(0, 0, outerR * 0.14, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  // Concentric antique astrolabe measurement rings
+  ctx.strokeStyle = 'rgba(245, 184, 65, 0.22)';
+  ctx.lineWidth = 2 * s;
+  for (const r of [240, 330, 415]) {
+    ctx.beginPath(); ctx.arc(cx, cy, r * s, 0, TAU); ctx.stroke();
+  }
+
+  // Mathematically meshed counter-rotating bronze gear train!
+  drawBronzeGear(cx, cy, 210 * s, 28, t * 0.45, '#8A632C', '#F5B841');
+  drawBronzeGear(cx - 215 * s, cy + 165 * s, 118 * s, 16, -t * 0.78 + 0.2, '#4A7C6A', '#6EE7B7');
+  drawBronzeGear(cx + 225 * s, cy - 140 * s, 132 * s, 18, -t * 0.70, '#9A6B2F', '#FCD34D');
+  drawBronzeGear(cx + 185 * s, cy + 190 * s, 96 * s, 14, t * 0.92, '#6E5229', '#F59E0B');
+
+  if (mode === 'anti-eclipse') {
+    // Orbiting Sun & Lunar Eclipse Alignment Ring!
+    const sunA = t * 0.9;
+    const moonA = t * 2.1;
+    const sx = cx + Math.cos(sunA) * 290 * s, sy = cy + Math.sin(sunA) * 290 * s;
+    const mx = cx + Math.cos(moonA) * 185 * s, my = cy + Math.sin(moonA) * 185 * s;
+    ctx.fillStyle = '#FBBF24';
+    ctx.beginPath(); ctx.arc(sx, sy, 38 * s, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#E2E8F0';
+    ctx.beginPath(); ctx.arc(mx, my, 24 * s, 0, TAU); ctx.fill();
+  }
+}
+
+// === BESPOKE KURZGESAGT CANVAS D3: WOOD WIDE WEB (MYCORRHIZAL FOREST SUBTERRANEAN NETWORK) ===
+function drawWoodWideCanvas(mode, t, u) {
+  const s = W / 1080;
+  const groundY = H * 0.44;
+  // Forest twilight sky above + rich dark soil cutaway below
+  const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+  sky.addColorStop(0, '#0D2622'); sky.addColorStop(1, '#1E4D40');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, groundY);
+  const soil = ctx.createLinearGradient(0, groundY, 0, H);
+  soil.addColorStop(0, '#2B1D14'); soil.addColorStop(0.55, '#1B110B'); soil.addColorStop(1, '#0D0805');
+  ctx.fillStyle = soil; ctx.fillRect(0, groundY, W, H - groundY);
+
+  // Two trees above ground: tall Mother Tree (left) & shaded Sapling (right)
+  const t1x = W * 0.28, t2x = W * 0.72;
+  ctx.fillStyle = '#5C3A21';
+  roundRect(ctx, t1x - 28 * s, groundY - 290 * s, 56 * s, 300 * s, 12 * s); ctx.fill();
+  roundRect(ctx, t2x - 16 * s, groundY - 170 * s, 32 * s, 180 * s, 8 * s); ctx.fill();
+  ctx.fillStyle = '#15803D';
+  ctx.beginPath(); ctx.arc(t1x, groundY - 300 * s, 138 * s, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#22C55E';
+  ctx.beginPath(); ctx.arc(t1x - 50 * s, groundY - 260 * s, 96 * s, 0, TAU); ctx.arc(t2x, groundY - 175 * s, 82 * s, 0, TAU); ctx.fill();
+
+  // Glowing golden-cyan Mycorrhizal Fungal Hyphae connecting roots underground!
+  const grow = mode === 'wood-canopy' ? 0.55 : eio(seg(u, 0.04, 0.65));
+  const strands = [
+    [[t1x, groundY], [W*0.36, groundY+140*s], [W*0.50, groundY+180*s], [W*0.64, groundY+145*s], [t2x, groundY]],
+    [[t1x, groundY], [W*0.33, groundY+240*s], [W*0.50, groundY+295*s], [W*0.68, groundY+235*s], [t2x, groundY]],
+    [[t1x, groundY], [W*0.42, groundY+95*s],  [W*0.58, groundY+110*s], [t2x, groundY]]
+  ];
   ctx.save();
-  ctx.translate(cx + cw * 0.5, cy + ch * 0.5);
-  ctx.scale(enter, enter);
-  ctx.translate(-cw * 0.5, -ch * 0.5);
+  strands.forEach((pts, si) => {
+    ctx.beginPath();
+    pts.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.strokeStyle = si === 1 ? 'rgba(52, 211, 153, 0.72)' : 'rgba(251, 191, 36, 0.85)';
+    ctx.lineWidth = (6 - si) * s;
+    ctx.stroke();
 
-  ctx.fillStyle = 'rgba(12, 18, 26, 0.78)';
-  roundRect(ctx, 0, 0, cw, ch, 28 * s);
-  ctx.fill();
-  ctx.strokeStyle = cAcc;
-  ctx.lineWidth = 3 * s;
-  ctx.stroke();
-
-  ctx.fillStyle = cAcc;
-  ctx.font = '700 ' + Math.round(24 * s) + 'px Consolas, monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(String(BP.topicArea || 'EDUKASI VISUAL').toUpperCase() + '  •  SCENE 0' + (idx + 1), 38 * s, 36 * s);
-
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '800 ' + Math.round(44 * s) + 'px "Segoe UI", system-ui, sans-serif';
-  const noteText = spec?.editorialNote || scene?.shot || BP.title;
-  const lines = wrapTextLines(ctx, noteText, cw - 76 * s, 4);
-  lines.forEach((ln, li) => {
-    ctx.fillText(ln, 38 * s, 96 * s + li * 58 * s);
+    // Animated glowing nutrient pulses traveling from Mother Tree -> Sapling!
+    const p = (t * (0.42 + si * 0.12) + si * 0.3) % 1;
+    const segIdx = Math.min(pts.length - 2, Math.floor(p * (pts.length - 1)));
+    const localF = (p * (pts.length - 1)) - segIdx;
+    const nx = lerp(pts[segIdx][0], pts[segIdx + 1][0], localF);
+    const ny = lerp(pts[segIdx][1], pts[segIdx + 1][1], localF);
+    const g = ctx.createRadialGradient(nx, ny, 2 * s, nx, ny, 34 * s * grow);
+    g.addColorStop(0, '#FFFFFF');
+    g.addColorStop(0.4, si === 1 ? '#34D399' : '#FBBF24');
+    g.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(nx, ny, 34 * s, 0, TAU); ctx.fill();
   });
-
-  ctx.fillStyle = 'rgba(203, 213, 225, 0.86)';
-  ctx.font = '600 ' + Math.round(24 * s) + 'px Consolas, monospace';
-  ctx.fillText(BP.sourceCitation, 38 * s, ch - 56 * s, cw - 76 * s);
   ctx.restore();
+}
+
+// === BESPOKE KURZGESAGT CANVAS D4: QANAT PERSIA (DESERT MOUNTAIN AQUIFER & GRAVITY TUNNEL CUTAWAY) ===
+function drawQanatCanvas(mode, t, u) {
+  const s = W / 1080;
+  // Warm Persian sunset sky
+  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.48);
+  sky.addColorStop(0, '#1E293B'); sky.addColorStop(0.55, '#B45309'); sky.addColorStop(1, '#F59E0B');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H * 0.5);
+
+  // Sloped desert mountain cross-section (high aquifer left -> emerald oasis village right)
+  ctx.fillStyle = '#92400E';
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.28); ctx.lineTo(W * 0.42, H * 0.43); ctx.lineTo(W, H * 0.50);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#451A03';
+  ctx.beginPath();
+  ctx.moveTo(0, H * 0.42); ctx.lineTo(W * 0.50, H * 0.52); ctx.lineTo(W, H * 0.58);
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  // Mountain blue aquifer pocket (left)
+  ctx.fillStyle = '#0284C7';
+  ctx.beginPath(); ctx.ellipse(W * 0.14, H * 0.50, 150 * s, 72 * s, 0.15, 0, TAU); ctx.fill();
+
+  // Gently sloped underground Qanat gravity tunnel + 5 vertical maintenance shafts!
+  const tunY1 = H * 0.51, tunY2 = H * 0.575;
+  ctx.strokeStyle = '#0C141D'; ctx.lineWidth = 34 * s;
+  ctx.beginPath(); ctx.moveTo(W * 0.16, tunY1); ctx.lineTo(W * 0.88, tunY2); ctx.stroke();
+
+  // Vertical maintenance shafts rising to desert surface
+  for (let i = 0; i < 5; i++) {
+    const f = i / 4;
+    const sx = lerp(W * 0.22, W * 0.76, f);
+    const topY = lerp(H * 0.35, H * 0.48, f);
+    const botY = lerp(tunY1, tunY2, f);
+    ctx.strokeStyle = '#1C1917'; ctx.lineWidth = 14 * s;
+    ctx.beginPath(); ctx.moveTo(sx, topY); ctx.lineTo(sx, botY); ctx.stroke();
+  }
+
+  // Animated luminous turquoise water flowing smoothly by pure gravity!
+  ctx.strokeStyle = '#38BDF8'; ctx.lineWidth = 18 * s;
+  ctx.beginPath(); ctx.moveTo(W * 0.16, tunY1 + 4 * s); ctx.lineTo(W * 0.88, tunY2 + 4 * s); ctx.stroke();
+  for (let d = 0; d < 8; d++) {
+    const f = ((t * 0.35 + d / 8) % 1);
+    const dx = lerp(W * 0.18, W * 0.86, f);
+    const dy = lerp(tunY1 + 4 * s, tunY2 + 4 * s, f);
+    ctx.fillStyle = '#E0F2FE';
+    ctx.beginPath(); ctx.arc(dx, dy, 8 * s, 0, TAU); ctx.fill();
+  }
+
+  // Lush emerald Oasis Palms on right exit!
+  ctx.fillStyle = '#10B981';
+  ctx.beginPath(); ctx.arc(W * 0.88, H * 0.48, 72 * s, 0, TAU); ctx.fill();
+  ctx.fillStyle = '#34D399';
+  ctx.beginPath(); ctx.arc(W * 0.82, H * 0.50, 48 * s, 0, TAU); ctx.fill();
+}
+
+// === BESPOKE KURZGESAGT CANVAS D5: SMART UNIVERSAL MOTION GRAPHICS (FOR ANY FUTURE AUTOPILOT TOPIC — ZERO TEXT BOXES!) ===
+function drawSmartVisualCanvas(t, u, spec, idx) {
+  const s = W / 1080;
+  const kind = spec?.visualKind || 'molecular';
+  const palettes = [
+    ['#071426', '#102A43', '#22D3EE'],
+    ['#121A2E', '#1E3A5F', '#F59E0B'],
+    ['#0B241E', '#164E3F', '#34D399'],
+    ['#1C152B', '#33224F', '#A78BFA']
+  ];
+  const [cTop, cMid, cAcc] = palettes[idx % palettes.length];
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, cTop); bg.addColorStop(0.55, cMid); bg.addColorStop(1, '#070B12');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+
+  const cx = W * 0.5, cy = H * 0.45;
+  // Kurzgesagt orbital scientific visual (atomic/planetary/ecosystem rings + pulsing core — ZERO PowerPoint text boxes!)
+  const aura = ctx.createRadialGradient(cx, cy, 20 * s, cx, cy, 380 * s);
+  aura.addColorStop(0, cAcc + '55'); aura.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(cx, cy, 380 * s, 0, TAU); ctx.fill();
+
+  for (let ring = 1; ring <= 3; ring++) {
+    const rad = (110 + ring * 88) * s;
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.28 - ring * 0.06).toFixed(2) + ')';
+    ctx.lineWidth = (4 - ring * 0.6) * s;
+    ctx.beginPath(); ctx.arc(cx, cy, rad, 0, TAU); ctx.stroke();
+
+    const orbA = t * (0.7 / ring) * (ring % 2 ? 1 : -1) + idx;
+    const ox = cx + Math.cos(orbA) * rad, oy = cy + Math.sin(orbA) * rad;
+    ctx.fillStyle = ring === 1 ? '#FFFFFF' : cAcc;
+    ctx.beginPath(); ctx.arc(ox, oy, (24 - ring * 4) * s, 0, TAU); ctx.fill();
+  }
+
+  // Central glowing scientific emblem sphere
+  const coreP = 1 + 0.05 * Math.sin(t * 3.2);
+  ctx.fillStyle = cAcc;
+  ctx.beginPath(); ctx.arc(cx, cy, 86 * s * coreP, 0, TAU); ctx.fill();
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 4 * s; ctx.stroke();
 }
 
 // === AMBIENT LIFE PARTICLES (SUN MOTES / WATER GLINTS / CRYSTAL SPARKS) ===
@@ -1676,12 +2252,12 @@ function drawScaleRibbon(stageIdx, theme) {
   ctx.lineWidth = 2 * s;
   ctx.stroke();
   for (let i = 0; i < 4; i++) {
-    const sx = 152 * s + i * ((rw - 160 * s) / 3);
+    const sx = 178 * s + i * ((rw - 212 * s) / 3);
     const active = i <= stageIdx;
     ctx.fillStyle = active ? theme.accent : 'rgba(255,255,255,0.22)';
     ctx.beginPath(); ctx.arc(sx, ribY + 30 * s, (i === stageIdx ? 10 : 7) * s, 0, TAU); ctx.fill();
     ctx.fillStyle = active ? '#FFFFFF' : '#94A3B8';
-    ctx.font = '700 ' + Math.round(17 * s) + 'px Consolas, monospace';
+    ctx.font = '700 ' + Math.round(16 * s) + 'px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.fillText(BP.scaleStops[i] || ('S' + (i + 1)), sx, ribY + 62 * s);
   }
@@ -1811,7 +2387,27 @@ function drawSceneVisualLayer(sceneIdx, u, t) {
     drawCyberStageCanvas(t, u, spec.cyberBeat ?? sceneIdx);
     return;
   }
-  drawEditorialDocCanvas(t, u, sc, spec, sceneIdx);
+  if (String(spec.mode || '').startsWith('biolum-')) {
+    drawBiolumCanvas(spec.mode, t, u);
+    drawAmbientParticles(spec.particles || 'water-glint', t);
+    return;
+  }
+  if (String(spec.mode || '').startsWith('anti-')) {
+    drawAntikytheraCanvas(spec.mode, t, u);
+    drawAmbientParticles(spec.particles || 'sun-motes', t);
+    return;
+  }
+  if (String(spec.mode || '').startsWith('wood-')) {
+    drawWoodWideCanvas(spec.mode, t, u);
+    drawAmbientParticles(spec.particles || 'sun-motes', t);
+    return;
+  }
+  if (String(spec.mode || '').startsWith('qanat-')) {
+    drawQanatCanvas(spec.mode, t, u);
+    drawAmbientParticles(spec.particles || 'sun-motes', t);
+    return;
+  }
+  drawSmartVisualCanvas(t, u, spec, sceneIdx);
   drawAmbientParticles(spec.particles || 'sun-motes', t);
 }
 
@@ -1868,10 +2464,10 @@ window.render = function(t) {
     drawEditorialCallout(pin, u, clamped, theme);
   }
 
-  // Optional Hero Stat / Comparison Card, Scale Ribbon & Verified Source Citation
+  // Optional Hero Stat / Comparison Card, Scale Ribbon & Verified Source Citation (NEVER overlap!)
   if (spec.showStatCard) {
     drawHeroStatCard(u, theme, Boolean(spec.showSourceBadge));
-  } else if (theme.showScaleRibbon) {
+  } else if (theme.showScaleRibbon && !spec.showSourceBadge) {
     drawScaleRibbon(stageIdx, theme);
   }
   if (spec.showSourceBadge) {
@@ -2050,6 +2646,7 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
     styleSlug: safeSlug,
     styleTitle: blueprint.styleTitle,
     engineFamily: blueprint.engineFamily,
+    visualMode: blueprint.keyframes.length > 0 ? `Diorama 3D (${blueprint.keyframes.length} keyframe)` : `Kurzgesagt Motion (${blueprint.domainKind})`,
     filmDir,
     videoUrl: `/videos/${finalName}?v=${vTag}`,
     posterUrl: `/videos/${filmSlug}-poster.jpg?v=${vTag}`,

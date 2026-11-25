@@ -462,6 +462,71 @@ export function registerProductionHandlers({ jobQueue, workers, broadcast, store
           scheduledDate: socialPkg.proposedSlot.date,
           scheduledTime: socialPkg.proposedSlot.time
         });
+
+        // Cross-Division Handoff: Bima ALSO prepares a companion 7-Slide Sosmed Carousel in tab "Sosmed" (status: butuh-lu, ZERO auto-publish!)
+        const companionId = `socmed-from-${item.id}`;
+        if (item.category === 'animasi' && !storeInst.getItem(companionId)) {
+          const scenes = item.animationPack?.scenes || [];
+          const slides = [
+            {
+              tag: `${socialPkg.brandId === 'cyberbyte' ? 'CYBERBYTE' : 'AI CRAFT'} • CAROUSEL`,
+              headline: item.title.slice(0, 68),
+              body: briefObj.hook || item.summary,
+              highlight: 'Geser 7 slide untuk ringkasan visual + fakta primer'
+            },
+            ...scenes.slice(0, 4).map((sc, si) => ({
+              tag: `POIN 0${si + 1} • ${sc.time || 'RINGKAS'}`,
+              headline: String(sc.shot || item.title).slice(0, 64),
+              body: sc.vo || sc.shot,
+              highlight: `Diambil dari episode 9:16 • ${(item.sources?.[0]?.title || 'Sumber Terverifikasi').slice(0, 38)}`
+            })),
+            {
+              tag: 'INTISARI UTAMA',
+              headline: 'Kenapa Fakta Ini Penting Untuk Diingat?',
+              body: item.script?.body || item.summary,
+              highlight: `Skor Riset Nadia: ${item.viralScore || 90}/100`
+            },
+            {
+              tag: 'SIMPAN & TONTON VIDEO',
+              headline: 'Tonton Versi Animasi 9:16 Lengkapnya!',
+              body: item.script?.cta || `Follow ${socialPkg.brandId === 'cyberbyte' ? '@cyberbyte.id' : '@aicraft.studio'} buat fakta visual & animasi edukasi berikutnya.`,
+              highlight: `Simpan carousel ini • Link video di Bio`
+            }
+          ].slice(0, 7);
+
+          storeInst.getState().items.unshift({
+            id: companionId,
+            sourceAnimId: item.id,
+            title: `[Carousel] ${item.title}`,
+            category: 'sosmed',
+            divisionId: 'divisi-content-growth',
+            ownerId: 'bima',
+            brandId: socialPkg.brandId,
+            platform: 'Instagram + TikTok + X',
+            format: 'Carousel 7 Slide (1080×1350)',
+            status: 'butuh-lu',
+            priority: 'P1',
+            fromAutopilot: true,
+            topicArea: item.topicArea,
+            sources: item.sources || [],
+            scheduledDate: socialPkg.proposedSlot.date,
+            scheduledTime: socialPkg.proposedSlot.time,
+            summary: item.summary,
+            script: {
+              hook: briefObj.hook || item.script?.hook || item.title,
+              body: item.script?.body || item.summary,
+              cta: item.script?.cta || 'Simpan carousel ini & bagikan ke teman kamu!',
+              slides
+            },
+            captions: {
+              igTiktok: socialPkg.captions.igTiktok,
+              xThread: socialPkg.captions.xThread
+            },
+            carousel: { rendered: false, renderedAt: null, slides: [], designCritique: null },
+            revisions: []
+          });
+          storeInst._save();
+        }
       }
 
       storeInst.addActivity({
