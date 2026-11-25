@@ -66,18 +66,9 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
 
       <div class="office-viewport" data-office-viewport>
         <div class="office-camera mode-${mode}" data-office-camera style="transform:${getCameraTransform(compact ? 'all' : roomFilter, rooms)};">
-          <img class="office-bg-img" src="/assets/office-loft-empty.jpg" alt="Kantor Virtual Isometrik 2.5D AI Studio HQ" draggable="false" />
-          <div class="office-atmosphere"></div>
-          ${zones
-            .map(
-              (z) =>
-                `<div class="zone-tag ${z.soc ? 'soc' : ''} ${!compact && roomFilter !== 'all' && roomFilter !== z.id ? 'dimmed' : ''}" style="left:${z.x}%; top:${z.y}%;">${z.label}</div>`
-            )
-            .join('')}
-          <div class="fx-layer" data-fx-layer></div>
-          <div class="actors-layer" data-actors-layer></div>
+          <canvas class="pixel-office-canvas" data-pixel-canvas width="1152" height="672" aria-label="Kantor Virtual Pixel Art AI Studio HQ"></canvas>
         </div>
-        ${compact ? '' : `<div class="office-hint-pill">Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong> berjalan lewat koridor</div>`}
+        ${compact ? '' : `<div class="office-hint-pill">Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong> via A* • Klik karyawan / Mochi untuk interaksi</div>`}
       </div>
 
       ${
@@ -261,8 +252,8 @@ export function renderKantorTab(ctx) {
   return `
     <div class="section-header" style="margin-bottom:12px;">
       <div>
-        <h1 class="page-title">Kantor Virtual 2.5D — Living Agentic Studio</h1>
-        <p class="page-sub">10 figur 3D full-body + Mochi hidup &amp; berjalan mandiri lewat koridor, kolaborasi handoff antar divisi, dan langsung ke meja saat hook Antigravity aktif.</p>
+        <h1 class="page-title">Kantor Virtual Pixel Studio — Living Agentic HQ</h1>
+        <p class="page-sub">Tilemap Pixel Art 2D (A* anti-nembus, Y-sorting asli, animasi jalan 4 arah &amp; ngetik) untuk 10 agen AI + Mochi. Modular di <span class="mono">officeMap.js</span> agar mudah ditambah objek/ruangan baru.</p>
       </div>
       <div class="toolbar-group">
         <span class="pill-tag sage">Hook Antigravity: Aktif</span>

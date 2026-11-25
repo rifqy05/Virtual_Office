@@ -135,7 +135,8 @@ function mountLiveOfficeIfVisible() {
     officeEngine.mount(shell, {
       compact: ctx.tab === 'ringkasan',
       roomFilter: ctx.tab === 'ringkasan' ? 'all' : ctx.roomFilter,
-      selectedEmployeeId: ctx.selectedEmployeeId
+      selectedEmployeeId: ctx.selectedEmployeeId,
+      officeMode: ctx.officeMode
     });
   } else {
     officeEngine.stop();
@@ -576,6 +577,7 @@ function applyModeClassInPlace(mode) {
   document.querySelectorAll('[data-office-mode]').forEach((b) => {
     b.classList.toggle('active', b.dataset.officeMode === mode);
   });
+  officeEngine.updateViewPrefs({ officeMode: mode });
 }
 
 function applyRoomFilterInPlace(roomId) {
@@ -639,14 +641,37 @@ officeEngine.onAutonomousEvent = (ev) => {
 
 // Event delegation on document
 document.addEventListener('click', async (ev) => {
-  // Interactive click on isometric floor walks the selected employee cleanly through corridors!
+  // Interactive click on Pixel Studio canvas: select employee, pet Mochi, or A* walk to floor tile!
   const cameraEl = ev.target.closest('[data-office-camera]');
-  if (cameraEl && !ev.target.closest('button') && ctx.tab === 'kantor') {
+  if (cameraEl && !ev.target.closest('button')) {
     const rect = cameraEl.getBoundingClientRect();
     const xPct = ((ev.clientX - rect.left) / rect.width) * 100;
     const yPct = ((ev.clientY - rect.top) / rect.height) * 100;
-    officeEngine.walkSelectedToPoint(xPct, yPct);
-    return;
+    const hit = officeEngine.hitTestPercent(xPct, yPct);
+    if (hit.kind === 'employee') {
+      ctx.selectedEmployeeId = hit.id;
+      if (ctx.tab !== 'kantor') {
+        ctx.tab = 'kantor';
+        renderCurrentView();
+      } else {
+        officeEngine.updateViewPrefs({ selectedEmployeeId: ctx.selectedEmployeeId });
+        refreshInspectorOnly();
+        const hint = document.querySelector('.office-hint-pill strong');
+        const emp = ctx.employees.find((e) => e.id === ctx.selectedEmployeeId);
+        if (hint && emp) hint.textContent = emp.name;
+        updateTopTelemetry();
+      }
+      return;
+    }
+    if (hit.kind === 'cat') {
+      officeEngine.petCat();
+      showToast('Mochi mendengkur senang lalu berjalan patroli studio!');
+      return;
+    }
+    if (ctx.tab === 'kantor') {
+      officeEngine.walkSelectedToPoint(xPct, yPct);
+      return;
+    }
   }
 
   const target = ev.target.closest('button, [data-close-lightbox]');
