@@ -741,10 +741,10 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
                 .map(
                   (sl, idx) => `
                 <button type="button" class="slide-thumb-card" data-open-lightbox="${activeItem.id}" data-slide-idx="${idx}">
-                  <img src="${sl.url}" alt="Slide 0${sl.index} — ${escapeHtml(sl.headline)}" loading="lazy" />
+                  <img src="${sl.url}" alt="Slide 0${sl.index}: ${escapeHtml(sl.headline)}" />
                   <div class="slide-thumb-foot">
                     <span class="mono">0${sl.index}</span>
-                    <span class="mono" style="color:var(--ink-muted);">${sl.sizeKB} KB</span>
+                    <span class="mono" style="color:var(--div-muted);font-size:10px;">${escapeHtml(sl.archetype || `${sl.sizeKB}KB`)}</span>
                   </div>
                 </button>
               `
@@ -848,11 +848,28 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
 
         <div class="action-bar">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            ${
+              category === 'sosmed'
+                ? `
+              <select class="select" id="sosmed-series-${activeItem.id}" style="width:auto;height:34px;font-size:12px;" aria-label="Pilih seri visual">
+                <option value="editorial-magazine" ${(activeItem.sosmedSeries || activeItem.carousel?.series) === 'editorial-magazine' ? 'selected' : ''}>Seri: Editorial Majalah</option>
+                <option value="lab-notes-tech" ${(activeItem.sosmedSeries || activeItem.carousel?.series || (activeItem.brandId === 'cyberbyte' ? 'lab-notes-tech' : '')) === 'lab-notes-tech' ? 'selected' : ''}>Seri: Catatan Lab Teknis</option>
+                <option value="mitos-fakta" ${(activeItem.sosmedSeries || activeItem.carousel?.series || (activeItem.brandId === 'personal' ? 'mitos-fakta' : '')) === 'mitos-fakta' ? 'selected' : ''}>Seri: Mitos vs Fakta</option>
+              </select>
+              <select class="select" id="sosmed-format-${activeItem.id}" style="width:auto;height:34px;font-size:12px;" aria-label="Pilih format output">
+                <option value="carousel-7">Carousel 7 Slide</option>
+                <option value="mini-carousel">Mini Carousel 4 Slide</option>
+                <option value="single-image">Single Image (1 Slide)</option>
+                <option value="text-thread">Thread Teks</option>
+              </select>
+            `
+                : ''
+            }
             <button type="button" class="btn btn-primary" data-render-carousel="${activeItem.id}" ${isRendering ? 'disabled' : ''}>
-              ${icon('layers')} ${isRendering ? 'Merender 7 Slide PNG (Chrome Headless)...' : 'Approve & lanjut ke carousel'}
+              ${icon('layers')} ${isRendering ? 'Merender & Mengaudit Desain...' : category === 'sosmed' ? 'Render & Uji Kritikus Desain' : 'Approve & lanjut ke carousel'}
             </button>
             <button type="button" class="btn ${ctx.inlineEditItemId === activeItem.id ? 'btn-sage' : 'btn-secondary'}" data-toggle-inline-edit="${activeItem.id}">
-              ${icon('sparkles')} ${ctx.inlineEditItemId === activeItem.id ? 'Tutup Editor Cepat' : 'Edit Teks & Slide Cepat'}
+              ${icon('sparkles')} ${ctx.inlineEditItemId === activeItem.id ? 'Tutup Editor Cepat' : 'Edit Teks & Slide'}
             </button>
           </div>
 

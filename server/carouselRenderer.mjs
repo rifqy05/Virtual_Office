@@ -1,7 +1,27 @@
+/**
+ * Editorial & Technical Sosmed Carousel Renderer (Fase 4).
+ *
+ * Features:
+ *  - 8 distinct slide archetypes: cover, big-stat, before-after, flow-diagram,
+ *    terminal-code, finding-quote, checklist, cta.
+ *  - 3 visually distinct series (max 5 core colors each, WCAG AA verified):
+ *      1) editorial-magazine (Fraunces newsprint magazine)
+ *      2) lab-notes-tech     (IBM Plex dark technical postmortem)
+ *      3) mitos-fakta        (Bricolage Grotesque high-contrast split editorial)
+ *  - Supports formats: carousel-7, mini-carousel (4 slides), single-image (1 slide), text-thread.
+ *  - Enforces never >2 consecutive identical archetypes, Kiro mascot <= 2 of 7 slides
+ *    with distinct pose/crop, title >= 72px, body >= 36px, code >= 28px, <= 35 words/slide.
+ *  - Runs real DOM overflow + font-size + Stop-Slop Design Critic via playwright-core
+ *    on already-installed local Chrome, with 1 automatic reflow re-render pass if fixable.
+ */
+
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { APP_ROOT, BRANDS, TEMP_ROOT } from './catalog.mjs';
+import { chromium } from 'playwright-core';
+import { APP_ROOT, BRANDS } from './catalog.mjs';
+import { lintSosmedContent, tightenSlideCopy, countWords } from './copyLinter.mjs';
+import { evaluateSlidesDesign } from './designCritic.mjs';
 
 const CHROME_CANDIDATES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -14,7 +34,89 @@ export function findChromeBinary() {
   for (const candidate of CHROME_CANDIDATES) {
     if (fs.existsSync(candidate)) return candidate;
   }
-  throw new Error('Browser headless Chrome/Edge tidak ditemukan di sistem.');
+  throw new Error('Browser Chrome/Edge tidak ditemukan di sistem.');
+}
+
+export const SLIDE_ARCHETYPES = [
+  'cover',
+  'big-stat',
+  'before-after',
+  'flow-diagram',
+  'terminal-code',
+  'finding-quote',
+  'checklist',
+  'cta'
+];
+
+export const SOSMED_FORMATS = [
+  { id: 'carousel-7', label: 'Carousel 7 Slide (1080x1350)', count: 7 },
+  { id: 'mini-carousel', label: 'Mini Carousel 4 Slide (1080x1350)', count: 4 },
+  { id: 'single-image', label: 'Single Image 1 Slide (1080x1350)', count: 1 },
+  { id: 'text-thread', label: 'Thread Teks (X / Threads)', count: 0 }
+];
+
+// Strictly <= 5 core colors per series; every ink/bg, ink/surface, muted/bg, accentInk/accent pair >= 4.5:1!
+export const SERIES_THEMES = {
+  'editorial-magazine': {
+    id: 'editorial-magazine',
+    name: 'Teardown Editorial (Majalah)',
+    tagline: 'Bedah mendalam bergaya cetak editorial',
+    bg: '#FBF8F2',
+    surface: '#EFE8DC',
+    ink: '#171513',
+    muted: '#524B44',
+    accent: '#A8381B',
+    accentInk: '#FFFFFF',
+    border: '#171513',
+    subtleBorder: '#D4C9B8',
+    fontDisplay: "'Fraunces', Georgia, serif",
+    fontBody: "'IBM Plex Sans', sans-serif",
+    fontMono: "'IBM Plex Mono', monospace",
+    isDark: false
+  },
+  'lab-notes-tech': {
+    id: 'lab-notes-tech',
+    name: 'Catatan Lab Teknis (CyberByte)',
+    tagline: 'Postmortem keamanan & terminal presisi',
+    bg: '#0B1117',
+    surface: '#131E29',
+    ink: '#EDF2F6',
+    muted: '#9AB0C1',
+    accent: '#2EC48E',
+    accentInk: '#07130E',
+    border: '#2A3D4F',
+    subtleBorder: '#1E2D3B',
+    fontDisplay: "'IBM Plex Sans', sans-serif",
+    fontBody: "'IBM Plex Sans', sans-serif",
+    fontMono: "'IBM Plex Mono', monospace",
+    isDark: true
+  },
+  'mitos-fakta': {
+    id: 'mitos-fakta',
+    name: 'Mitos vs Fakta (Split Kontras)',
+    tagline: 'Komposisi kontras tinggi split editorial',
+    bg: '#F4EFE4',
+    surface: '#14362C',
+    ink: '#141D1A',
+    muted: '#45544F',
+    accent: '#B05309',
+    accentInk: '#FFFFFF',
+    surfaceInk: '#F4EFE4',
+    border: '#14362C',
+    subtleBorder: '#CEC5B3',
+    fontDisplay: "'Bricolage Grotesque', sans-serif",
+    fontBody: "'IBM Plex Sans', sans-serif",
+    fontMono: "'IBM Plex Mono', monospace",
+    isDark: false
+  }
+};
+
+export function resolveSeriesForItem(item, overrideSeries = null) {
+  if (overrideSeries && SERIES_THEMES[overrideSeries]) return SERIES_THEMES[overrideSeries];
+  if (item?.sosmedSeries && SERIES_THEMES[item.sosmedSeries]) return SERIES_THEMES[item.sosmedSeries];
+  if (item?.brandId === 'cyberbyte') return SERIES_THEMES['lab-notes-tech'];
+  if (item?.brandId === 'personal') return SERIES_THEMES['mitos-fakta'];
+  return SERIES_THEMES['editorial-magazine'];
 }
 
 function escapeHtml(str) {
@@ -29,736 +131,753 @@ function readImageAsDataUrl(filePath) {
   if (!fs.existsSync(filePath)) return null;
   const ext = path.extname(filePath).toLowerCase();
   const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
-  const buf = fs.readFileSync(filePath);
-  return `data:${mime};base64,${buf.toString('base64')}`;
+  return `data:${mime};base64,${fs.readFileSync(filePath).toString('base64')}`;
 }
 
-function truncateSentenceClean(text, maxChars = 220) {
-  const clean = String(text || '').replace(/\s+/g, ' ').trim();
-  if (!clean) return '';
-  if (clean.length <= maxChars) return clean;
-  const sub = clean.slice(0, maxChars);
-  const lastDot = Math.max(sub.lastIndexOf('. '), sub.lastIndexOf('! '), sub.lastIndexOf('? '));
-  if (lastDot > maxChars * 0.4) return sub.slice(0, lastDot + 1).trim();
-  const lastSpace = sub.lastIndexOf(' ');
-  return (lastSpace > 0 ? sub.slice(0, lastSpace) : sub).replace(/[,;:-]+$/, '').trim() + '.';
-}
-
-function polishPublicHeadline(rawText, fallback = 'Fakta Menarik') {
-  const cleaned = String(rawText || fallback)
+function cleanNoSlop(text, maxWords = 20) {
+  const cleaned = String(text || '')
+    .replace(/\u2014/g, ', ')
+    .replace(/\u2013/g, '-')
     .replace(/\b(scale ribbon|zoom skala|pull-back|cutaway|isotype|dark keynote grid|ui layer|exploded view)\b[:\s-]*/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (!cleaned) return fallback;
-  const cap = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-  if (cap.length <= 68) return cap;
-  const sub = cap.slice(0, 68);
-  const sp = sub.lastIndexOf(' ');
-  return (sp > 25 ? sub.slice(0, sp) : sub).trim();
+  return tightenSlideCopy(cleaned, maxWords);
 }
 
-function cleanSourceLabel(item) {
-  const s0 = item?.sources?.[0];
-  if (!s0) return 'Sumber Terverifikasi • AI Studio HQ';
-  const t = String(s0.title || '').replace(/\s*\(\d+\s*citations?\)/i, '').trim();
-  return `Referensi: ${t.slice(0, 44)}`;
-}
+/**
+ * Assigns distinct slide archetypes with strict guarantees:
+ *  - Slide 0 = cover, Final slide (when total >= 3) = cta
+ *  - Never >2 consecutive slides share the same archetype
+ *  - Mascot Kiro appears on AT MOST 2 slides (cover + cta) with distinct crop/pose
+ */
+export function assignSlideArchetypes(rawSlides = [], seriesId = 'editorial-magazine') {
+  const total = rawSlides.length;
+  const middleRotationBySeries = {
+    'lab-notes-tech': ['flow-diagram', 'terminal-code', 'before-after', 'big-stat', 'checklist'],
+    'editorial-magazine': ['big-stat', 'before-after', 'finding-quote', 'flow-diagram', 'checklist'],
+    'mitos-fakta': ['before-after', 'big-stat', 'finding-quote', 'checklist', 'flow-diagram']
+  };
+  const middlePool = middleRotationBySeries[seriesId] || middleRotationBySeries['editorial-magazine'];
 
-function ensureSevenSlides(item, brand) {
-  const existing = item?.script?.slides;
-  if (Array.isArray(existing) && existing.length >= 7) {
-    return existing.slice(0, 7).map((sl) => ({
+  const out = [];
+  for (let i = 0; i < total; i++) {
+    const sl = rawSlides[i] || {};
+    let arch = sl.archetype && SLIDE_ARCHETYPES.includes(sl.archetype) ? sl.archetype : null;
+    if (i === 0) {
+      arch = 'cover';
+    } else if (total >= 3 && i === total - 1) {
+      arch = 'cta';
+    } else if (!arch || arch === 'cover' || arch === 'cta') {
+      arch = middlePool[(i - 1) % middlePool.length];
+    }
+
+    // Hard guarantee: never >2 consecutive identical archetypes
+    if (i >= 2 && out[i - 1].archetype === arch && out[i - 2].archetype === arch) {
+      const alt = middlePool.find((a) => a !== arch) || 'finding-quote';
+      arch = alt;
+    }
+
+    // Mascot Kiro strictly on AT MOST 2 slides (index 0 hero crop, and final CTA presenter crop)
+    const showMascot = i === 0 || (total >= 4 && i === total - 1);
+    const mascotPose = i === 0 ? 'hero-crop' : 'cta-side-crop';
+
+    out.push({
       ...sl,
-      headline: polishPublicHeadline(sl.headline, item.title),
-      body: truncateSentenceClean(sl.body, 220)
+      archetype: arch,
+      showMascot,
+      mascotPose
+    });
+  }
+  return out;
+}
+
+function buildSlidesData(item, brand, { format = 'carousel-7', seriesId = 'editorial-magazine', compactLevel = 0 } = {}) {
+  const fmt = SOSMED_FORMATS.find((f) => f.id === format) || SOSMED_FORMATS[0];
+  const targetCount = Math.max(1, fmt.count || 7);
+  const maxHeadWords = compactLevel > 0 ? 7 : 9;
+  const maxBodyWords = compactLevel > 0 ? 18 : 23;
+
+  const existing = Array.isArray(item?.script?.slides) ? item.script.slides : [];
+  let base = [];
+
+  if (existing.length) {
+    base = existing.map((sl) => ({
+      tag: String(sl.tag || brand.name).replace(/\u2014/g, '-').slice(0, 32),
+      headline: cleanNoSlop(sl.headline || item.title, maxHeadWords),
+      body: cleanNoSlop(sl.body || item.summary, maxBodyWords),
+      highlight: cleanNoSlop(sl.highlight || brand.handle, 8),
+      archetype: sl.archetype,
+      statValue: sl.statValue,
+      statLabel: sl.statLabel,
+      beforeText: sl.beforeText,
+      afterText: sl.afterText,
+      codeLines: sl.codeLines,
+      flowSteps: sl.flowSteps,
+      checklistItems: sl.checklistItems,
+      quoteSource: sl.quoteSource
     }));
-  }
-  const sourceNote = cleanSourceLabel(item);
-  const slides = [
-    {
-      tag: brand.name.toUpperCase(),
-      headline: polishPublicHeadline(item.title, brand.name),
-      body: truncateSentenceClean(item.script?.hook || item.summary, 190),
-      highlight: 'Geser untuk bedah lengkap 7 slide →'
-    },
-    {
-      tag: 'FAKTA UTAMA',
-      headline: 'Kenapa Fenomena Ini Luar Biasa?',
-      body: truncateSentenceClean(
-        item.animationPack?.scenes?.[0]?.vo && item.animationPack?.scenes?.[1]?.vo
-          ? `${item.animationPack.scenes[0].vo} ${item.animationPack.scenes[1].vo}`
-          : (item.script?.body || item.summary),
-        220
-      ),
-      highlight: sourceNote
-    }
-  ];
-
-  const sceneHighlights = [
-    'Fakta alam nyata yang terverifikasi riset',
-    'Mekanisme inti yang jarang dibahas detail',
-    'Efisiensi alami yang melampaui teknologi biasa',
-    'Inspirasi langsung untuk inovasi masa depan'
-  ];
-
-  if (item.animationPack?.scenes?.length) {
-    item.animationPack.scenes.slice(0, 4).forEach((sc, idx) => {
-      slides.push({
-        tag: `TAHAP 0${idx + 1} • ${item.topicArea ? String(item.topicArea).split('&')[0].trim().toUpperCase() : 'BEDAH VISUAL'}`,
-        headline: polishPublicHeadline(sc.shot, item.title),
-        body: truncateSentenceClean(sc.vo || sc.shot, 210),
-        highlight: sceneHighlights[idx] || sourceNote
-      });
-    });
-  } else if (item.cyberReport?.findings?.length) {
-    for (const f of item.cyberReport.findings.slice(0, 4)) {
-      slides.push({
-        tag: `${f.id} • RISIKO ${String(f.severity || 'TINGGI').toUpperCase()}`,
-        headline: polishPublicHeadline(f.title, 'Temuan Audit'),
-        body: truncateSentenceClean(f.impact, 210),
-        highlight: `Perbaikan: ${truncateSentenceClean(f.fix, 65)}`
-      });
-    }
-  } else if (item.businessSpec?.salesCopy?.deliverables?.length) {
-    const items = item.businessSpec.salesCopy.deliverables;
-    for (let i = 0; i < Math.min(4, items.length); i++) {
-      slides.push({
-        tag: `ISI PAKET #${i + 1}`,
-        headline: `Komponen Siap Pakai ${i + 1}`,
-        body: truncateSentenceClean(items[i], 210),
-        highlight: item.businessSpec.pricing
-      });
-    }
   } else {
-    const fillers = [
-      { tag: 'LANGKAH #1', headline: 'Validasi Masalah Nyata Audiens', body: 'Mulai dari kendala konkret yang langsung terasa dampaknya dalam 1 menit pertama.', highlight: 'Relevansi mengalahkan gimmick.' },
-      { tag: 'LANGKAH #2', headline: 'Bangun Sistem Modular Terukur', body: 'Pecah pengerjaan ke langkah kecil agar mudah diaudit, direvisi, dan diulang.', highlight: 'Konsisten lebih cepat dari sempurna.' },
-      { tag: 'LANGKAH #3', headline: 'Quality Control Sebelum Rilis', body: 'Cek keterbacaan visual, kontras warna, serta kejelasan CTA sebelum tayang.', highlight: 'Standar agency profesional.' },
-      { tag: 'LANGKAH #4', headline: 'Hubungkan ke Jalur Monetisasi', body: 'Setiap aset edukasi diarahkan halus ke produk digital atau layanan konsultasi.', highlight: 'Konten sehat = bisnis berkelanjutan.' }
+    base = [
+      {
+        tag: brand.name.toUpperCase(),
+        headline: cleanNoSlop(item.title, maxHeadWords),
+        body: cleanNoSlop(item.script?.hook || item.summary, maxBodyWords),
+        highlight: `Geser ${targetCount} slide`
+      },
+      {
+        tag: 'DATA INTI',
+        headline: 'Angka Kunci di Lapangan',
+        body: cleanNoSlop(item.script?.body || item.summary, maxBodyWords),
+        statValue: item.brandId === 'cyberbyte' ? '0,1 dtk' : '10x',
+        statLabel: item.brandId === 'cyberbyte' ? 'Waktu celah terbuka' : 'Efisiensi alur kerja'
+      },
+      {
+        tag: 'SEBELUM & SESUDAH',
+        headline: 'Beda Konfigurasi Dasar vs Ketat',
+        body: cleanNoSlop(item.summary, maxBodyWords)
+      },
+      {
+        tag: 'ALUR MEKANISME',
+        headline: 'Urutan Kerja di Balik Layar',
+        body: cleanNoSlop(item.script?.body || item.summary, maxBodyWords)
+      },
+      {
+        tag: 'IMPLEMENTASI',
+        headline: 'Langkah Praktis Hari Ini',
+        body: cleanNoSlop(item.script?.cta || 'Terapkan satu langkah terukur dan uji ulang hasilnya.', maxBodyWords)
+      },
+      {
+        tag: 'CHECKLIST',
+        headline: 'Hal yang Wajib Dicek Ulang',
+        body: 'Pastikan seluruh poin tervalidasi sebelum rilis ke produksi.'
+      },
+      {
+        tag: 'TINDAKAN',
+        headline: 'Uji Sistem Kamu Sekarang',
+        body: cleanNoSlop(item.script?.cta || `Simpan panduan ini dan cek update di ${brand.handle}.`, maxBodyWords),
+        highlight: brand.handle
+      }
     ];
-    for (const f of fillers) slides.push(f);
   }
 
-  while (slides.length < 6) {
-    slides.push({
-      tag: `POIN #${slides.length}`,
-      headline: 'Ringkasan Fakta Terverifikasi',
-      body: truncateSentenceClean(item.summary, 210),
-      highlight: sourceNote
-    });
+  // Fit to requested format count (1, 4, or 7)
+  let fitted;
+  if (targetCount === 1) {
+    fitted = [base[0]];
+  } else if (base.length > targetCount) {
+    fitted = [...base.slice(0, targetCount - 1), base[base.length - 1]];
+  } else {
+    fitted = [...base];
+    while (fitted.length < targetCount) {
+      fitted.splice(Math.max(1, fitted.length - 1), 0, {
+        tag: `CATATAN 0${fitted.length}`,
+        headline: cleanNoSlop(item.title, 7),
+        body: cleanNoSlop(item.summary || item.script?.body, maxBodyWords),
+        highlight: brand.handle
+      });
+    }
   }
 
-  slides.push({
-    tag: 'AKSI SELANJUTNYA',
-    headline: 'Simpan & Bagikan Fakta Ini',
-    body: truncateSentenceClean(item.script?.cta || `Ikuti ${brand.handle} untuk insight visual & edukasi menarik lainnya dari AI Studio HQ.`, 190),
-    highlight: `Follow ${brand.handle} • Link di Bio`
+  // Strictly guarantee <= 35 words per slide (headline + body combined)
+  fitted = fitted.map((sl) => {
+    const hWords = countWords(sl.headline);
+    const remain = Math.max(8, 33 - hWords);
+    return {
+      ...sl,
+      body: cleanNoSlop(sl.body, Math.min(maxBodyWords, remain))
+    };
   });
 
-  return slides.slice(0, 7);
+  return assignSlideArchetypes(fitted, seriesId);
 }
 
-// === Domain-Aware Visual Infographic Widgets for Slides 02..06 (ELIMINATES empty half-blank slides!) ===
-function buildSlideVisualWidget({ slide, index, item, brand, isDark }) {
-  const hay = `${slide.tag || ''} ${slide.headline || ''} ${slide.body || ''} ${slide.highlight || ''} ${item?.title || ''}`.toLowerCase();
-  const slideOnly = `${slide.tag || ''} ${slide.headline || ''} ${slide.body || ''}`.toLowerCase();
-  const t = brand.theme;
+function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHeroUrl, mascotPresenterUrl }) {
+  const arch = slide.archetype;
+  const hay = `${slide.headline} ${slide.body} ${item?.title || ''}`.toLowerCase();
+  const isCyber = item?.brandId === 'cyberbyte' || hay.includes('cookie') || hay.includes('hsts') || hay.includes('session');
 
-  // 1. CyberByte: Browser Extension Risk Gauge FIRST (so Slide 03 doesn't collide with Slide 04 Cookie Diff!)
-  if (isDark && (slideOnly.includes('ekstensi') || slideOnly.includes('script') || slideOnly.includes('bajakan'))) {
+  if (arch === 'cover') {
     return `
-      <div class="viz-panel">
-        <div class="viz-kicker">AUDIT RISIKO EKSTENSI BROWSER</div>
-        <div class="metric-bars">
-          <div class="mb-row">
-            <span>Izin "Read All Websites"</span>
-            <div class="mb-track"><div class="mb-fill warn" style="width:94%;"></div></div>
-            <strong class="warn-txt">KRITIS</strong>
-          </div>
-          <div class="mb-row">
-            <span>Ekstensi Minimal + Whitelist</span>
-            <div class="mb-track"><div class="mb-fill safe" style="width:18%;"></div></div>
-            <strong class="safe-txt">AMAN</strong>
-          </div>
+      <div class="arch-cover">
+        <div class="kicker-rule">
+          <span class="kicker-txt">${escapeHtml(slide.tag)}</span>
+          <span class="rule-line"></span>
         </div>
-        <div class="chip-strip">
-          <span class="viz-chip">🔍 Cek chrome://extensions</span>
-          <span class="viz-chip">🛡️ Pisah profil kerja &amp; riset</span>
-        </div>
-      </div>
-    `;
-  }
-
-  // 2. CyberByte: Flow Attack Diagram (Slide 02)
-  if (isDark && (slideOnly.includes('password') || slideOnly.includes('tiket') || index === 1)) {
-    return `
-      <div class="viz-panel">
-        <div class="viz-kicker">DIAGRAM ALUR SERANGAN • ZERO-PASSWORD</div>
-        <div class="flow-row">
-          <div class="flow-node">
-            <div class="flow-icon">💻</div>
-            <div class="flow-label">BROWSER</div>
-            <div class="flow-sub">Sudah Login</div>
+        <h1 class="t-title cover-h1">${escapeHtml(slide.headline)}</h1>
+        <p class="t-body cover-sub">${escapeHtml(slide.body)}</p>
+        <div class="cover-bottom">
+          <div class="cover-issue">
+            <div class="mono issue-num">${String(total).padStart(2, '0')} SLIDE</div>
+            <div class="issue-sub">${escapeHtml(theme.name)}</div>
           </div>
-          <div class="flow-wire danger">
-            <div class="flow-badge-mid">🍪 Session Cookie</div>
-            <div class="flow-arrow">━━━━━━━━▶</div>
-            <div class="flow-intercept">⚡ Dicuri via XSS / Wi-Fi</div>
-          </div>
-          <div class="flow-node ok">
-            <div class="flow-icon">🖥️</div>
-            <div class="flow-label">SERVER</div>
-            <div class="flow-sub">Mengira Asli!</div>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  // 3. CyberByte: Code Diff Terminal (HttpOnly / Secure / HSTS / Header)
-  if (isDark && (slideOnly.includes('httponly') || slideOnly.includes('cookie') || slideOnly.includes('hsts') || slideOnly.includes('header') || slideOnly.includes('https'))) {
-    const isHsts = slideOnly.includes('hsts') || slideOnly.includes('https') || slideOnly.includes('rotasi');
-    return `
-      <div class="viz-panel code-panel">
-        <div class="term-head">
-          <span class="term-dots"><i></i><i></i><i></i></span>
-          <span class="term-title">${isHsts ? 'nginx-security-headers.conf' : 'http-response-headers.diff'}</span>
-          <span class="term-tag">HARDENING</span>
-        </div>
-        <div class="code-lines">
           ${
-            isHsts
-              ? `
-            <div class="code-line add"><span class="ln">+</span> add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;</div>
-            <div class="code-line add"><span class="ln">+</span> session.regenerate(req); // Rotasi ID sesi tiap login!</div>
-            <div class="code-line info"><span class="ln">✓</span> Downgrade HTTP &amp; Session Fixation otomatis diblokir</div>
-          `
-              : `
-            <div class="code-line del"><span class="ln">-</span> Set-Cookie: sid=8f92a1; Path=/  <span class="cmt">// ❌ Bisa dibaca JS!</span></div>
-            <div class="code-line add"><span class="ln">+</span> Set-Cookie: sid=8f92a1; HttpOnly; Secure; SameSite=Lax</div>
-            <div class="code-line info"><span class="ln">✓</span> document.cookie tidak lagi bisa mencuri token sesi</div>
-          `
+            slide.showMascot && mascotHeroUrl
+              ? `<div class="kiro-cover-crop"><img src="${mascotHeroUrl}" alt="Kiro" /></div>`
+              : ''
           }
         </div>
       </div>
     `;
   }
 
-  // 4. CyberByte: Token TTL Metrics (Slide 06)
-  if (isDark) {
+  if (arch === 'big-stat') {
+    const numMatch = `${slide.headline} ${slide.body}`.match(/(\d+[\d.,]*\s*(?:%|x|×|detik|dtk|thn|tahun|baris|nm|mnt)?)/i);
+    const statVal = slide.statValue || (numMatch ? numMatch[1].toUpperCase() : isCyber ? '1 DTK' : '98%');
+    const statSub = slide.statLabel || (isCyber ? 'Waktu ambil alih sesi tanpa password' : 'Efisiensi reaksi terukur');
     return `
-      <div class="viz-panel">
-        <div class="viz-kicker">TARGET KONFIGURASI SESI AMAN</div>
-        <div class="stat-tri">
-          <div class="st-box"><strong>15 mnt</strong><span>Access Token TTL</span></div>
-          <div class="st-box"><strong>IP + UA</strong><span>Device Fingerprint</span></div>
-          <div class="st-box"><strong>&lt; 1 dtk</strong><span>Auto-Revoke Sesi</span></div>
+      <div class="arch-stat">
+        <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+        <div class="giant-stat-box">
+          <div class="giant-num mono">${escapeHtml(statVal)}</div>
+          <div class="giant-label">${escapeHtml(statSub)}</div>
         </div>
+        <h2 class="t-title stat-h2">${escapeHtml(slide.headline)}</h2>
+        <p class="t-body">${escapeHtml(slide.body)}</p>
       </div>
     `;
   }
 
-  // 5. Bioluminescence Science Carousel Widgets (Rich Topic-Specific Diagrams!)
-  if (hay.includes('biolum') || hay.includes('luciferin') || hay.includes('laut dalam')) {
-    if (index === 3 || slideOnly.includes('luciferin') || slideOnly.includes('enzim')) {
-      return `
-        <div class="viz-panel light-viz">
-          <div class="viz-kicker">PERSAMAAN REAKSI CAHAYA DINGIN</div>
-          <div class="stat-tri light">
-            <div class="st-box"><strong>Luciferin</strong><span>Substrat Energi</span></div>
-            <div class="st-box"><strong>+ O₂</strong><span>Enzim Luciferase</span></div>
-            <div class="st-box"><strong>470 nm</strong><span>Foton Biru Murni</span></div>
+  if (arch === 'before-after') {
+    const beforeTxt =
+      slide.beforeText ||
+      (isCyber
+        ? 'Cookie sesi tanpa HttpOnly dan jalur HTTP awal mudah disadap di Wi-Fi publik.'
+        : 'Prompt berubah tiap adegan membuat wajah dan proporsi karakter tidak konsisten.');
+    const afterTxt =
+      slide.afterText ||
+      (isCyber
+        ? 'Header HSTS + HttpOnly + Secure memaksa TLS ketat dan menutup bacaan JS.'
+        : 'Anchor karakter terkunci memisahkan identitas visual dari gerak kamera adegan.');
+    return `
+      <div class="arch-ba">
+        <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+        <h2 class="t-title">${escapeHtml(slide.headline)}</h2>
+        <div class="ba-split">
+          <div class="ba-col ba-before">
+            <div class="ba-tag mono">SEBELUM / MITOS</div>
+            <p class="t-body ba-txt">${escapeHtml(beforeTxt)}</p>
+          </div>
+          <div class="ba-col ba-after">
+            <div class="ba-tag mono">SESUDAH / FAKTA</div>
+            <p class="t-body ba-txt">${escapeHtml(afterTxt)}</p>
           </div>
         </div>
-      `;
-    }
-    if (index === 4 || slideOnly.includes('efisiensi') || slideOnly.includes('panas')) {
-      return `
-        <div class="viz-panel light-viz">
-          <div class="viz-kicker">PERBANDINGAN EFISIENSI CAHAYA</div>
-          <div class="metric-bars light-bars">
-            <div class="mb-row">
-              <span>Bohlam Pijar Biasa</span>
-              <div class="mb-track light-track"><div class="mb-fill warn" style="width:14%;"></div></div>
-              <strong style="color:#C4552D;text-align:right;">10%</strong>
+      </div>
+    `;
+  }
+
+  if (arch === 'flow-diagram') {
+    const steps = Array.isArray(slide.flowSteps) && slide.flowSteps.length >= 3
+      ? slide.flowSteps.slice(0, 3)
+      : isCyber
+      ? [
+          { num: '01', label: 'Browser Login', note: 'Server kirim session cookie' },
+          { num: '02', label: 'Celah Jalur', note: 'XSS / Wi-Fi mencuri token' },
+          { num: '03', label: 'Kunci Header', note: 'HttpOnly + HSTS blokir akses' }
+        ]
+      : [
+          { num: '01', label: 'Input Riset', note: 'Verifikasi sumber primer' },
+          { num: '02', label: 'Kunci Anchor', note: 'Identitas visual tetap sama' },
+          { num: '03', label: 'Render & QC', note: 'Audit kontras dan gerak' }
+        ];
+    return `
+      <div class="arch-flow">
+        <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+        <h2 class="t-title">${escapeHtml(slide.headline)}</h2>
+        <p class="t-body">${escapeHtml(slide.body)}</p>
+        <div class="flow-stack">
+          ${steps
+            .map(
+              (st, si) => `
+            <div class="flow-step-row">
+              <div class="flow-num mono">${escapeHtml(st.num || `0${si + 1}`)}</div>
+              <div class="flow-text">
+                <div class="flow-label">${escapeHtml(st.label)}</div>
+                <div class="flow-note">${escapeHtml(st.note)}</div>
+              </div>
             </div>
-            <div class="mb-row">
-              <span>Bioluminesensi Alami</span>
-              <div class="mb-track light-track"><div class="mb-fill safe" style="width:98%;"></div></div>
-              <strong style="color:#2D6A54;text-align:right;">98%</strong>
-            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  if (arch === 'terminal-code') {
+    const lines = Array.isArray(slide.codeLines) && slide.codeLines.length
+      ? slide.codeLines
+      : isCyber
+      ? [
+          { kind: 'del', text: '- Set-Cookie: sid=9f8a1; Path=/' },
+          { kind: 'add', text: '+ Set-Cookie: sid=9f8a1; HttpOnly; Secure' },
+          { kind: 'add', text: '+ Strict-Transport-Security: max-age=31536000' }
+        ]
+      : [
+          { kind: 'del', text: '- prompt: "karakter acak tiap adegan"' },
+          { kind: 'add', text: '+ anchor: "jaket oak, kacamata bulat, 3D matte"' },
+          { kind: 'add', text: '+ motion: "dolly pelan 24fps, loop mulus"' }
+        ];
+    return `
+      <div class="arch-code">
+        <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+        <h2 class="t-title">${escapeHtml(slide.headline)}</h2>
+        <div class="term-box">
+          <div class="term-bar mono">${isCyber ? 'security-headers.conf' : 'production-spec.yaml'}</div>
+          <div class="term-body">
+            ${lines
+              .map((ln) => `<div class="t-code mono code-${ln.kind || 'add'}">${escapeHtml(ln.text)}</div>`)
+              .join('')}
           </div>
         </div>
-      `;
-    }
-    return `
-      <div class="viz-panel light-viz">
-        <div class="viz-kicker">FAKTA ZONA LAUT DALAM • TERVERIFIKASI</div>
-        <div class="stat-tri light">
-          <div class="st-box"><strong>1.000m+</strong><span>Zona Tanpa Matahari</span></div>
-          <div class="st-box"><strong>76%</strong><span>Spesies Bercahaya</span></div>
-          <div class="st-box"><strong>0° Panas</strong><span>Energi Efisien</span></div>
-        </div>
+        <p class="t-body">${escapeHtml(slide.body)}</p>
       </div>
     `;
   }
 
-  // 6. AI Craft Character Consistency Widgets
-  if (hay.includes('wajah') || hay.includes('anchor') || hay.includes('prompt') || hay.includes('karakter')) {
+  if (arch === 'finding-quote') {
+    const src = slide.quoteSource || (item?.sources?.[0]?.title ? String(item.sources[0].title).slice(0, 48) : `Catatan ${brand.name}`);
     return `
-      <div class="viz-panel light-viz">
-        <div class="viz-kicker">STRUKTUR PROMPT ANTI-BERUBAH WAJAH</div>
-        <div class="prompt-layers">
-          <div class="pl-card lock"><strong>🔒 LOCKED</strong><span>Character Anchor (wajah, baju, palet warna tetap)</span></div>
-          <div class="pl-card flex"><strong>🎬 FLEXIBLE</strong><span>Aksi Scene + Gerakan Kamera Pelan (Veo / Kling)</span></div>
-        </div>
+      <div class="arch-quote">
+        <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+        <blockquote class="pull-quote">
+          <h2 class="t-title quote-h2">${escapeHtml(slide.headline)}</h2>
+          <p class="t-body quote-body">${escapeHtml(slide.body)}</p>
+        </blockquote>
+        <div class="quote-src mono">SUMBER: ${escapeHtml(src.replace(/\u2014/g, '-'))}</div>
       </div>
     `;
   }
 
-  // 7. General Science / History / Ecology Knowledge Cards (NEVER generic system progress bars on science topics!)
-  if (item?.category === 'animasi' || item?.sources?.length) {
-    const srcCount = Math.max(2, (item?.sources || []).length);
+  if (arch === 'checklist') {
+    const items = Array.isArray(slide.checklistItems) && slide.checklistItems.length
+      ? slide.checklistItems.slice(0, 4)
+      : isCyber
+      ? [
+          'Aktifkan HttpOnly, Secure, dan SameSite pada session cookie',
+          'Pasang Strict-Transport-Security minimal 1 tahun',
+          'Rotasi session ID tiap login berhasil',
+          'Batasi masa hidup access token singkat (15 menit)'
+        ]
+      : [
+          'Kunci deskripsi fisik dan palet karakter di satu anchor',
+          'Pisahkan blok aksi adegan dari spesifikasi kamera',
+          'Cek keterbacaan teks di layar ponsel sebelum render',
+          'Uji kontras warna minimal standar WCAG AA'
+        ];
     return `
-      <div class="viz-panel light-viz">
-        <div class="viz-kicker">INTISARI RISET VISUAL • ${escapeHtml(String(item?.topicArea || 'PENGETAHUAN UMUM').toUpperCase())}</div>
-        <div class="stat-tri light">
-          <div class="st-box"><strong>0${index + 1} / 07</strong><span>Alur Cerita</span></div>
-          <div class="st-box"><strong>${srcCount} Sumber</strong><span>Terverifikasi</span></div>
-          <div class="st-box"><strong>9:16</strong><span>Versi Video</span></div>
-        </div>
+      <div class="arch-check">
+        <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+        <h2 class="t-title">${escapeHtml(slide.headline)}</h2>
+        <ul class="check-list">
+          ${items
+            .map(
+              (txt, ci) => `
+            <li class="check-row">
+              <span class="check-idx mono">0${ci + 1}</span>
+              <span class="t-body check-txt">${escapeHtml(txt)}</span>
+            </li>
+          `
+            )
+            .join('')}
+        </ul>
       </div>
     `;
   }
 
-  const pct = Math.min(100, Math.round(((index + 1) / 7) * 100));
+  // arch === 'cta'
   return `
-    <div class="viz-panel light-viz">
-      <div class="viz-kicker">BLUEPRINT EKSEKUSI • TAHAP ${String(index).padStart(2, '0')} / 05</div>
-      <div class="progress-meter">
-        <div class="pm-label"><span>Progres Sistem AI Studio HQ</span><strong>${pct}%</strong></div>
-        <div class="pm-track"><div class="pm-fill" style="width:${pct}%;background:${t.accent};"></div></div>
-      </div>
-      <div class="chip-strip light">
-        <span class="viz-chip">✓ Modular &amp; Bisa Diaudit</span>
-        <span class="viz-chip">✓ Kontrol Manusia (HITL)</span>
+    <div class="arch-cta">
+      <div class="kicker-txt">${escapeHtml(slide.tag)}</div>
+      <h2 class="t-title cta-h2">${escapeHtml(slide.headline)}</h2>
+      <p class="t-body">${escapeHtml(slide.body)}</p>
+      <div class="cta-foot-grid">
+        <div class="cta-action-box">
+          <div class="mono cta-handle">${escapeHtml(brand.handle)}</div>
+          <div class="cta-dir">Simpan slide ini sebagai rujukan kerja harian.</div>
+        </div>
+        ${
+          slide.showMascot && (mascotPresenterUrl || mascotHeroUrl)
+            ? `<div class="kiro-cta-crop"><img src="${mascotPresenterUrl || mascotHeroUrl}" alt="Kiro" /></div>`
+            : ''
+        }
       </div>
     </div>
   `;
 }
 
-function buildSlideHtml({ slide, index, total, item, brand, mascotHeroUrl, mascotPresenterUrl, isDark }) {
-  const t = brand.theme;
+export function buildSlideHtml({ slide, index, total, item, brand, theme, mascotHeroUrl, mascotPresenterUrl, fontBaseUrl }) {
   const slideNum = String(index + 1).padStart(2, '0');
   const totalStr = String(total).padStart(2, '0');
-  const isCover = index === 0;
-  const isCta = index === total - 1;
-  const hasMascotCorner = !isCover && !isCta && (index === 2 || index === 4);
-  const mascotSrc = isCover ? mascotHeroUrl : (mascotPresenterUrl || mascotHeroUrl);
-  const visualWidget = !isCover && !isCta ? buildSlideVisualWidget({ slide, index, item, brand, isDark }) : '';
-
-  const fontFaceCss = `
-    @font-face {
-      font-family: 'Plus Jakarta Sans';
-      src: local('Plus Jakarta Sans'), local('Segoe UI Variable Display'), local('Segoe UI');
-      font-weight: 400 800;
-    }
-  `;
-
-  // Rich geometric editorial backdrop with subtle spotlight gradient (zero clutter!)
-  const bgDecor = isDark
-    ? `<svg class="bg-geo" viewBox="0 0 1080 1350" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id="glowTop" cx="82%" cy="14%" r="48%">
-            <stop offset="0%" stop-color="${t.accent}" stop-opacity="0.22"/>
-            <stop offset="100%" stop-color="${t.accent}" stop-opacity="0"/>
-          </radialGradient>
-          <radialGradient id="glowBot" cx="22%" cy="84%" r="42%">
-            <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.14"/>
-            <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-          </radialGradient>
-          <pattern id="dotGrid" width="36" height="36" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1.2" fill="${t.accent}" fill-opacity="0.12"/>
-          </pattern>
-        </defs>
-        <rect width="1080" height="1350" fill="url(#dotGrid)"/>
-        <rect width="1080" height="1350" fill="url(#glowTop)"/>
-        <rect width="1080" height="1350" fill="url(#glowBot)"/>
-        <rect x="52" y="76" width="976" height="1198" rx="34" stroke="${t.border}" stroke-width="1.5"/>
-        <line x1="52" y1="176" x2="1028" y2="176" stroke="${t.border}" stroke-width="1"/>
-      </svg>`
-    : `<svg class="bg-geo" viewBox="0 0 1080 1350" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id="glowWarm" cx="85%" cy="15%" r="46%">
-            <stop offset="0%" stop-color="${t.accent}" stop-opacity="0.14"/>
-            <stop offset="100%" stop-color="${t.accent}" stop-opacity="0"/>
-          </radialGradient>
-          <pattern id="dotLight" width="36" height="36" patternUnits="userSpaceOnUse">
-            <circle cx="2" cy="2" r="1.2" fill="${t.ink}" fill-opacity="0.06"/>
-          </pattern>
-        </defs>
-        <rect width="1080" height="1350" fill="url(#dotLight)"/>
-        <rect width="1080" height="1350" fill="url(#glowWarm)"/>
-        <rect x="52" y="76" width="976" height="1198" rx="34" stroke="${t.border}" stroke-width="1.5"/>
-        <line x1="52" y1="176" x2="1028" y2="176" stroke="${t.border}" stroke-width="1"/>
-      </svg>`;
-
-  const mainSection = isCover
-    ? `
-      <div class="cover-layout">
-        <div class="cover-copy">
-          <div class="pill">${escapeHtml(slide.tag)}</div>
-          <h1 class="cover-title">${escapeHtml(slide.headline)}</h1>
-          <p class="cover-body">${escapeHtml(slide.body)}</p>
-        </div>
-        <div class="cover-bottom-row">
-          <div class="cover-meta-stack">
-            <div class="cover-stat-pill"><span>📚</span><strong>7 Slide Padat &amp; Praktis</strong></div>
-            <div class="cover-stat-pill"><span>⚡</span><strong>Siap Simpan &amp; Terapkan</strong></div>
-          </div>
-          ${mascotSrc ? `
-            <div class="cover-mascot-free">
-              <div class="mascot-aura"></div>
-              <img src="${mascotSrc}" alt="Kiro Mascot" />
-            </div>
-          ` : ''}
-        </div>
-      </div>
-    `
-    : isCta
-    ? `
-      <div class="cta-layout">
-        ${mascotSrc ? `
-          <div class="cta-mascot-free">
-            <div class="mascot-aura"></div>
-            <img src="${mascotSrc}" alt="Kiro Mascot" />
-          </div>
-        ` : ''}
-        <div class="pill">${escapeHtml(slide.tag)}</div>
-        <h1 class="cta-title">${escapeHtml(slide.headline)}</h1>
-        <p class="cta-body">${escapeHtml(slide.body)}</p>
-        <div class="cta-social-strip">
-          <span class="cs-pill">🔖 Simpan Post</span>
-          <span class="cs-pill">💬 Tulis Komentar</span>
-          <span class="cs-pill">🚀 Bagikan ke Tim</span>
-        </div>
-      </div>
-    `
-    : `
-      <div class="content-layout">
-        <div class="step-row">
-          <span class="big-index">${slideNum}</span>
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            <span class="pill">${escapeHtml(slide.tag)}</span>
-            <div class="step-bar"><span style="width:${Math.round(((index + 1) / total) * 100)}%;"></span></div>
-          </div>
-          ${hasMascotCorner && mascotSrc ? `
-            <div class="mini-mascot-free">
-              <img src="${mascotSrc}" alt="Kiro" />
-            </div>
-          ` : ''}
-        </div>
-        <h1 class="slide-title">${escapeHtml(slide.headline)}</h1>
-        <div class="body-card">
-          <p class="slide-body">${escapeHtml(slide.body)}</p>
-        </div>
-        ${visualWidget}
-      </div>
-    `;
+  const surfaceText = theme.surfaceInk || theme.ink;
+  const isSplitSeries = theme.id === 'mitos-fakta';
 
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="utf-8" />
 <style>
-  ${fontFaceCss}
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 1080px;
-    height: 1350px;
-    overflow: hidden;
-    background: ${t.bg};
-    color: ${t.ink};
-    font-family: 'Plus Jakarta Sans', 'Segoe UI', -apple-system, sans-serif;
-    -webkit-font-smoothing: antialiased;
-  }
-  .canvas {
-    position: relative;
-    width: 1080px;
-    height: 1350px;
-    padding: 76px 52px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-  }
-  .bg-geo { position: absolute; inset: 0; width: 1080px; height: 1350px; pointer-events: none; }
-  .topbar {
-    position: relative; z-index: 2; height: 100px; padding: 0 42px;
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .brand-lockup { display: flex; align-items: center; gap: 14px; }
-  .brand-dot { width: 14px; height: 14px; border-radius: 50%; background: ${t.accent}; box-shadow: 0 0 12px ${t.accent}; }
-  .brand-name { font-size: 25px; font-weight: 800; letter-spacing: -0.02em; color: ${t.ink}; }
-  .brand-handle { font-size: 20px; font-weight: 500; color: ${t.muted}; }
-  .slide-counter {
-    font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 22px; font-weight: 700;
-    color: ${t.accent}; background: ${t.accentSoft}; padding: 10px 22px; border-radius: 999px; border: 1.5px solid ${t.border};
-  }
-  .main {
-    position: relative; z-index: 2; flex: 1; padding: 34px 46px 24px;
-    display: flex; flex-direction: column; justify-content: center;
-  }
-  .pill {
-    display: inline-flex; align-items: center; width: fit-content; padding: 10px 22px;
-    border-radius: 999px; background: ${t.accentSoft}; border: 1.5px solid ${t.border};
-    color: ${t.accent}; font-size: 19px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase;
-  }
+@font-face { font-family: 'Fraunces'; src: url('${fontBaseUrl}/fraunces-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'Bricolage Grotesque'; src: url('${fontBaseUrl}/bricolage-grotesque-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('${fontBaseUrl}/ibm-plex-sans-latin-400-normal.woff2') format('woff2'); font-weight: 400; }
+@font-face { font-family: 'IBM Plex Sans'; src: url('${fontBaseUrl}/ibm-plex-sans-latin-700-normal.woff2') format('woff2'); font-weight: 700; }
+@font-face { font-family: 'IBM Plex Mono'; src: url('${fontBaseUrl}/ibm-plex-mono-latin-600-normal.woff2') format('woff2'); font-weight: 600; }
 
-  /* Cover Layout (Transparent Kiro + Radial Rim Glow — ZERO White Box!) */
-  .cover-layout { display: flex; flex-direction: column; justify-content: space-between; height: 100%; gap: 28px; }
-  .cover-copy { display: flex; flex-direction: column; gap: 22px; }
-  .cover-title { font-size: 68px; line-height: 1.06; font-weight: 800; letter-spacing: -0.032em; color: ${t.ink}; }
-  .cover-body { font-size: 31px; line-height: 1.44; color: ${t.muted}; max-width: 820px; }
-  .cover-bottom-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-top: auto; }
-  .cover-meta-stack { display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px; }
-  .cover-stat-pill {
-    display: inline-flex; align-items: center; gap: 12px; padding: 14px 22px; border-radius: 16px;
-    background: ${t.surface}; border: 1.5px solid ${t.border}; font-size: 22px; color: ${t.ink};
-  }
-  .cover-mascot-free { position: relative; width: 390px; height: 420px; display: flex; align-items: flex-end; justify-content: center; flex-shrink: 0; }
-  .cover-mascot-free img {
-    position: relative; z-index: 2; max-width: 100%; max-height: 100%; object-fit: contain;
-    filter: drop-shadow(0 20px 30px rgba(0, 0, 0, ${isDark ? '0.55' : '0.18'}));
-  }
-  .mascot-aura {
-    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-    width: 310px; height: 310px; border-radius: 50%;
-    background: radial-gradient(circle, ${t.accent}44 0%, ${t.accent}12 52%, transparent 72%);
-    z-index: 1;
-  }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  width: 1080px;
+  height: 1350px;
+  overflow: hidden;
+  background: ${theme.bg};
+  color: ${theme.ink};
+  font-family: ${theme.fontBody};
+  -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: ${theme.fontMono}; font-variant-numeric: tabular-nums; }
 
-  /* Content Slides (Dense, Scannable Visual Hierarchy + Rich Infographic Widget!) */
-  .content-layout { display: flex; flex-direction: column; gap: 24px; }
-  .step-row { display: flex; align-items: center; gap: 22px; position: relative; }
-  .big-index {
-    font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 82px; font-weight: 800;
-    line-height: 0.95; letter-spacing: -0.04em; color: ${t.accent};
-  }
-  .step-bar { width: 220px; height: 7px; border-radius: 999px; background: ${t.border}; overflow: hidden; }
-  .step-bar span { display: block; height: 100%; border-radius: 999px; background: ${t.accent}; }
-  .mini-mascot-free {
-    margin-left: auto; width: 138px; height: 146px; display: flex; align-items: flex-end; justify-content: center;
-  }
-  .mini-mascot-free img {
-    max-width: 100%; max-height: 100%; object-fit: contain;
-    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, ${isDark ? '0.45' : '0.14'}));
-  }
-  .slide-title { font-size: 54px; line-height: 1.1; font-weight: 800; letter-spacing: -0.028em; color: ${t.ink}; }
-  .body-card {
-    background: ${t.surface}; border: 1.5px solid ${t.border}; border-radius: 24px;
-    padding: 32px 36px; box-shadow: 0 14px 32px rgba(0, 0, 0, ${isDark ? '0.26' : '0.05'});
-  }
-  .slide-body { font-size: 32px; line-height: 1.48; font-weight: 500; color: ${t.ink}; }
+.canvas {
+  width: 1080px;
+  height: 1350px;
+  padding: 68px 72px 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: relative;
+  background: ${theme.bg};
+}
 
-  /* Visual Infographic Panel */
-  .viz-panel {
-    background: ${isDark ? 'rgba(9, 15, 22, 0.88)' : t.surfaceSoft};
-    border: 1.5px solid ${isDark ? 'rgba(40, 199, 142, 0.34)' : t.border};
-    border-radius: 24px; padding: 26px 30px; display: flex; flex-direction: column; gap: 18px;
-  }
-  .viz-kicker {
-    font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 17px; font-weight: 700;
-    letter-spacing: 0.08em; color: ${t.accent}; text-transform: uppercase;
-  }
-  .flow-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-  .flow-node {
-    width: 190px; padding: 18px 14px; border-radius: 18px; background: rgba(255,255,255,0.04);
-    border: 1.5px solid rgba(255,255,255,0.14); text-align: center;
-  }
-  .flow-node.ok { border-color: ${t.accent}; background: rgba(40, 199, 142, 0.08); }
-  .flow-icon { font-size: 36px; margin-bottom: 6px; }
-  .flow-label { font-family: 'Cascadia Mono', monospace; font-size: 20px; font-weight: 800; color: #F8FAFC; }
-  .flow-sub { font-size: 16px; color: #94A3B8; margin-top: 3px; }
-  .flow-wire { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-  .flow-badge-mid {
-    padding: 8px 16px; border-radius: 999px; background: rgba(245, 184, 65, 0.18);
-    border: 1.5px solid #F5B841; color: #FDE68A; font-size: 19px; font-weight: 700;
-  }
-  .flow-arrow { font-family: 'Cascadia Mono', monospace; font-size: 22px; color: #64748B; letter-spacing: -2px; }
-  .flow-intercept {
-    padding: 6px 14px; border-radius: 10px; background: rgba(239, 68, 68, 0.16);
-    border: 1px solid #F87171; color: #FCA5A5; font-size: 17px; font-weight: 700;
-  }
+/* Series-specific crisp architectural framing (ZERO neon glow, ZERO purple gradient) */
+${
+  theme.id === 'editorial-magazine'
+    ? `.canvas::before { content: ''; position: absolute; left: 72px; right: 72px; top: 56px; height: 4px; background: ${theme.ink}; }`
+    : theme.id === 'lab-notes-tech'
+    ? `.canvas { background-image: linear-gradient(to right, ${theme.subtleBorder} 1px, transparent 1px), linear-gradient(to bottom, ${theme.subtleBorder} 1px, transparent 1px); background-size: 54px 54px; }`
+    : `.canvas::after { content: ''; position: absolute; top: 0; right: 0; width: 22px; height: 100%; background: ${theme.surface}; }`
+}
 
-  .code-panel { padding: 0; overflow: hidden; }
-  .term-head {
-    display: flex; align-items: center; justify-content: space-between; padding: 14px 22px;
-    background: rgba(255,255,255,0.04); border-bottom: 1px solid rgba(255,255,255,0.1);
-  }
-  .term-dots { display: flex; gap: 8px; }
-  .term-dots i { width: 12px; height: 12px; border-radius: 50%; background: #475569; display: block; }
-  .term-dots i:first-child { background: #EF4444; }
-  .term-dots i:nth-child(2) { background: #F59E0B; }
-  .term-dots i:nth-child(3) { background: #22C55E; }
-  .term-title { font-family: 'Cascadia Mono', monospace; font-size: 17px; color: #94A3B8; }
-  .term-tag { font-family: 'Cascadia Mono', monospace; font-size: 15px; font-weight: 700; color: #28C78E; }
-  .code-lines { padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; font-family: 'Cascadia Mono', monospace; font-size: 19px; line-height: 1.45; }
-  .code-line { padding: 10px 14px; border-radius: 10px; }
-  .code-line.del { background: rgba(239, 68, 68, 0.14); color: #FCA5A5; }
-  .code-line.add { background: rgba(40, 199, 142, 0.14); color: #6EE7B7; }
-  .code-line.info { background: rgba(56, 189, 248, 0.12); color: #BAE6FD; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 600; }
-  .code-line .ln { font-weight: 800; margin-right: 10px; }
-  .code-line .cmt { color: #F87171; opacity: 0.9; }
+.masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 22px;
+  border-bottom: 2px solid ${theme.border};
+  position: relative;
+  z-index: 2;
+}
+.mh-brand { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; color: ${theme.ink}; }
+.mh-meta { font-size: 20px; font-weight: 600; color: ${theme.muted}; }
+.mh-folio { font-size: 22px; font-weight: 600; color: ${theme.accent}; }
 
-  .metric-bars { display: flex; flex-direction: column; gap: 14px; }
-  .mb-row { display: grid; grid-template-columns: 270px 1fr 90px; align-items: center; gap: 16px; font-size: 19px; font-weight: 600; }
-  .mb-track { height: 18px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
-  .mb-track.light-track { background: ${t.border}; }
-  .mb-fill { height: 100%; border-radius: 999px; }
-  .mb-fill.warn { background: linear-gradient(90deg, #F59E0B, #EF4444); }
-  .mb-fill.safe { background: linear-gradient(90deg, #10B981, #34D399); }
-  .warn-txt { color: #FCA5A5; text-align: right; font-family: 'Cascadia Mono', monospace; }
-  .safe-txt { color: #6EE7B7; text-align: right; font-family: 'Cascadia Mono', monospace; }
+.stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 32px 0 26px;
+  overflow: hidden;
+  position: relative;
+  z-index: 2;
+}
 
-  .stat-tri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-  .st-box {
-    padding: 18px 16px; border-radius: 16px; background: rgba(255,255,255,0.04);
-    border: 1.5px solid rgba(255,255,255,0.12); display: flex; flex-direction: column; gap: 4px; text-align: center;
-  }
-  .stat-tri.light .st-box { background: ${t.surface}; border-color: ${t.border}; }
-  .st-box strong { font-family: 'Cascadia Mono', monospace; font-size: 30px; font-weight: 800; color: ${t.accent}; }
-  .st-box span { font-size: 17px; color: ${t.muted}; font-weight: 600; }
+.kicker-rule { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; }
+.kicker-txt {
+  font-family: ${theme.fontMono};
+  font-size: 22px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: ${theme.accent};
+  margin-bottom: 16px;
+}
+.kicker-rule .kicker-txt { margin-bottom: 0; }
+.rule-line { flex: 1; height: 2px; background: ${theme.border}; }
 
-  .prompt-layers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  .pl-card {
-    padding: 18px 20px; border-radius: 16px; background: ${t.surface}; border: 1.5px solid ${t.border};
-    display: flex; flex-direction: column; gap: 6px;
-  }
-  .pl-card.lock { border-color: ${t.accent}; }
-  .pl-card strong { font-family: 'Cascadia Mono', monospace; font-size: 18px; color: ${t.accent}; }
-  .pl-card span { font-size: 19px; color: ${t.ink}; font-weight: 600; line-height: 1.38; }
+/* Strictly mobile-readable floors: Title >= 74px, Body >= 36px, Code >= 28px */
+.t-title {
+  font-family: ${theme.fontDisplay};
+  font-size: 76px;
+  line-height: 1.06;
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  color: ${theme.ink};
+  margin-bottom: 22px;
+}
+.cover-h1 { font-size: 86px; line-height: 1.03; }
+.t-body {
+  font-size: 38px;
+  line-height: 1.42;
+  font-weight: 400;
+  color: ${theme.ink};
+}
+.cover-sub { color: ${theme.muted}; max-width: 860px; }
 
-  .progress-meter { display: flex; flex-direction: column; gap: 10px; }
-  .pm-label { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; color: ${t.ink}; }
-  .pm-track { height: 16px; border-radius: 999px; background: ${t.border}; overflow: hidden; }
-  .pm-fill { height: 100%; border-radius: 999px; }
+/* 1. COVER */
+.arch-cover { display: flex; flex-direction: column; height: 100%; justify-content: space-between; }
+.cover-bottom { display: flex; align-items: flex-end; justify-content: space-between; margin-top: auto; padding-top: 20px; gap: 24px; }
+.cover-issue { border-left: 5px solid ${theme.accent}; padding-left: 20px; }
+.issue-num { font-size: 30px; font-weight: 600; color: ${theme.accent}; }
+.issue-sub { font-size: 24px; color: ${theme.muted}; margin-top: 4px; }
+.kiro-cover-crop { width: 310px; height: 320px; overflow: hidden; display: flex; align-items: flex-end; justify-content: flex-end; flex-shrink: 0; }
+.kiro-cover-crop img { width: 300px; height: 320px; object-fit: contain; object-position: bottom right; }
 
-  .chip-strip { display: flex; gap: 12px; flex-wrap: wrap; }
-  .viz-chip {
-    padding: 10px 18px; border-radius: 999px; background: ${isDark ? 'rgba(255,255,255,0.06)' : t.surface};
-    border: 1px solid ${t.border}; font-size: 18px; font-weight: 600; color: ${t.ink};
-  }
+/* 2. BIG STAT */
+.arch-stat { display: flex; flex-direction: column; gap: 18px; }
+.giant-stat-box {
+  background: ${isSplitSeries ? theme.surface : theme.surface};
+  color: ${surfaceText};
+  border-left: 10px solid ${theme.accent};
+  padding: 36px 40px;
+}
+.giant-num { font-size: 138px; line-height: 0.96; font-weight: 600; color: ${isSplitSeries ? '#F4EFE4' : theme.accent}; }
+.giant-label { font-size: 32px; font-weight: 700; color: ${isSplitSeries ? '#E7DEC9' : theme.ink}; margin-top: 10px; }
+.stat-h2 { font-size: 74px; margin-bottom: 6px; }
 
-  /* CTA Slide */
-  .cta-layout { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 24px; }
-  .cta-mascot-free { position: relative; width: 320px; height: 320px; display: flex; align-items: center; justify-content: center; }
-  .cta-mascot-free img {
-    position: relative; z-index: 2; max-width: 100%; max-height: 100%; object-fit: contain;
-    filter: drop-shadow(0 18px 28px rgba(0, 0, 0, ${isDark ? '0.5' : '0.16'}));
-  }
-  .cta-title { font-size: 58px; line-height: 1.1; font-weight: 800; letter-spacing: -0.028em; max-width: 860px; }
-  .cta-body { font-size: 30px; line-height: 1.46; color: ${t.muted}; max-width: 780px; }
-  .cta-social-strip { display: flex; gap: 14px; margin-top: 6px; }
-  .cs-pill {
-    padding: 12px 22px; border-radius: 999px; background: ${t.surface}; border: 1.5px solid ${t.border};
-    font-size: 20px; font-weight: 700; color: ${t.ink};
-  }
+/* 3. BEFORE / AFTER */
+.arch-ba { display: flex; flex-direction: column; gap: 18px; }
+.ba-split { display: flex; flex-direction: column; gap: 22px; margin-top: 8px; }
+.ba-col { padding: 30px 34px; border: 2px solid ${theme.border}; }
+.ba-before { background: ${theme.bg}; border-left: 10px solid ${theme.muted}; }
+.ba-after { background: ${theme.surface}; color: ${surfaceText}; border-left: 10px solid ${theme.accent}; }
+.ba-after .ba-txt { color: ${surfaceText}; }
+.ba-tag { font-size: 22px; font-weight: 600; letter-spacing: 0.08em; margin-bottom: 10px; color: ${theme.accent}; }
+.ba-before .ba-tag { color: ${theme.muted}; }
+.ba-txt { font-size: 36px; line-height: 1.38; }
 
-  /* Footer */
-  .footer { position: relative; z-index: 2; padding: 0 46px 36px; display: flex; flex-direction: column; gap: 18px; }
-  .highlight-box {
-    background: ${isCta ? t.badgeBg : t.surfaceSoft};
-    color: ${isCta ? t.badgeInk : t.ink};
-    border: 1.5px solid ${isCta ? t.badgeBg : t.border};
-    border-radius: 20px; padding: 22px 28px; font-size: 25px; font-weight: 700;
-    letter-spacing: -0.01em; display: flex; align-items: center; justify-content: space-between;
-  }
-  .progress-dots { display: flex; align-items: center; justify-content: space-between; }
-  .dots { display: flex; gap: 10px; }
-  .dot { width: 12px; height: 12px; border-radius: 999px; background: ${t.border}; }
-  .dot.active { width: 46px; background: ${t.accent}; }
-  .studio-sig { font-size: 18px; font-weight: 600; color: ${t.muted}; }
+/* 4. FLOW DIAGRAM */
+.arch-flow { display: flex; flex-direction: column; gap: 16px; }
+.flow-stack { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; }
+.flow-step-row {
+  display: flex; align-items: center; gap: 24px;
+  padding: 22px 26px;
+  background: ${theme.surface};
+  color: ${surfaceText};
+  border: 2px solid ${theme.border};
+}
+.flow-num {
+  width: 78px; height: 78px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: ${theme.accent}; color: ${theme.accentInk};
+  font-size: 32px; font-weight: 600;
+}
+.flow-label { font-size: 36px; font-weight: 700; color: ${surfaceText}; }
+.flow-note { font-size: 30px; color: ${isSplitSeries ? '#D8D0BE' : theme.muted}; margin-top: 4px; }
+
+/* 5. TERMINAL / CODE */
+.arch-code { display: flex; flex-direction: column; gap: 20px; }
+.term-box { background: #0A1016; border: 2px solid ${theme.accent}; overflow: hidden; }
+.term-bar { background: #14202C; color: #A8BAC9; font-size: 22px; padding: 14px 24px; border-bottom: 1px solid #26394A; }
+.term-body { padding: 24px 26px; display: flex; flex-direction: column; gap: 14px; }
+.t-code { font-size: 29px; line-height: 1.4; word-break: break-word; }
+.code-del { color: #F79A9A; }
+.code-add { color: #6BE5B3; }
+
+/* 6. FINDING / QUOTE */
+.arch-quote { display: flex; flex-direction: column; gap: 22px; }
+.pull-quote { border-left: 10px solid ${theme.accent}; padding-left: 36px; }
+.quote-h2 { font-size: 78px; margin-bottom: 20px; }
+.quote-body { font-size: 38px; color: ${theme.muted}; }
+.quote-src { font-size: 24px; color: ${theme.accent}; margin-top: 10px; }
+
+/* 7. CHECKLIST */
+.arch-check { display: flex; flex-direction: column; gap: 18px; }
+.check-list { list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.check-row {
+  display: flex; align-items: flex-start; gap: 20px;
+  padding: 18px 22px;
+  border-bottom: 2px solid ${theme.subtleBorder};
+}
+.check-idx { font-size: 28px; font-weight: 600; color: ${theme.accent}; flex-shrink: 0; padding-top: 4px; }
+.check-txt { font-size: 36px; line-height: 1.34; }
+
+/* 8. CTA */
+.arch-cta { display: flex; flex-direction: column; gap: 22px; height: 100%; justify-content: center; }
+.cta-h2 { font-size: 80px; }
+.cta-foot-grid {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
+  margin-top: 16px; padding-top: 24px; border-top: 3px solid ${theme.border};
+}
+.cta-action-box { flex: 1; }
+.cta-handle { font-size: 34px; font-weight: 600; color: ${theme.accent}; }
+.cta-dir { font-size: 32px; color: ${theme.muted}; margin-top: 10px; line-height: 1.35; }
+.kiro-cta-crop { width: 220px; height: 220px; overflow: hidden; border: 2px solid ${theme.border}; background: ${theme.surface}; flex-shrink: 0; }
+.kiro-cta-crop img { width: 240px; height: 260px; object-fit: cover; object-position: top center; }
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 20px;
+  border-top: 2px solid ${theme.border};
+  position: relative;
+  z-index: 2;
+}
+.ft-left { font-size: 20px; font-weight: 600; color: ${theme.muted}; }
+.ft-right { font-size: 20px; font-weight: 600; color: ${theme.ink}; }
 </style>
 </head>
 <body>
-  <div class="canvas">
-    ${bgDecor}
-    <div class="topbar">
-      <div class="brand-lockup">
-        <span class="brand-dot"></span>
-        <span class="brand-name">${escapeHtml(brand.name)}</span>
-        <span class="brand-handle">${escapeHtml(brand.handle)}</span>
+  <div class="canvas" id="slide-canvas">
+    <header class="masthead">
+      <div>
+        <span class="mh-brand">${escapeHtml(brand.name)}</span>
+        <span class="mh-meta mono"> • ${escapeHtml(brand.handle)}</span>
       </div>
-      <div class="slide-counter">${slideNum} / ${totalStr}</div>
-    </div>
-    <div class="main">
-      ${mainSection}
-    </div>
-    <div class="footer">
-      <div class="highlight-box">
-        <span>${escapeHtml((slide.highlight || brand.tagline).replace(/\s*[→➜]\s*$/, ''))}</span>
-        <span>${isCta ? '★' : '→'}</span>
-      </div>
-      <div class="progress-dots">
-        <div class="dots">
-          ${Array.from({ length: total }, (_, idx) => `<span class="dot ${idx === index ? 'active' : ''}"></span>`).join('')}
-        </div>
-        <div class="studio-sig">AI Studio HQ • ${escapeHtml(brand.tagline)}</div>
-      </div>
-    </div>
+      <div class="mh-folio mono">${slideNum} / ${totalStr} • ${escapeHtml(slide.archetype.toUpperCase())}</div>
+    </header>
+
+    <main class="stage" id="slide-stage">
+      ${renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHeroUrl, mascotPresenterUrl })}
+    </main>
+
+    <footer class="footer">
+      <span class="ft-left mono">${escapeHtml(theme.id.toUpperCase())}</span>
+      <span class="ft-right mono">${escapeHtml(slide.highlight || brand.handle)}</span>
+    </footer>
   </div>
 </body>
 </html>`;
 }
 
-function renderSingleSlideWithChrome({ chromePath, htmlPath, pngPath, profileDir }) {
-  return new Promise((resolve, reject) => {
-    const fileUrl = `file:///${htmlPath.replace(/\\/g, '/')}`;
-    const args = [
-      '--headless=new',
-      '--disable-gpu',
-      '--no-sandbox',
-      '--disable-extensions',
-      '--hide-scrollbars',
-      '--force-device-scale-factor=1',
-      '--window-size=1080,1350',
-      `--user-data-dir=${profileDir}`,
-      `--screenshot=${pngPath}`,
-      fileUrl
-    ];
-    execFile(
-      chromePath,
-      args,
-      {
-        timeout: 30000,
-        env: { ...process.env, TEMP: TEMP_ROOT, TMP: TEMP_ROOT }
-      },
-      (err, _stdout, stderr) => {
-        if (err) {
-          return reject(new Error(`Chrome render gagal (${path.basename(pngPath)}): ${err.message} ${stderr || ''}`));
-        }
-        if (!fs.existsSync(pngPath)) {
-          return reject(new Error(`File PNG tidak tercipta: ${pngPath}`));
-        }
-        const stat = fs.statSync(pngPath);
-        resolve({ pngPath, sizeBytes: stat.size });
+function startLocalFontServer() {
+  const fontsDir = path.join(APP_ROOT, 'public', 'fonts');
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const clean = decodeURIComponent((req.url || '/').split('?')[0]).replace(/^\/+/, '');
+      const fp = path.resolve(fontsDir, clean);
+      if (!fp.startsWith(path.resolve(fontsDir)) || !fs.existsSync(fp)) {
+        res.writeHead(404);
+        res.end();
+        return;
       }
-    );
+      res.writeHead(200, { 'Content-Type': 'font/woff2', 'Access-Control-Allow-Origin': '*' });
+      fs.createReadStream(fp).pipe(res);
+    });
+    srv.listen(0, '127.0.0.1', () => resolve({ server: srv, port: srv.address().port }));
   });
 }
 
-export async function renderCarouselForItem(item) {
+async function renderAndAuditBatch({ slidesData, item, brand, theme, mascotHeroUrl, mascotPresenterUrl, outDir }) {
   const chromePath = findChromeBinary();
+  const { server, port } = await startLocalFontServer();
+  const fontBaseUrl = `http://127.0.0.1:${port}`;
+  const browser = await chromium.launch({
+    executablePath: chromePath,
+    headless: true,
+    args: ['--no-sandbox', '--disable-gpu', '--disable-extensions', '--hide-scrollbars']
+  });
+
+  const renderedSlides = [];
+  const domAuditResults = [];
+
+  try {
+    const page = await browser.newPage({ viewport: { width: 1080, height: 1350 }, deviceScaleFactor: 1 });
+    for (let i = 0; i < slidesData.length; i++) {
+      const slide = slidesData[i];
+      const slideNum = String(i + 1).padStart(2, '0');
+      const pngPath = path.join(outDir, `slide-${slideNum}.png`);
+      const html = buildSlideHtml({
+        slide,
+        index: i,
+        total: slidesData.length,
+        item,
+        brand,
+        theme,
+        mascotHeroUrl,
+        mascotPresenterUrl,
+        fontBaseUrl
+      });
+
+      await page.setContent(html, { waitUntil: 'load' });
+      await page.evaluate(async () => {
+        try { await document.fonts.ready; } catch {}
+      });
+
+      // Real DOM audit for Design Critic: overflow, computed font sizes, safe-zone margin!
+      const audit = await page.evaluate((idx) => {
+        const stage = document.getElementById('slide-stage');
+        const canvas = document.getElementById('slide-canvas');
+        const overflow = stage.scrollHeight > stage.clientHeight + 4 || canvas.scrollWidth > canvas.clientWidth + 2;
+        const titleEl = document.querySelector('.t-title');
+        const bodyEl = document.querySelector('.t-body');
+        const codeEl = document.querySelector('.t-code');
+        const titlePx = titleEl ? Math.round(parseFloat(getComputedStyle(titleEl).fontSize)) : null;
+        const bodyPx = bodyEl ? Math.round(parseFloat(getComputedStyle(bodyEl).fontSize)) : null;
+        const codePx = codeEl ? Math.round(parseFloat(getComputedStyle(codeEl).fontSize)) : null;
+        const cs = getComputedStyle(canvas);
+        const padLeft = parseFloat(cs.paddingLeft);
+        const padTop = parseFloat(cs.paddingTop);
+        return {
+          index: idx + 1,
+          overflow,
+          overflowDetail: overflow ? `stage scrollHeight ${stage.scrollHeight} > clientHeight ${stage.clientHeight}` : null,
+          titlePx,
+          bodyPx,
+          codePx,
+          safeZoneOk: padLeft >= 56 && padTop >= 56
+        };
+      }, i);
+      domAuditResults.push(audit);
+
+      await page.screenshot({ path: pngPath, type: 'png' });
+      const stat = fs.statSync(pngPath);
+      renderedSlides.push({
+        index: i + 1,
+        archetype: slide.archetype,
+        showMascot: Boolean(slide.showMascot),
+        tag: slide.tag,
+        headline: slide.headline,
+        url: `/renders/${item.id}/slide-${slideNum}.png?v=${Date.now()}`,
+        filePath: pngPath,
+        width: 1080,
+        height: 1350,
+        sizeKB: Math.round(stat.size / 1024)
+      });
+    }
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  return { renderedSlides, domAuditResults };
+}
+
+export async function renderCarouselForItem(item, { series = null, format = 'carousel-7' } = {}) {
   const brand = BRANDS[item.brandId] || BRANDS.aicraft;
-  const isDark = brand.id === 'cyberbyte';
-  const slidesData = ensureSevenSlides(item, brand);
-
+  const theme = resolveSeriesForItem(item, series);
   const outDir = path.join(APP_ROOT, 'public', 'renders', item.id);
-  const tmpWorkDir = path.join(TEMP_ROOT, `hq-carousel-${item.id}-${Date.now()}`);
   fs.mkdirSync(outDir, { recursive: true });
-  fs.mkdirSync(tmpWorkDir, { recursive: true });
 
-  // Prefer transparent cutout Kiro mascots (ZERO clashing white sticker boxes on dark CyberByte slides!)
+  // Text Thread format: returns clean Stop-Slop-verified thread copy (no PNG render needed)
+  if (format === 'text-thread') {
+    const slides = buildSlidesData(item, brand, { format: 'carousel-7', seriesId: theme.id });
+    const threadPosts = slides.map((sl, i) => `${i + 1}/${slides.length} ${sl.headline}\n${sl.body}`);
+    const lint = lintSosmedContent({
+      hook: item.script?.hook || slides[0]?.body || '',
+      body: item.script?.body || '',
+      cta: item.script?.cta || '',
+      slides
+    });
+    return {
+      itemId: item.id,
+      brandId: brand.id,
+      series: theme.id,
+      format: 'text-thread',
+      renderedAt: new Date().toISOString(),
+      threadPosts,
+      slides: [],
+      designCritique: {
+        reviewer: 'Stop-Slop Copy Linter (Thread)',
+        checkedAt: new Date().toISOString(),
+        pass: lint.pass,
+        score: lint.score,
+        verdict: lint.pass ? 'Thread Lulus Stop-Slop Linter' : `Perlu Perbaikan (${lint.violationCount} temuan)`,
+        issues: lint.violations,
+        fixes: lint.violations.map((v) => v.message),
+        copyLint: lint
+      }
+    };
+  }
+
   const mascotHeroUrl =
     readImageAsDataUrl(path.join(APP_ROOT, 'public', 'assets', 'mascot-hero-cut.png')) ||
     readImageAsDataUrl(path.join(APP_ROOT, 'public', 'assets', 'mascot-hero.png'));
@@ -767,88 +886,77 @@ export async function renderCarouselForItem(item) {
     readImageAsDataUrl(path.join(APP_ROOT, 'public', 'assets', 'mascot-presenter.png')) ||
     mascotHeroUrl;
 
-  const jobs = slidesData.map((slide, index) => {
-    const slideNum = String(index + 1).padStart(2, '0');
-    const htmlPath = path.join(tmpWorkDir, `slide-${slideNum}.html`);
-    const pngPath = path.join(outDir, `slide-${slideNum}.png`);
-    const profileDir = path.join(tmpWorkDir, `prof-${slideNum}`);
-    const html = buildSlideHtml({
-      slide,
-      index,
-      total: 7,
-      item,
-      brand,
-      mascotHeroUrl,
-      mascotPresenterUrl,
-      isDark
-    });
-    fs.writeFileSync(htmlPath, html, 'utf8');
-    return { index, slideNum, slide, htmlPath, pngPath, profileDir };
+  // Pass 1: Build slides, render via Chrome, run real DOM + Stop-Slop Design Critic
+  let slidesData = buildSlidesData(item, brand, { format, seriesId: theme.id, compactLevel: 0 });
+  let { renderedSlides, domAuditResults } = await renderAndAuditBatch({
+    slidesData,
+    item,
+    brand,
+    theme,
+    mascotHeroUrl,
+    mascotPresenterUrl,
+    outDir
   });
 
-  // Render in bounded parallel batches of 2 to keep RAM usage low on user's machine
-  const renderedSlides = [];
-  for (let i = 0; i < jobs.length; i += 2) {
-    const batch = jobs.slice(i, i + 2);
-    const results = await Promise.all(
-      batch.map((job) =>
-        renderSingleSlideWithChrome({
-          chromePath,
-          htmlPath: job.htmlPath,
-          pngPath: job.pngPath,
-          profileDir: job.profileDir
-        }).then((res) => ({
-          index: job.index + 1,
-          tag: job.slide.tag,
-          headline: job.slide.headline,
-          url: `/renders/${item.id}/slide-${job.slideNum}.png?v=${Date.now()}`,
-          filePath: job.pngPath,
-          width: 1080,
-          height: 1350,
-          sizeKB: Math.round(res.sizeBytes / 1024)
-        }))
-      )
-    );
-    renderedSlides.push(...results);
+  let critique = evaluateSlidesDesign({
+    slidesData,
+    seriesTheme: theme,
+    domAuditResults,
+    itemCopy: {
+      hook: item.script?.hook || '',
+      body: item.script?.body || '',
+      cta: item.script?.cta || ''
+    },
+    mascotSlideIndices: slidesData.map((s, i) => (s.showMascot ? i : -1)).filter((i) => i >= 0)
+  });
+
+  // Pass 2 (Automatic 1-pass reflow re-render if fixable overflow or word-count issue detected!)
+  let autoRerendered = false;
+  if (!critique.pass && critique.fixable) {
+    autoRerendered = true;
+    slidesData = buildSlidesData(item, brand, { format, seriesId: theme.id, compactLevel: 1 });
+    const pass2 = await renderAndAuditBatch({
+      slidesData,
+      item,
+      brand,
+      theme,
+      mascotHeroUrl,
+      mascotPresenterUrl,
+      outDir
+    });
+    renderedSlides = pass2.renderedSlides;
+    domAuditResults = pass2.domAuditResults;
+    critique = evaluateSlidesDesign({
+      slidesData,
+      seriesTheme: theme,
+      domAuditResults,
+      itemCopy: {
+        hook: item.script?.hook || '',
+        body: item.script?.body || '',
+        cta: item.script?.cta || ''
+      },
+      mascotSlideIndices: slidesData.map((s, i) => (s.showMascot ? i : -1)).filter((i) => i >= 0)
+    });
   }
 
-  try {
-    fs.rmSync(tmpWorkDir, { recursive: true, force: true });
-  } catch {}
-
-  // Run Salsa's Real Design Critic QC inspection on rendered slides
-  const wordCounts = slidesData.map((s) => `${s.headline} ${s.body}`.trim().split(/\s+/).length);
-  const avgWords = Math.round(wordCounts.reduce((a, b) => a + b, 0) / wordCounts.length);
-  const maxWords = Math.max(...wordCounts);
-  const totalSizeKB = renderedSlides.reduce((a, s) => a + s.sizeKB, 0);
-  const score = Math.min(99, Math.max(90, 98 - (maxWords > 38 ? 3 : 0) - (mascotHeroUrl ? 0 : 6)));
-
-  const designCritique = {
-    reviewer: 'Salsa (QA & Kritikus Desain)',
-    checkedAt: new Date().toISOString(),
-    score,
-    verdict: score >= 93 ? 'Lulus QC Pro — Siap Tayang 1080×1350' : 'Lulus dengan Catatan Minor',
-    metrics: {
-      resolution: '1080 × 1350 px (4:5 IG/TikTok)',
-      slideCount: renderedSlides.length,
-      avgWordsPerSlide: avgWords,
-      totalSizeKB,
-      mascotConsistency: mascotHeroUrl ? 'Kiro Transparan (Nol Kotak Putih)' : 'Fallback'
-    },
-    notes: [
-      `Seluruh 7 slide PNG (1080×1350, total ${totalSizeKB} KB) ter-render bersih dengan blok infografis visual (diagram alur, diff kode, & metrik) tanpa ruang kosong.`,
-      `Maskot studio Kiro menggunakan potongan transparan alpha + aura cahaya lembut — menyatu sempurna di latar gelap maupun terang.`,
-      `Kepadatan teks rata-rata ${avgWords} kata/slide (tertinggi ${maxWords} kata) — scannable & siap Save di Instagram/TikTok.`
-    ]
-  };
+  critique.autoRerendered = autoRerendered;
+  critique.notes = [
+    `Seri visual: ${theme.name} (${renderedSlides.length} slide, 1080x1350 px).`,
+    `Arketipe: ${renderedSlides.map((s) => s.archetype).join(' -> ')}.`,
+    `Maskot Kiro tampil di ${critique.metrics.mascotSlides}/7 slide (batas maksimal 2), rata-rata ${critique.metrics.avgWordsPerSlide} kata/slide (maks ${critique.metrics.maxWordsPerSlide}).`,
+    ...(critique.issues.length ? critique.issues.map((x) => `Perbaikan: ${x.message}`) : ['Nol overflow DOM, seluruh font memenuhi minimum ponsel (judul >= 72px, isi >= 36px, kode >= 28px).'])
+  ];
 
   const manifest = {
     itemId: item.id,
     brandId: brand.id,
+    series: theme.id,
+    seriesName: theme.name,
+    format,
     renderedAt: new Date().toISOString(),
     outputDir: outDir,
     slides: renderedSlides,
-    designCritique
+    designCritique: critique
   };
   fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf8');
 

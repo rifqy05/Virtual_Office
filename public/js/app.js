@@ -1451,14 +1451,20 @@ document.addEventListener('click', async (ev) => {
 
   if (target.dataset.renderCarousel) {
     const id = target.dataset.renderCarousel;
+    const seriesEl = document.getElementById(`sosmed-series-${id}`);
+    const formatEl = document.getElementById(`sosmed-format-${id}`);
+    const payload = {
+      series: seriesEl?.value || undefined,
+      format: formatEl?.value || 'carousel-7'
+    };
     ctx.renderingItemId = id;
     renderCurrentView();
-    showToast('Chrome headless mulai merender 7 slide PNG 1080×1350 + QC Salsa...');
+    showToast(`Merender ${payload.format} (${payload.series || 'otomatis'}) + audit Kritikus Desain...`);
     try {
-      const res = await api(`/api/items/${id}/render-carousel`, { method: 'POST', body: '{}' });
+      const res = await api(`/api/items/${id}/render-carousel`, { method: 'POST', body: JSON.stringify(payload) });
       const idx = ctx.state.items.findIndex((i) => i.id === id);
       if (idx >= 0) ctx.state.items[idx] = res.item;
-      showToast(`7 slide PNG 1080×1350 selesai! Skor QC Salsa: ${res.manifest.designCritique.score}/100`, 'success');
+      showToast(`Selesai! Skor Kritikus Desain: ${res.manifest.designCritique.score}/100`, 'success');
     } catch (err) {
       showToast(`Gagal render carousel: ${err.message}`, 'error');
     } finally {

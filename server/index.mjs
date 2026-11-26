@@ -6,7 +6,8 @@ import { WebSocketServer } from 'ws';
 import { APP_ROOT, BRANDS, DIVISIONS, EMPLOYEES, ROOMS, STUDIO_CAT } from './catalog.mjs';
 import { store } from './store.mjs';
 import { WorkerManager } from './workerManager.mjs';
-import { renderCarouselForItem } from './carouselRenderer.mjs';
+import { renderCarouselForItem, SERIES_THEMES, SOSMED_FORMATS } from './carouselRenderer.mjs';
+import { lintSosmedContent } from './copyLinter.mjs';
 import { AutopilotManager, exportAnimationProductionPack } from './autopilot.mjs';
 import { scanPublicSecurityHeaders } from './headerScanner.mjs';
 import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
@@ -458,40 +459,52 @@ app.patch('/api/items/:id/status', (req, res) => {
   res.json({ ok: true, item });
 });
 
-// REAL 7-Slide 1080x1350 PNG Carousel Renderer (Approve & lanjut ke carousel)
+// Stop-Slop Copy Linter live check endpoint (Fase 4)
+app.post('/api/sosmed/lint', (req, res) => {
+  const result = lintSosmedContent(req.body || {});
+  res.json({ ok: true, result });
+});
+
+// REAL 1080x1350 PNG Carousel / Mini-Carousel / Single Image / Text Thread Renderer + Automated Design Critic
 app.post('/api/items/:id/render-carousel', async (req, res) => {
   const item = store.getItem(req.params.id);
   if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  const series = req.body?.series && SERIES_THEMES[req.body.series] ? req.body.series : item.sosmedSeries || null;
+  const format = SOSMED_FORMATS.some((f) => f.id === req.body?.format) ? req.body.format : 'carousel-7';
 
-  // Move Bima (or item owner) + Salsa (QC) to their desks during real Chrome PNG render!
   workers.setEmployeeWorking(item.ownerId || 'bima', {
-    taskLabel: 'Merender 7 slide carousel PNG 1080×1350...',
+    taskLabel: `Merender ${format} (${series || 'auto'})...`,
     toolName: 'chrome-headless',
     source: 'worker',
     autoIdleMs: 25000
   });
   workers.setEmployeeWorking('salsa', {
-    taskLabel: 'Mengaudit kontras & konsistensi maskot (QC)...',
+    taskLabel: 'Audit Kritikus Desain & Stop-Slop Linter...',
     toolName: 'design-critic',
     source: 'worker',
     autoIdleMs: 25000
   });
 
   try {
-    const manifest = await renderCarouselForItem(item);
+    const manifest = await renderCarouselForItem(item, { series, format });
+    item.sosmedSeries = manifest.series;
     item.carousel = {
       rendered: true,
       renderedAt: manifest.renderedAt,
-      outputDir: manifest.outputDir,
+      outputDir: manifest.outputDir || null,
+      series: manifest.series,
+      seriesName: manifest.seriesName || manifest.series,
+      format: manifest.format,
+      threadPosts: manifest.threadPosts || null,
       slides: manifest.slides,
       designCritique: manifest.designCritique
     };
-    store.updateItem(item.id, { carousel: item.carousel });
+    store.updateItem(item.id, { sosmedSeries: item.sosmedSeries, carousel: item.carousel });
     store.addActivity({
       source: 'carousel',
       employeeId: 'salsa',
-      title: `7 Slide PNG 1080×1350 selesai di-render (${item.title.slice(0, 42)})`,
-      detail: `Skor Kritikus Desain Salsa: ${manifest.designCritique.score}/100 • Tersimpan di ${manifest.outputDir}`
+      title: `${manifest.slides.length || 'Thread'} selesai (${manifest.series} • Skor ${manifest.designCritique.score}/100)`,
+      detail: `${manifest.designCritique.verdict} • ${manifest.outputDir || 'Format Thread'}`
     });
 
     // Return Bima & Salsa gently after 4 seconds
