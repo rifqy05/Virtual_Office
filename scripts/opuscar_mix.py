@@ -22,7 +22,12 @@ sys.path.insert(0, r"D:\python-libs")
 import edge_tts
 
 SR = 48000
-FFMPEG_BIN = r"D:\tools\ffmpeg\ffmpeg.exe"
+APP_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+FFMPEG_BIN = (
+    r"D:\tools\ffmpeg\ffmpeg.exe"
+    if os.path.exists(r"D:\tools\ffmpeg\ffmpeg.exe")
+    else os.path.join(APP_ROOT, "node_modules", "ffmpeg-static", "ffmpeg.exe")
+)
 
 
 def _rng_seed(seed=42):

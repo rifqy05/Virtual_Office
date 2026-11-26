@@ -3,6 +3,7 @@ import { escapeHtml } from './office.js';
 
 export const HITL_BUCKETS = [
   { id: 'butuh-lu', label: 'Butuh Lu' },
+  { id: 'perlu-render-ulang', label: 'Perlu Render Ulang' },
   { id: 'jalan', label: 'Jalan' },
   { id: 'antrean', label: 'Antrean' },
   { id: 'selesai', label: 'Selesai' },
@@ -115,8 +116,8 @@ function renderOpuscarStudioPanel(item, ctx) {
   const spec = ctx?.selectedOpuscarSpec && ctx.selectedOpuscarSpec.slug === activeSlug ? ctx.selectedOpuscarSpec : null;
   const isRendering = ctx?.renderingOpuscarId === item.id;
   const film = item.opuscarFilm || null;
+  const history = Array.isArray(item.renderHistory) ? item.renderHistory : [];
 
-  // Group all 99 styles by category
   const byCat = new Map();
   for (const st of op.styles || []) {
     if (!byCat.has(st.catEn)) byCat.set(st.catEn, []);
@@ -127,15 +128,17 @@ function renderOpuscarStudioPanel(item, ctx) {
     .map((f) => {
       const meta = (op.styles || []).find((s) => s.slug === f.slug) || {};
       const selected = activeSlug === f.slug;
+      const swatches = (f.palette || []).map((hex) => `<span style="width:12px;height:12px;border-radius:2px;background:${hex};border:1px solid rgba(255,255,255,0.2);"></span>`).join('');
       return `
         <button type="button" class="opuscar-style-card ${selected ? 'active' : ''}" data-pick-opuscar-style="${f.slug}">
-          <div class="opuscar-poster-wrap">
-            ${meta.posterUrl ? `<img src="${meta.posterUrl}" alt="${escapeHtml(meta.en || f.slug)}" loading="lazy" />` : `<div class="opuscar-poster-fallback">${escapeHtml(f.slug)}</div>`}
-            <span class="opuscar-poster-tag">${escapeHtml(f.badge)}</span>
-          </div>
           <div class="opuscar-style-body">
-            <div class="opuscar-style-name">${escapeHtml(meta.en || f.slug)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <span class="pill-tag ${f.isHybrid3d ? 'terracotta' : 'sage'} mono" style="font-size:10px;">${escapeHtml(f.badge)}</span>
+              <span style="display:inline-flex;gap:3px;">${swatches}</span>
+            </div>
+            <div class="opuscar-style-name">${escapeHtml(f.name || meta.en || f.slug)}</div>
             <div class="opuscar-style-desc">${escapeHtml(f.bestFor)}</div>
+            <div class="mono" style="font-size:10px;color:var(--div-muted);margin-top:6px;">Transisi: ${escapeHtml(f.transition || 'wipe')} • Easing: ${escapeHtml(f.easing || 'spring')}</div>
           </div>
         </button>
       `;
@@ -148,7 +151,7 @@ function renderOpuscarStudioPanel(item, ctx) {
       <optgroup label="${escapeHtml(cat)} (${list.length})">
         ${list
           .map(
-            (st) => `<option value="${st.slug}" ${st.slug === activeSlug ? 'selected' : ''}>${escapeHtml(st.num)} — ${escapeHtml(st.en)} (${escapeHtml(st.slug)})</option>`
+            (st) => `<option value="${st.slug}" ${st.slug === activeSlug ? 'selected' : ''}>${escapeHtml(st.num)} : ${escapeHtml(st.en)} (${escapeHtml(st.slug)})</option>`
           )
           .join('')}
       </optgroup>
@@ -156,158 +159,196 @@ function renderOpuscarStudioPanel(item, ctx) {
     )
     .join('');
 
+  const qa = film?.qa || null;
+  const qaPass = qa ? Boolean(qa.pass) : null;
+
   return `
-    <section class="opuscar-studio-panel">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h3 class="panel-title" style="margin:0;">Lemo-Opuscar Motion Film Studio — Skill Resmi Tiara</h3>
-            <span class="pill-tag sage mono">Skill: lemo-opuscar • ${op.count || 99} Style</span>
-            <span class="pill-tag terracotta mono">render(t) 24fps • −14 LUFS</span>
+    <section class="opuscar-studio-panel screening-room-shell">
+      ${
+        film
+          ? `
+        <!-- 1. DOMINANT SCREENING ROOM PLAYER + QA TELEMETRY -->
+        <div class="screening-hero-grid">
+          <div class="screening-player-col">
+            <div class="opuscar-video-frame ${ctx?.showVideoSafeZone ? 'show-safezone' : ''}">
+              <video controls playsinline preload="metadata" poster="${film.posterUrl || ''}" src="${film.videoUrl}" class="screening-video-el"></video>
+              <div class="video-safezone-overlay" aria-hidden="true">
+                <span class="sz-top">Area Status TikTok/Reels</span>
+                <span class="sz-right">Like / Komen</span>
+                <span class="sz-bottom">Area Caption TikTok/Reels</span>
+              </div>
+            </div>
           </div>
-          <div style="font-size:12px;color:var(--ink-secondary);margin-top:3px;">
-            Adopsi penuh <strong>DIRECTOR.md</strong> (<em>Sound &gt; Rhythm &gt; Camera &gt; Directing</em>): render frame-by-frame deterministik via Chrome CDP + foley prosedural sinkron <span class="mono">window.EV</span> + VO Neural Indonesia + mastering two-pass <strong>−14 LUFS</strong>.
+
+          <div class="screening-meta-col">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div class="mono" style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--div-accent);letter-spacing:0.06em;">Screening Room 9:16 Deterministik</div>
+                <div style="font-size:20px;font-weight:700;margin-top:2px;font-family:var(--font-display);">${escapeHtml(film.styleTitle || film.styleSlug)}</div>
+                <div class="mono" style="font-size:11.5px;color:var(--div-muted);margin-top:2px;">${escapeHtml(film.resolution)} • ${escapeHtml(film.visualMode || 'Motion Engine v2')}</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                ${
+                  qa
+                    ? `<span class="pill-tag ${qaPass ? 'sage' : 'terracotta'} mono">${qaPass ? 'LULUS QA MOTION' : 'PERLU RENDER ULANG'}</span>`
+                    : `<span class="pill-tag mono">BELUM DIUJI QA</span>`
+                }
+                <span class="pill-tag mono">${film.sizeMB} MB</span>
+              </div>
+            </div>
+
+            <div class="opuscar-metrics-row">
+              <div class="opuscar-metric">
+                <span class="opuscar-metric-k">Motion Koheren (4x4)</span>
+                <span class="opuscar-metric-v mono">${qa ? `${qa.motionEnergyScore}/100 (${Math.round((qa.movingWindowRatio || 0) * 100)}%)` : 'Jalankan Render v2'}</span>
+              </div>
+              <div class="opuscar-metric">
+                <span class="opuscar-metric-k">Sel Bergerak / Jendela</span>
+                <span class="opuscar-metric-v mono">${qa ? `${qa.avgCoherentCells}/16 sel` : '--/16'}</span>
+              </div>
+              <div class="opuscar-metric">
+                <span class="opuscar-metric-k">Loudness / True Peak</span>
+                <span class="opuscar-metric-v mono">${film.loudness?.integratedLUFS ?? -14.0} LUFS / ${film.loudness?.truePeakDB ?? -1.2} dBFS</span>
+              </div>
+              <div class="opuscar-metric">
+                <span class="opuscar-metric-k">Frame &amp; Foley</span>
+                <span class="opuscar-metric-v mono">${film.totalFrames || 0}f (${film.durationSec}s) • ${film.foleyEvents || 0} cue</span>
+              </div>
+            </div>
+
+            ${
+              qa && !qa.pass && (qa.reasons || []).length
+                ? `<div class="qa-fail-box"><strong>Alasan QA Gagal (Diblokir dari Butuh Lu):</strong><ul>${qa.reasons.map((r) => `<li>${escapeHtml(r)}</li>`).join('')}</ul></div>`
+                : ''
+            }
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="btn btn-primary btn-sm" href="/api/export/pack/${encodeURIComponent(item.id)}" download="${item.id}-upload-pack.zip">${icon('layers')} Unduh Paket (.ZIP)</a>
+              <a class="btn btn-sage btn-sm" href="${film.videoUrl}" download="${item.id}-${film.styleSlug}-1080x1920.mp4">Unduh .MP4</a>
+              ${film.srtUrl ? `<a class="btn btn-secondary btn-sm" href="${film.srtUrl}" download="${item.id}-${film.styleSlug}.srt">Unduh .SRT</a>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" data-copy-text="${escapeHtml(item.captions?.igTiktok || `${item.script?.hook || item.title}\n\n${item.script?.body || ''}\n\n${item.script?.cta || ''}`)}">${icon('copy')} Salin Caption</button>
+              <button type="button" class="btn ${ctx?.showVideoSafeZone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-toggle-video-safezone>Safe Zone 9:16</button>
+            </div>
           </div>
         </div>
-        <span class="mono" style="font-size:11px;color:var(--ink-muted);">D:\\ai-studio-hq\\skills\\lemo-opuscar</span>
-      </div>
 
-      <div class="opuscar-featured-grid">
-        ${featuredCards}
-      </div>
-
-      <!-- 3D Cutaway Keyframe Drop / Upload Bar (Bebas Kuota — Whisk / ImageFX / Gemini Web -> Hybrid Chinampa Mode!) -->
-      <div class="kf-uploader-bar">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div>
-            <div style="font-size:12px;font-weight:800;color:var(--ink-primary);">Keyframe 3D Diorama Cutaway (${(ctx?.itemKeyframesMap?.[item.id] || []).length} gambar aktif — Bebas Kuota!)</div>
-            <div style="font-size:11.5px;color:var(--ink-secondary);">Upload 1–4 gambar 9:16 dari <strong>Google Whisk / ImageFX / Gemini Web</strong> → klik <strong>Render Film Opuscar (hardcore-info)</strong> agar otomatis jadi video Hybrid 3D sekelas Chinampa!</div>
-          </div>
-          <label class="btn btn-sage btn-sm" style="cursor:pointer;">
-            ${icon('layers')} ${ctx?.uploadingKeyframesId === item.id ? 'Mengunggah...' : '+ Upload / Drop Gambar 3D'}
-            <input type="file" accept="image/png,image/jpeg,image/webp" multiple data-upload-keyframes="${item.id}" style="display:none;" />
-          </label>
-        </div>
         ${
-          (ctx?.itemKeyframesMap?.[item.id] || []).length
+          film.contactSheetUrl
             ? `
-          <div class="kf-thumb-strip">
-            ${(ctx.itemKeyframesMap[item.id] || [])
-              .map(
-                (kf, idx) => `
-              <div class="kf-thumb-item">
-                <img src="${kf.url}" alt="Keyframe 0${idx + 1}" />
-                <span class="mono kf-thumb-tag">KF 0${idx + 1}</span>
-                <button type="button" class="kf-thumb-del" data-delete-keyframe="${item.id}" data-kf-file="${escapeHtml(kf.filename)}" title="Hapus keyframe">×</button>
+          <!-- 2. 1 FPS CONTACT SHEET STRIP DIRECTLY UNDER PLAYER -->
+          <div class="contact-sheet-strip">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="mono" style="font-size:11px;font-weight:700;color:var(--div-muted);text-transform:uppercase;">Contact Sheet 1 fps (Klik untuk periksa ritme potong)</span>
+              <span class="mono" style="font-size:11px;color:var(--div-accent);">${escapeHtml(film.parallaxMode || '2.5d-vector-parallax')}</span>
+            </div>
+            <img src="${film.contactSheetUrl}" alt="Contact sheet 1 fps ${escapeHtml(item.title)}" class="contact-sheet-img" data-open-lightbox-url="${film.contactSheetUrl}" data-open-lightbox-title="Contact Sheet 1 fps: ${escapeHtml(item.title)}" />
+          </div>
+        `
+            : ''
+        }
+      `
+          : `<div class="empty-state">Belum ada video hasil render Motion Engine v2 untuk item ini. Pilih preset di bawah lalu klik Render.</div>`
+      }
+
+      <!-- 3. PARAMETER & RENDER CONTROL PANEL (5 PRIORITY ENGINE PRESETS) -->
+      <div class="screening-controls-section">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h3 class="panel-title" style="margin:0;">5 Preset Motion Engine Prioritas</h3>
+            <div style="font-size:12px;color:var(--div-muted);margin-top:2px;">Setiap preset punya aturan kamera, easing, transisi, dan palet 5 warna sendiri. Hanya preset Hybrid 3D Cutaway yang memakai plate gambar 3 layer.</div>
+          </div>
+          <span class="mono" style="font-size:11px;color:var(--div-muted);">Estimasi RAM: ~420 MB • 24 fps Deterministik</span>
+        </div>
+
+        <div class="opuscar-featured-grid preset-5-grid">
+          ${featuredCards}
+        </div>
+
+        <div class="opuscar-picker-row">
+          <div style="flex:1;min-width:220px;">
+            <label class="field-label" style="margin-bottom:4px;">Atau pilih dari ${op.count || 99} katalog gaya Lemo-Opuscar</label>
+            <select class="select" data-opuscar-select aria-label="Pilih gaya animasi">
+              ${optionsHtml}
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary" data-render-opuscar="${item.id}" ${isRendering ? 'disabled' : ''}>
+              ${icon('sparkles')} ${isRendering ? 'Merender 24fps + Foley + Uji QA Motion...' : `Render Video (${activeSlug})`}
+            </button>
+            <button type="button" class="btn btn-secondary" data-dispatch-opuscar-tiara="${item.id}" data-style-slug="${activeSlug}">
+              ${icon('terminal')} Tugaskan Tiara (CLI)
+            </button>
+          </div>
+        </div>
+
+        ${
+          isRendering
+            ? `<div class="render-progress-bar"><div class="render-progress-fill"></div><span>Merender frame deterministik 1080x1920, foley window.EV, mastering -14 LUFS, dan validasi motion energy 4x4...</span></div>`
+            : ''
+        }
+
+        ${
+          activeSlug === 'hardcore-info'
+            ? `
+          <div class="kf-uploader-bar">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div>
+                <div style="font-size:12px;font-weight:700;color:var(--div-ink);">Plate Hybrid 3D Cutaway (${(ctx?.itemKeyframesMap?.[item.id] || []).length} gambar aktif)</div>
+                <div style="font-size:11.5px;color:var(--div-muted);">Gambar otomatis dipecah menjadi 3 layer kedalaman (latar, tengah, depan) untuk parallax nyata, atau zoom pelan jujur jika layer tidak bisa dipisah.</div>
+              </div>
+              <label class="btn btn-sage btn-sm" style="cursor:pointer;">
+                ${icon('layers')} ${ctx?.uploadingKeyframesId === item.id ? 'Mengunggah...' : '+ Unggah Plate 9:16'}
+                <input type="file" accept="image/png,image/jpeg,image/webp" multiple data-upload-keyframes="${item.id}" style="display:none;" />
+              </label>
+            </div>
+            ${
+              (ctx?.itemKeyframesMap?.[item.id] || []).length
+                ? `
+              <div class="kf-thumb-strip">
+                ${(ctx.itemKeyframesMap[item.id] || [])
+                  .map(
+                    (kf, idx) => `
+                  <div class="kf-thumb-item">
+                    <img src="${kf.url}" alt="Plate 0${idx + 1}" />
+                    <span class="mono kf-thumb-tag">PLATE 0${idx + 1}</span>
+                    <button type="button" class="kf-thumb-del" data-delete-keyframe="${item.id}" data-kf-file="${escapeHtml(kf.filename)}" title="Hapus plate">×</button>
+                  </div>
+                `
+                  )
+                  .join('')}
               </div>
             `
-              )
-              .join('')}
+                : ''
+            }
+          </div>
+        `
+            : ''
+        }
+
+        ${
+          history.length
+            ? `
+          <div class="render-history-box">
+            <div class="mono" style="font-size:11px;font-weight:700;color:var(--div-muted);text-transform:uppercase;margin-bottom:6px;">Riwayat Render (${history.length})</div>
+            <div class="render-history-list">
+              ${history
+                .map(
+                  (h) => `
+                <div class="render-history-row">
+                  <span class="mono" style="font-weight:700;">${escapeHtml(h.styleSlug)}</span>
+                  <span class="mono">${h.durationSec}s • ${h.sizeMB} MB</span>
+                  <span class="pill-tag ${h.qaPass ? 'sage' : 'terracotta'} mono" style="font-size:10px;">${h.qaPass ? `QA ${h.motionScore}/100` : 'GAGAL QA'}</span>
+                  <span class="mono" style="color:var(--div-muted);font-size:10.5px;">${new Date(h.renderedAt).toLocaleString('id-ID')}</span>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
           </div>
         `
             : ''
         }
       </div>
-
-      <div class="opuscar-picker-row">
-        <div style="flex:1;min-width:240px;">
-          <label class="field-label" style="margin-bottom:4px;">Jelajahi Seluruh ${op.count || 99} Style Lemo-Opuscar (15 Kategori)</label>
-          <select class="select" data-opuscar-select aria-label="Pilih salah satu dari 99 style Lemo-Opuscar">
-            ${optionsHtml}
-          </select>
-        </div>
-        <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
-          <button type="button" class="btn btn-primary" data-render-opuscar="${item.id}" ${isRendering ? 'disabled' : ''}>
-            ${icon('sparkles')} ${isRendering ? 'Merender Frame-by-Frame + Foley + −14 LUFS...' : `Render Film Opuscar (${activeSlug})`}
-          </button>
-          <button type="button" class="btn btn-secondary" data-dispatch-opuscar-tiara="${item.id}" data-style-slug="${activeSlug}">
-            ${icon('terminal')} Tugaskan Tiara (agy) Custom Code
-          </button>
-        </div>
-      </div>
-
-      ${
-        activeMeta
-          ? `
-        <div class="opuscar-spec-card">
-          ${activeMeta.posterUrl ? `<img class="opuscar-spec-thumb" src="${activeMeta.posterUrl}" alt="${escapeHtml(activeMeta.en)}" />` : ''}
-          <div style="min-width:0;flex:1;">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
-              <strong style="font-size:13.5px;">${escapeHtml(spec?.title || activeMeta.en)}</strong>
-              <span class="pill-tag mono">${escapeHtml(activeMeta.slug)}</span>
-              <span class="pill-tag">${escapeHtml(activeMeta.catEn)}</span>
-            </div>
-            <p style="margin:0 0 6px;font-size:12px;color:var(--ink-secondary);line-height:1.45;">${escapeHtml(spec?.summary || activeMeta.line || '')}</p>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              ${(spec?.palette || [])
-                .map((hex) => `<span class="opuscar-swatch" title="${hex}"><span style="background:${hex};"></span>${hex}</span>`)
-                .join('')}
-              ${(activeMeta.uses || []).map((u) => `<span class="pill-tag" style="font-size:10.5px;">${escapeHtml(u)}</span>`).join('')}
-            </div>
-          </div>
-        </div>
-      `
-          : ''
-      }
-
-      ${
-        film
-          ? `
-        <div class="opuscar-result-grid">
-          <div style="max-width:270px;width:100%;">
-            <div class="opuscar-video-frame ${ctx?.showVideoSafeZone ? 'show-safezone' : ''}">
-              <video controls playsinline preload="metadata" poster="${film.posterUrl || ''}" src="${film.videoUrl}" style="width:100%;aspect-ratio:9/16;border-radius:14px;background:#090D12;border:2px solid var(--border-strong);object-fit:cover;display:block;"></video>
-              <div class="video-safezone-overlay" aria-hidden="true">
-                <span class="sz-top">Area Status &amp; Tab TikTok/Reels (Hindari Teks)</span>
-                <span class="sz-right">Like / Komen / Share</span>
-                <span class="sz-bottom">Area Caption &amp; Audio TikTok/Reels</span>
-              </div>
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px;min-width:0;flex:1;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-              <div>
-                <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--accent-sage);letter-spacing:0.04em;">Hasil Render Deterministik Lemo-Opuscar</div>
-                <div style="font-size:15px;font-weight:800;margin-top:2px;">${escapeHtml(film.styleTitle || film.styleSlug)} • ${escapeHtml(film.resolution)}</div>
-              </div>
-              <span class="pill-tag sage mono">${film.sizeMB} MB</span>
-            </div>
-
-            <div class="opuscar-metrics-row">
-              <div class="opuscar-metric">
-                <span class="opuscar-metric-k">Integrated Loudness</span>
-                <span class="opuscar-metric-v mono">${film.loudness?.integratedLUFS ?? -14.0} LUFS</span>
-              </div>
-              <div class="opuscar-metric">
-                <span class="opuscar-metric-k">True Peak</span>
-                <span class="opuscar-metric-v mono">${film.loudness?.truePeakDB ?? -1.2} dBFS</span>
-              </div>
-              <div class="opuscar-metric">
-                <span class="opuscar-metric-k">Frame Deterministik</span>
-                <span class="opuscar-metric-v mono">${film.totalFrames || 0} frame (${film.durationSec}s)</span>
-              </div>
-              <div class="opuscar-metric">
-                <span class="opuscar-metric-k">Foley Cues (window.EV)</span>
-                <span class="opuscar-metric-v mono">${film.foleyEvents || 0} event</span>
-              </div>
-            </div>
-
-            <div class="mono" style="font-size:11px;color:var(--ink-secondary);background:var(--bg-inset);padding:8px 10px;border-radius:8px;border:1px solid var(--border-oak);word-break:break-all;">
-              Proyek Film: ${escapeHtml(film.filmDir || '')} (TREATMENT.md • CREDITS.md • index.html • subtitles_id.srt)
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <a class="btn btn-primary btn-sm" href="/api/export/pack/${encodeURIComponent(item.id)}" download="${item.id}-upload-pack.zip">${icon('layers')} Unduh Paket Siap Upload (.ZIP)</a>
-              <a class="btn btn-sage btn-sm" href="${film.videoUrl}" download="${item.id}-${film.styleSlug}-1080x1920.mp4">Unduh .MP4</a>
-              ${film.srtUrl ? `<a class="btn btn-secondary btn-sm" href="${film.srtUrl}" download="${item.id}-${film.styleSlug}.srt">Unduh .SRT</a>` : ''}
-              <button type="button" class="btn btn-secondary btn-sm" data-copy-text="${escapeHtml(item.captions?.igTiktok || `${item.script?.hook || item.title}\n\n${item.script?.body || ''}\n\n${item.script?.cta || ''}`)}">${icon('copy')} Salin Caption</button>
-              <button type="button" class="btn ${ctx?.showVideoSafeZone ? 'btn-primary' : 'btn-ghost'} btn-sm" data-toggle-video-safezone>Safe Zone TikTok/Reels</button>
-            </div>
-          </div>
-        </div>
-      `
-          : ''
-      }
     </section>
   `;
 }
@@ -904,6 +945,8 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
             : ''
         }
 
+        ${category === 'animasi' ? domainBlocksHtml : ''}
+
         ${
           activeItem.script
             ? `
@@ -925,7 +968,7 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
             : ''
         }
 
-        ${category === 'sosmed' || slides.length ? `${carouselSectionHtml}${domainBlocksHtml}` : `${domainBlocksHtml}${carouselSectionHtml}`}
+        ${category === 'animasi' ? carouselSectionHtml : (category === 'sosmed' || slides.length ? `${carouselSectionHtml}${domainBlocksHtml}` : `${domainBlocksHtml}${carouselSectionHtml}`)}
 
         <!-- Kolom Minta Revisi -> Auto-Save ke Memori / Aturan Divisi -->
         <section class="revision-section">

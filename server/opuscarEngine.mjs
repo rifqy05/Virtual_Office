@@ -1,9 +1,13 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import { APP_ROOT, HQ_ROOT, TEMP_ROOT } from './catalog.mjs';
+import { generateMotionFilmHtml } from './motionEngine.mjs';
+import { PRIORITY_STYLE_PRESETS, resolveMotionPreset } from './motionPresets.mjs';
+import { runVideoQa } from '../scripts/qa-video.mjs';
 
 export const OPUSCAR_LIB = path.join(HQ_ROOT, 'skills', 'lemo-opuscar');
 export const FILMS_ROOT = path.join(HQ_ROOT, 'divisi-animasi-ai', 'films');
@@ -49,32 +53,17 @@ function runExec(cmd, args, opts = {}) {
 // === 1. Load Official 99-Style Lemo-Opuscar Catalog from Drive D: ===
 let cachedCatalog = null;
 
-export const FEATURED_OPUSCAR_SLUGS = [
-  {
-    slug: 'iso-infographic',
-    badge: 'Flagship Sains & Ekologi',
-    engine: 'iso-infographic',
-    bestFor: 'Beton Romawi, Mina Padi, Subak, Derinkuyu — cutaway isometrik 3-tone + pin label + Isotype'
-  },
-  {
-    slug: 'flat-space-explainer',
-    badge: 'Flagship Kurzgesagt Zoom',
-    engine: 'flat-space-explainer',
-    bestFor: 'Zoom skala makro→mikro (10 m → 1 µm), cincin fokus kuning matahari & narasi sains'
-  },
-  {
-    slug: 'dark-keynote',
-    badge: 'Flagship CyberByte ID',
-    engine: 'dark-keynote',
-    bestFor: 'Cyber Security, OWASP, AI tools — panggung gelap presisi 1 aksen, snap-grid & angka raksasa'
-  },
-  {
-    slug: 'precise-mechanism',
-    badge: 'Flagship Teknik & Mekanisme',
-    engine: 'precise-mechanism',
-    bestFor: 'Atlas anatomi teknik, warna kode subsistem, garis potong hatched & animasi mekanis'
-  }
-];
+export const FEATURED_OPUSCAR_SLUGS = Object.values(PRIORITY_STYLE_PRESETS).map((p) => ({
+  slug: p.slug,
+  name: p.name,
+  badge: p.badge,
+  engine: p.slug,
+  isHybrid3d: p.isHybrid3d,
+  transition: p.transition,
+  easing: p.easing.kind,
+  palette: Object.values(p.palette),
+  bestFor: p.bestFor
+}));
 
 export function getOpuscarCatalog() {
   if (cachedCatalog) return cachedCatalog;
@@ -266,6 +255,9 @@ function startFilmServer(filmDir) {
       } else if (cleanUrl.startsWith('/@cinema/')) {
         allowedRoot = CINEMA_ASSETS_ROOT;
         filePath = path.join(CINEMA_ASSETS_ROOT, cleanUrl.slice('/@cinema/'.length));
+      } else if (cleanUrl.startsWith('/@fonts/')) {
+        allowedRoot = path.join(APP_ROOT, 'public', 'fonts');
+        filePath = path.join(allowedRoot, cleanUrl.slice('/@fonts/'.length));
       } else {
         allowedRoot = OPUSCAR_LIB;
         filePath = path.join(OPUSCAR_LIB, cleanUrl.replace(/^\/+/, ''));
@@ -2613,12 +2605,19 @@ function writeTreatmentAndCredits(filmDir, bp, spec) {
   fs.writeFileSync(path.join(filmDir, 'CREDITS.md'), credits, 'utf8');
 }
 
-// === 7. Full End-to-End Opuscar Production Pipeline for Any HQ Item ===
+// === 7. Full End-to-End Opuscar Production Pipeline for Any HQ Item (Fase 3 Motion Engine + Anti-Cheat QA) ===
 export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infographic', voice = 'id-ID-ArdiNeural', fps = 24, width = 1080, height = 1920 } = {}) {
   const scenes = item?.animationPack?.scenes || [];
   if (!scenes.length) throw new Error('Item ini belum memiliki daftar scene/VO untuk dirender.');
 
+  // RAM safety guard before heavy Chrome + FFmpeg render (machine has 12 GB RAM, check >= 1 GB free!)
+  const freeRamMB = Math.round(os.freemem() / (1024 * 1024));
+  if (freeRamMB < 900) {
+    throw new Error(`RAM bebas terlalu rendah (${freeRamMB} MB < 900 MB). Tutup proses lain dulu sebelum render 1080x1920.`);
+  }
+
   const safeSlug = String(styleSlug || 'iso-infographic').replace(/[^a-z0-9-_]/gi, '');
+  const preset = resolveMotionPreset(safeSlug);
   const filmSlug = `${item.id}-${safeSlug}`;
   const filmDir = path.join(FILMS_ROOT, filmSlug);
   const outWorkDir = path.join(filmDir, 'out');
@@ -2640,11 +2639,63 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
   const srtDst = path.join(filmDir, 'subtitles_id.srt');
   if (fs.existsSync(srtSrc)) fs.copyFileSync(srtSrc, srtDst);
 
-  // Step 2: Generate deterministic index.html + TREATMENT.md + CREDITS.md
+  // Step 1.5 (Hybrid 3D Cutaway ONLY — MAX 1 of 5 presets per Addendum §5):
+  // Split plate into 3 genuine depth layers (bg/mid/fg) OR honestly declare slow-zoom-only!
+  let hybridLayers = null;
+  if (preset.isHybrid3d) {
+    const kfs = listItemCinemaKeyframes(item.id);
+    if (kfs.length > 0) {
+      const firstDiskPath = path.join(CINEMA_ASSETS_ROOT, String(item.id), kfs[0].filename);
+      const layerOutDir = path.join(filmDir, 'layers');
+      try {
+        const splitRes = await runExec('python', [
+          path.join(APP_ROOT, 'scripts', 'split_depth_layers.py'),
+          firstDiskPath,
+          layerOutDir
+        ]);
+        const parsed = JSON.parse(String(splitRes.stdout || '{}').trim());
+        if (parsed.parallaxSupported) {
+          hybridLayers = {
+            parallaxSupported: true,
+            mode: '3-layer-parallax',
+            layerUrls: {
+              bg: '/@film/layers/layer_bg.png',
+              mid: '/@film/layers/layer_mid.png',
+              fg: '/@film/layers/layer_fg.png'
+            },
+            depths: parsed.depths
+          };
+        } else {
+          hybridLayers = {
+            parallaxSupported: false,
+            mode: 'slow-zoom-only',
+            reason: parsed.reason || 'Layer tidak dapat dipisah',
+            singleUrl: `/@cinema/${encodeURIComponent(item.id)}/${encodeURIComponent(kfs[0].filename)}`
+          };
+        }
+      } catch (e) {
+        hybridLayers = {
+          parallaxSupported: false,
+          mode: 'slow-zoom-only',
+          reason: e.message,
+          singleUrl: `/@cinema/${encodeURIComponent(item.id)}/${encodeURIComponent(kfs[0].filename)}`
+        };
+      }
+    }
+  }
+
+  // Step 2: Generate deterministic Motion Engine v2 index.html + TREATMENT.md + CREDITS.md
   const spec = getOpuscarStyleSpec(safeSlug);
   const blueprint = buildStoryBlueprint(item, timeline, safeSlug, spec);
   writeTreatmentAndCredits(filmDir, blueprint, spec);
-  fs.writeFileSync(path.join(filmDir, 'index.html'), generateOpuscarHtml(blueprint), 'utf8');
+  const html = generateMotionFilmHtml({
+    item,
+    timeline,
+    styleSlug: safeSlug,
+    sourceCitation: blueprint.sourceCitation,
+    hybridLayers
+  });
+  fs.writeFileSync(path.join(filmDir, 'index.html'), html, 'utf8');
 
   // Step 3: Deterministic frame-by-frame headless Chrome CDP render -> out/video.mp4 + events.json + poster.jpg
   const rawVideoPath = path.join(outWorkDir, 'video.mp4');
@@ -2668,7 +2719,7 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
     timelinePath,
     eventsPath,
     mixWavPath,
-    blueprint.engineFamily
+    preset.scoreFamily || blueprint.engineFamily
   ]);
 
   // Step 5: Two-Pass EBU R128 -14 LUFS Mastering & Mux to public/videos/
@@ -2678,10 +2729,11 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
   const finalMp4 = path.join(publicVideos, finalName);
   const publicPoster = path.join(publicVideos, `${filmSlug}-poster.jpg`);
   const publicSrt = path.join(publicVideos, `${filmSlug}.srt`);
+  const publicSheet = path.join(publicVideos, `${filmSlug}-contact-sheet.jpg`);
   if (fs.existsSync(posterPath)) fs.copyFileSync(posterPath, publicPoster);
   if (fs.existsSync(srtDst)) fs.copyFileSync(srtDst, publicSrt);
 
-  const grain = blueprint.engineFamily === 'iso-infographic' ? 2 : 0;
+  const grain = safeSlug === 'iso-infographic' ? 2 : 0;
   const master = await twoPassLoudnormMux({
     videoPath: rawVideoPath,
     audioPath: mixWavPath,
@@ -2691,20 +2743,31 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
     crf: 19
   });
 
-  // Also copy final mp4 into filmDir per DIRECTOR.md §11 deliverables
+  // Step 6: Mandatory Anti-Cheat Motion Energy QA + 1 fps Contact Sheet!
+  const qa = await runVideoQa(finalMp4, {
+    expectedDur: timeline.totalDuration,
+    contactSheet: publicSheet,
+    srtPath: publicSrt
+  });
+
+  // Copy final mp4 into filmDir per deliverables
   fs.copyFileSync(finalMp4, path.join(filmDir, `${filmSlug}.mp4`));
 
   const stat = fs.statSync(finalMp4);
   const vTag = Date.now();
   return {
-    engine: 'lemo-opuscar',
+    engine: 'motion-engine-v2',
     styleSlug: safeSlug,
-    styleTitle: blueprint.styleTitle,
-    engineFamily: blueprint.engineFamily,
-    visualMode: blueprint.keyframes.length > 0 ? `Diorama 3D (${blueprint.keyframes.length} keyframe)` : `Kurzgesagt Motion (${blueprint.domainKind})`,
+    styleTitle: preset.name || blueprint.styleTitle,
+    engineFamily: preset.slug,
+    visualMode: preset.isHybrid3d
+      ? (hybridLayers?.parallaxSupported ? 'Hybrid 3D Cutaway (3-Layer Parallax + World Overlay)' : 'Hybrid 3D Cutaway (Slow-Zoom Only)')
+      : `Motion Engine v2 (${preset.transition} / ${preset.easing.kind})`,
+    parallaxMode: preset.isHybrid3d ? (hybridLayers?.mode || 'vector-fallback') : '2.5d-vector-parallax',
     filmDir,
     videoUrl: `/videos/${finalName}?v=${vTag}`,
     posterUrl: `/videos/${filmSlug}-poster.jpg?v=${vTag}`,
+    contactSheetUrl: fs.existsSync(publicSheet) ? `/videos/${filmSlug}-contact-sheet.jpg?v=${vTag}` : null,
     srtUrl: `/videos/${filmSlug}.srt?v=${vTag}`,
     filePath: finalMp4,
     resolution: `${width}×${height} (9:16 • ${fps}fps Deterministik)`,
@@ -2717,6 +2780,15 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
       integratedLUFS: master.integratedLUFS,
       lraLU: master.lraLU,
       truePeakDB: master.truePeakDB
+    },
+    qa: {
+      pass: qa.pass,
+      status: qa.status,
+      motionEnergyScore: qa.motion?.motionEnergyScore ?? 0,
+      movingWindowRatio: qa.motion?.movingWindowRatio ?? 0,
+      avgCoherentCells: qa.motion?.avgCoherentCells ?? 0,
+      maxConsecutiveStillSec: qa.motion?.maxConsecutiveStillSec ?? 0,
+      reasons: qa.reasons || []
     },
     renderedAt: new Date().toISOString()
   };

@@ -1,0 +1,125 @@
+{
+  "updatedAt": "2026-11-26T03:19:04.224Z",
+  "videos": [
+    {
+      "itemId": "anim-brief-deep-sea-bioluminescence-chemistry",
+      "title": "Kenapa Hewan Laut Dalam Bisa Menyala Terang Tanpa Panas Sama Sekali?",
+      "styleSlug": "flat-space-explainer",
+      "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-deep-sea-bioluminescence-chemistry-flat-space-explainer-1080x1920.mp4",
+      "contactSheetUrl": "/videos/anim-brief-deep-sea-bioluminescence-chemistry-flat-space-explainer-contact-sheet.jpg?v=1795662152331",
+      "parallaxMode": "2.5d-vector-parallax",
+      "durationSec": 23.3,
+      "sizeMB": 7.72,
+      "loudness": {
+        "integratedLUFS": -13.9,
+        "lraLU": 2.9,
+        "truePeakDB": -4.6
+      },
+      "qa": {
+        "pass": true,
+        "status": "lulus-qa",
+        "motionEnergyScore": 80.6,
+        "movingWindowRatio": 0.8828,
+        "avgCoherentCells": 6.27,
+        "maxConsecutiveStillSec": 1.52,
+        "reasons": []
+      }
+    },
+    {
+      "itemId": "anim-brief-antikythera-mechanism-ancient-computer",
+      "title": "Roda Gigi Perunggu 2.000 Tahun Ini Bisa Memprediksi Gerhana — Lebih Tua dari Jam Mekanis!",
+      "styleSlug": "precise-mechanism",
+      "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-antikythera-mechanism-ancient-computer-precise-mechanism-1080x1920.mp4",
+      "contactSheetUrl": "/videos/anim-brief-antikythera-mechanism-ancient-computer-precise-mechanism-contact-sheet.jpg?v=1795663144222",
+      "parallaxMode": "2.5d-vector-parallax",
+      "durationSec": 23.22,
+      "sizeMB": 16.83,
+      "loudness": {
+        "integratedLUFS": -13.9,
+        "lraLU": 2.5,
+        "truePeakDB": -4.7
+      },
+      "qa": {
+        "pass": true,
+        "status": "lulus-qa",
+        "motionEnergyScore": 75.7,
+        "movingWindowRatio": 0.8309,
+        "avgCoherentCells": 5.84,
+        "maxConsecutiveStillSec": 1.27,
+        "reasons": []
+      }
+    },
+    {
+      "itemId": "anim-brief-http-strict-transport-security-hsts",
+      "title": "Satu Baris Header HTTP Ini Mencegah Pembajakan Wi-Fi Publik dalam 0,1 Detik!",
+      "styleSlug": "dark-keynote",
+      "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-http-strict-transport-security-hsts-dark-keynote-1080x1920.mp4",
+      "contactSheetUrl": "/videos/anim-brief-http-strict-transport-security-hsts-dark-keynote-contact-sheet.jpg?v=1795662677487",
+      "parallaxMode": "2.5d-vector-parallax",
+      "durationSec": 22.53,
+      "sizeMB": 8.71,
+      "loudness": {
+        "integratedLUFS": -13.9,
+        "lraLU": 1.9,
+        "truePeakDB": -3.1
+      },
+      "qa": {
+        "pass": true,
+        "status": "lulus-qa",
+        "motionEnergyScore": 81,
+        "movingWindowRatio": 0.8707,
+        "avgCoherentCells": 6.7,
+        "maxConsecutiveStillSec": 1.6,
+        "reasons": []
+      }
+    },
+    {
+      "itemId": "anim-brief-qanat-persian-underground-aqueduct",
+      "title": "Bagaimana Terowongan Air Qanat Mengalirkan Air Gurun 3.000 Tahun Tanpa Pompa?",
+      "styleSlug": "iso-infographic",
+      "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-qanat-persian-underground-aqueduct-iso-infographic-1080x1920.mp4",
+      "contactSheetUrl": "/videos/anim-brief-qanat-persian-underground-aqueduct-iso-infographic-contact-sheet.jpg?v=1795662734359",
+      "parallaxMode": "2.5d-vector-parallax",
+      "durationSec": 22.6,
+      "sizeMB": 8.22,
+      "loudness": {
+        "integratedLUFS": -13.9,
+        "lraLU": 2.2,
+        "truePeakDB": -4.6
+      },
+      "qa": {
+        "pass": true,
+        "status": "lulus-qa",
+        "motionEnergyScore": 69.9,
+        "movingWindowRatio": 0.7424,
+        "avgCoherentCells": 5.99,
+        "maxConsecutiveStillSec": 2.02,
+        "reasons": []
+      }
+    },
+    {
+      "itemId": "anim-brief-chinampa-aztec-floating-gardens",
+      "title": "Bagaimana Kebun Terapung Chinampa Aztec Menghasilkan Panen Sepanjang Tahun?",
+      "styleSlug": "hardcore-info",
+      "filePath": "D:\\ai-studio-hq-app\\public\\videos\\anim-brief-chinampa-aztec-floating-gardens-hardcore-info-1080x1920.mp4",
+      "contactSheetUrl": "/videos/anim-brief-chinampa-aztec-floating-gardens-hardcore-info-contact-sheet.jpg?v=1795662865365",
+      "parallaxMode": "3-layer-parallax",
+      "durationSec": 25.38,
+      "sizeMB": 28.49,
+      "loudness": {
+        "integratedLUFS": -13.9,
+        "lraLU": 3,
+        "truePeakDB": -5
+      },
+      "qa": {
+        "pass": true,
+        "status": "lulus-qa",
+        "motionEnergyScore": 74.2,
+        "movingWindowRatio": 0.7651,
+        "avgCoherentCells": 6.87,
+        "maxConsecutiveStillSec": 2.6,
+        "reasons": []
+      }
+    }
+  ]
+}

@@ -1063,18 +1063,38 @@ app.post('/api/items/:id/render-opuscar', async (req, res) => {
 
   try {
     const rendered = await renderOpuscarFilmForItem(item, { styleSlug, voice, fps: 24 });
+    const history = Array.isArray(item.renderHistory) ? item.renderHistory.slice(0, 7) : [];
+    history.unshift({
+      styleSlug: rendered.styleSlug,
+      durationSec: rendered.durationSec,
+      sizeMB: rendered.sizeMB,
+      qaPass: Boolean(rendered.qa?.pass),
+      motionScore: rendered.qa?.motionEnergyScore ?? 0,
+      videoUrl: rendered.videoUrl,
+      contactSheetUrl: rendered.contactSheetUrl,
+      renderedAt: rendered.renderedAt
+    });
+    const nextPatch = { opuscarFilm: rendered, renderHistory: history };
+    // QA Gate: videos failing anti-cheat motion/loudness QA are blocked from 'butuh-lu'!
+    if (rendered.qa && !rendered.qa.pass) {
+      nextPatch.status = 'perlu-render-ulang';
+    }
     item.opuscarFilm = rendered;
-    store.updateItem(item.id, { opuscarFilm: rendered });
+    item.renderHistory = history;
+    if (nextPatch.status) item.status = nextPatch.status;
+    store.updateItem(item.id, nextPatch);
     store.addActivity({
       source: 'video',
       employeeId: 'tiara',
-      title: `Film Lemo-Opuscar (${styleSlug}) selesai (${rendered.sizeMB} MB • ${rendered.loudness.integratedLUFS} LUFS)`,
+      title: rendered.qa?.pass
+        ? `Render Motion v2 (${styleSlug}) LULUS QA (${rendered.qa.motionEnergyScore}/100 • ${rendered.loudness.integratedLUFS} LUFS)`
+        : `Render Motion v2 (${styleSlug}) PERLU RENDER ULANG (QA gagal)`,
       detail: `${rendered.totalFrames} frame deterministik • ${rendered.foleyEvents} foley cues • ${rendered.filePath}`
     });
     workers.setEmployeeIdle('tiara');
     workers.setEmployeeIdle('salsa');
     broadcast({ type: 'state_sync', payload: store.getState() });
-    res.json({ ok: true, item, rendered });
+    res.json({ ok: true, item, rendered, qa: rendered.qa });
   } catch (err) {
     workers.setEmployeeIdle('tiara');
     workers.setEmployeeIdle('salsa');

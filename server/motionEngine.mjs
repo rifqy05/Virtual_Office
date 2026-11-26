@@ -1,0 +1,1686 @@
+/**
+ * Deterministic Virtual-Time Motion Engine (Fase 3).
+ * Generates self-contained 1080x1920 24fps HTML5 Canvas + SVG-path-grammar films
+ * driven strictly by `window.render(t)` (zero real-time requestAnimationFrame dependence).
+ *
+ * Implements:
+ *  - Spring physics & cubic-bezier easing (anticipation, overshoot, follow-through, squash & stretch)
+ *  - 2.5D Camera Rig (pan, zoom, dolly, subtle roll, multi-layer parallax)
+ *  - World-space camera-locked mechanism overlays (Addendum §5)
+ *  - Path drawing, shape morphing, deterministic PRNG particles (mulberry32)
+ *  - Kinetic typography (strictly max 6 words per caption), animated counters
+ *  - Match-cut, directional wipe, cutaway-wipe, and zoom-through transitions
+ *  - Selective 3-subframe motion blur on fast transitions/beats (RAM-safe)
+ *  - Seamless final-to-first-frame loop + rhythmic cuts every 2.5-3.8s accelerating to finale
+ */
+
+import { PRIORITY_STYLE_PRESETS, resolveMotionPreset, clampCaptionSixWords } from './motionPresets.mjs';
+
+/**
+ * Slices VO timeline into brisk 2.5-3.8s visual beats accelerating toward the finale.
+ */
+export function buildRhythmicBeats(timeline, preset, stageHeadlines = []) {
+  const totalDur = Math.max(8, Number(timeline?.totalDuration || 22));
+  const voScenes = Array.isArray(timeline?.scenes) && timeline.scenes.length ? timeline.scenes : [];
+  const targetMin = preset.rhythm?.cutSecMin || 2.5;
+  const targetMax = preset.rhythm?.cutSecMax || 3.8;
+
+  // Build beat boundaries with accelerating cadence (longer setup ~3.5s, tighter climax ~2.5s)
+  const beats = [];
+  let cursor = 0;
+  let idx = 0;
+  while (cursor < totalDur - 0.1) {
+    const progress = cursor / totalDur;
+    // Accelerate cut pacing smoothly from targetMax down to targetMin toward the ending
+    let dur = targetMax - progress * (targetMax - targetMin);
+    const remaining = totalDur - cursor;
+    if (remaining <= targetMax + 0.5) {
+      dur = remaining;
+    } else if (remaining - dur < targetMin) {
+      dur = remaining / 2;
+    }
+    const start = Number(cursor.toFixed(3));
+    const end = Number(Math.min(totalDur, cursor + dur).toFixed(3));
+    const mid = (start + end) * 0.5;
+    // Find overlapping VO scene for headline fallback
+    const voMatch = voScenes.find((s) => mid >= s.start && mid <= (s.slotEnd || s.end + 0.5)) || voScenes[Math.min(idx, Math.max(0, voScenes.length - 1))];
+    const rawCaption = stageHeadlines[Math.min(idx, Math.max(0, stageHeadlines.length - 1))] || voMatch?.shot || voMatch?.vo || `MEKANISME 0${idx + 1}`;
+    beats.push({
+      beatIdx: idx,
+      start,
+      end,
+      dur: Number((end - start).toFixed(3)),
+      phase: idx === 0 ? 'hook' : (end >= totalDur - 0.2 ? 'finale' : 'mechanism'),
+      caption: clampCaptionSixWords(rawCaption, `TAHAP 0${idx + 1}`),
+      transition: idx === 0 ? 'none' : preset.transition
+    });
+    cursor = end;
+    idx++;
+    if (idx > 14) break;
+  }
+  return beats;
+}
+
+export function detectMechanismDomain(item) {
+  const hay = `${item?.id || ''} ${item?.title || ''} ${item?.summary || ''}`.toLowerCase();
+  if (hay.includes('biolum') || hay.includes('luciferin') || hay.includes('laut dalam') || hay.includes('menyala')) return 'bioluminescence';
+  if (hay.includes('antikythera') || hay.includes('perunggu') || hay.includes('gerhana') || hay.includes('roda gigi')) return 'antikythera';
+  if (item?.brandId === 'cyberbyte' || hay.includes('hsts') || hay.includes('session') || hay.includes('wi-fi') || hay.includes('cyber') || hay.includes('owasp')) return 'cyber-protocol';
+  if (hay.includes('qanat') || hay.includes('persia') || hay.includes('terowongan air') || hay.includes('aqueduct')) return 'qanat';
+  if (hay.includes('chinampa') || hay.includes('aztec') || hay.includes('terapung') || hay.includes('xochimilco')) return 'chinampa';
+  if (hay.includes('romawi') || hay.includes('beton')) return 'roman-concrete';
+  if (hay.includes('wood-wide') || hay.includes('mikoriza') || hay.includes('jamur')) return 'wood-wide';
+  return 'adaptive';
+}
+
+function getDomainCaptionsAndStat(domain, item) {
+  if (domain === 'bioluminescence') {
+    return {
+      captions: [
+        'CAHAYA DINGIN 4.000 METER',
+        'MASUK KE ORGAN FOTOPOR',
+        'LUCIFERIN BERTEMU ENZIM LUCIFERASE',
+        'OKSIGEN MASUK REAKSI MENYALA',
+        'FOTON BIRU 470 NANOMETER',
+        '98% EFISIEN TANPA PANAS',
+        'LAMPU BIO MASA DEPAN'
+      ],
+      heroCounter: { value: 98, suffix: '%', label: 'CAHAYA DINGIN', compareValue: 10, compareLabel: 'BOHLAM PIJAR' }
+    };
+  }
+  if (domain === 'antikythera') {
+    return {
+      captions: [
+        'KOMPUTER PERUNGGU 100 SM',
+        'ENGKOL MEMUTAR RODA UTAMA',
+        'GIGI EPISIKLIK SALING MENGAIT',
+        'PIN SLOT MENGHITUNG ORBIT',
+        'SIKLUS GERHANA 223 BULAN',
+        '1.400 TAHUN LEBIH AWAL',
+        'PRESISI ASTRONOMI YUNANI KUNO'
+      ],
+      heroCounter: { value: 223, suffix: ' BLN', label: 'SIKLUS SAROS', compareValue: 30, compareLabel: 'GIGI PERUNGGU' }
+    };
+  }
+  if (domain === 'cyber-protocol') {
+    return {
+      captions: [
+        'DIBAJAK DALAM 0,1 DETIK',
+        'KONEKSI AWAL MASIH HTTP',
+        'PENYERANG CEGAT DI WI-FI',
+        'COOKIE SESI BISA DICURI',
+        'PASANG 1 BARIS HSTS',
+        'BROWSER KUNCI HTTPS OTOMATIS',
+        'TUNNEL TLS TERKUNCI RAPAT'
+      ],
+      heroCounter: { value: 1, suffix: ' BARIS', label: 'HEADER HSTS AKTIF', compareValue: 0.1, compareLabel: 'CELAH DOWNGRADE' }
+    };
+  }
+  if (domain === 'qanat') {
+    return {
+      captions: [
+        'AIR GURUN TANPA POMPA',
+        'SUMUR INDUK DI KAKI GUNUNG',
+        'GRAVITASI ALIRKAN AIR BAWAH TANAH',
+        'CEROBONG UDARA CEGAH PENGUAPAN',
+        '95% AIR TIBA DI OASIS',
+        'BERTAHAN 3.000 TAHUN KERING',
+        'REKAYASA HIDROLIK PERSIA KUNO'
+      ],
+      heroCounter: { value: 3000, suffix: ' THN', label: 'TANPA POMPA LISTRIK', compareValue: 95, compareLabel: 'AIR TERJAGA' }
+    };
+  }
+  if (domain === 'chinampa') {
+    return {
+      captions: [
+        'KEBUN TERAPUNG DI DANAU',
+        'ANYAMAN KAYU PENAHAN LUMPUR',
+        'AKAR WILLOW KUNCI TEPIAN',
+        'KANAL AIR NUTRISI OTOMATIS',
+        'PANEN 3 HINGGA 7 KALI',
+        'EKOSISTEM SUBUR ABAD KE-14',
+        'WARISAN HIDUP XOCHIMILCO'
+      ],
+      heroCounter: { value: 7, suffix: '×/THN', label: 'PANEN CHINAMPA', compareValue: 2, compareLabel: 'LAHAN BIASA' }
+    };
+  }
+  if (domain === 'roman-concrete') {
+    return {
+      captions: [
+        'DERMAGA 2.000 TAHUN UTUH',
+        'BUTIRAN KAPUR AKTIF TERSEMBUNYI',
+        'AIR LAUT MASUK RETAKAN',
+        'KRISTAL KALSIT MENUTUP CELAH',
+        'BETON MENAMBAL DIRI SENDIRI',
+        '40× LEBIH AWET MODERN'
+      ],
+      heroCounter: { value: 2000, suffix: ' THN', label: 'BETON ROMAWI', compareValue: 50, compareLabel: 'BETON MODERN' }
+    };
+  }
+  return {
+    captions: [
+      clampCaptionSixWords(item?.title || 'CARA KERJA MEKANISME'),
+      'TAHAP PEMICU AWAL BERGERAK',
+      'INTERAKSI INTI DI DALAM SISTEM',
+      'ENERGI BERPINDAH TERUKUR',
+      'HASIL TERVERIFIKASI SUMBER PRIMER',
+      'SIKLUS BERULANG SECARA ALAMI'
+    ],
+    heroCounter: { value: 94, suffix: '%', label: 'EFISIENSI MEKANISME', compareValue: 24, compareLabel: 'PEMBANDING' }
+  };
+}
+
+/**
+ * Generates deterministic 9:16 HTML5 Canvas film using the Fase 3 Motion Engine.
+ */
+export function generateMotionFilmHtml({
+  item,
+  timeline,
+  styleSlug,
+  sourceCitation,
+  hybridLayers = null
+}) {
+  const preset = resolveMotionPreset(styleSlug);
+  const domain = detectMechanismDomain(item);
+  const { captions, heroCounter } = getDomainCaptionsAndStat(domain, item);
+  const beats = buildRhythmicBeats(timeline, preset, captions);
+  const totalDur = Number((timeline?.totalDuration || 22).toFixed(3));
+
+  // Build synchronized window.EV foley timeline strictly from beat cuts & mechanism actions!
+  const events = [
+    { t: 0.05, type: 'thump', v: 0.9, freq: 68 },
+    { t: 0.25, type: 'whoosh', v: 0.85, dur: 0.42 }
+  ];
+  beats.forEach((b, i) => {
+    if (i > 0) {
+      const evType =
+        b.transition === 'cutaway-wipe'
+          ? 'cut'
+          : b.transition === 'match-cut'
+          ? 'snap'
+          : b.transition === 'zoom-through'
+          ? 'whoosh'
+          : 'wipe' === b.transition
+          ? 'click'
+          : 'whoosh';
+      events.push({ t: Number(Math.max(0.1, b.start - 0.06).toFixed(3)), type: evType, v: 0.9 });
+      // Mid-beat mechanism accent sound (dock/clamp/crystal/pop)
+      const midT = Number((b.start + b.dur * 0.44).toFixed(3));
+      const midEv =
+        domain === 'bioluminescence'
+          ? 'crystal'
+          : domain === 'antikythera'
+          ? 'click'
+          : domain === 'cyber-protocol'
+          ? 'snap'
+          : domain === 'qanat' || domain === 'chinampa'
+          ? 'splash'
+          : 'pop';
+      events.push({ t: midT, type: midEv, v: 0.72, pan: i % 2 === 0 ? -0.25 : 0.25 });
+    }
+    if (i === beats.length - 2) {
+      events.push({ t: Number(Math.max(0.2, b.start - 0.34).toFixed(3)), type: 'silence', dur: 0.32 });
+      events.push({ t: Number((b.start + 0.15).toFixed(3)), type: 'ding', v: 0.8 });
+    }
+  });
+  if (beats.length >= 3) {
+    events.push({ t: Number(Math.max(0.2, beats[1].start - 0.3).toFixed(3)), type: 'silence', dur: 0.28 });
+  }
+
+  const config = {
+    dur: totalDur,
+    domain,
+    preset,
+    beats,
+    heroCounter,
+    sourceCitation: String(sourceCitation || 'Sumber Terverifikasi • AI Studio HQ').replace(/[—–]/g, '-'),
+    words: timeline?.words || [],
+    events,
+    hybridLayers: preset.isHybrid3d ? hybridLayers : null
+  };
+
+  const safeJson = JSON.stringify(config).replace(/<\/script/gi, '<\\/script');
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<title>${String(item?.title || 'AI Studio HQ Film').replace(/</g, '&lt;')}</title>
+<style>
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/@fonts/bricolage-grotesque-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Fraunces';
+  src: url('/@fonts/fraunces-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/@fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  src: url('/@fonts/ibm-plex-sans-latin-700-normal.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  src: url('/@fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: ${preset.palette.bg}; }
+canvas { display: block; width: 1080px; height: 1920px; }
+</style>
+</head>
+<body>
+<canvas id="stage" width="1080" height="1920"></canvas>
+<script>
+const CFG = ${safeJson};
+const W = 1080, H = 1920;
+const DUR = CFG.dur;
+const P = CFG.preset.palette;
+const F = CFG.preset.fonts;
+const ST = CFG.preset.stroke;
+const CAM_CFG = CFG.preset.camera;
+
+window.DUR = DUR;
+window.EV = CFG.events || [];
+window.READY = false;
+
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d', { alpha: false });
+const blurBuf = document.createElement('canvas');
+blurBuf.width = W;
+blurBuf.height = H;
+const bctx = blurBuf.getContext('2d', { alpha: false });
+
+// === 1. DETERMINISTIC MATH, PRNG & PHYSICS EASING LIBRARY ===
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const TAU = Math.PI * 2;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function() {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Genuine damped harmonic spring (overshoot + follow-through)
+function springVal(t, stiffness = 200, damping = 16) {
+  if (t <= 0) return 0;
+  if (t > 2.2) return 1;
+  const w0 = Math.sqrt(stiffness);
+  const zeta = damping / (2 * w0);
+  if (zeta < 1) {
+    const wd = w0 * Math.sqrt(1 - zeta * zeta);
+    return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + (zeta * w0 / wd) * Math.sin(wd * t));
+  }
+  return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+}
+
+// Exact cubic-bezier evaluator
+function cubicBezier(x1, y1, x2, y2, u) {
+  const x = clamp(u, 0, 1);
+  let t = x;
+  for (let i = 0; i < 6; i++) {
+    const mt = 1 - t;
+    const cx = 3 * mt * mt * t * x1 + 3 * mt * t * t * x2 + t * t * t;
+    const dx = 3 * mt * mt * x1 + 6 * mt * t * (x2 - x1) + 3 * t * t * (1 - x2);
+    if (Math.abs(dx) < 1e-5) break;
+    t = clamp(t - (cx - x) / dx, 0, 1);
+  }
+  const mt = 1 - t;
+  return 3 * mt * mt * t * y1 + 3 * mt * t * t * y2 + t * t * t;
+}
+
+const easeOut = (u) => cubicBezier(0.16, 1.0, 0.3, 1.0, u);
+const easeInOut = (u) => cubicBezier(0.45, 0.0, 0.55, 1.0, u);
+const easeAntic = (u) => cubicBezier(0.36, -0.35, 0.32, 1.18, u);
+
+// Volume-preserving squash & stretch
+function squashStretch(impulse, amp = 0.22) {
+  const s = Math.sin(clamp(impulse, 0, 1) * Math.PI);
+  const sx = 1 + s * amp;
+  return { sx, sy: 1 / sx };
+}
+
+function quadArc(p0, pc, p1, u) {
+  const m = 1 - u;
+  return {
+    x: m * m * p0.x + 2 * m * u * pc.x + u * u * p1.x,
+    y: m * m * p0.y + 2 * m * u * pc.y + u * u * p1.y
+  };
+}
+
+// Shape morphing between two equal-count vertex arrays
+function morphPoints(a, b, u) {
+  const n = Math.min(a.length, b.length);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    out.push([lerp(a[i][0], b[i][0], u), lerp(a[i][1], b[i][1], u)]);
+  }
+  return out;
+}
+
+// Progressive path drawing along polyline
+function drawAnimatedPath(c, pts, progress, closed = false) {
+  if (!pts.length || progress <= 0.001) return;
+  const full = closed ? [...pts, pts[0]] : pts;
+  const segs = [];
+  let total = 0;
+  for (let i = 1; i < full.length; i++) {
+    const d = Math.hypot(full[i][0] - full[i - 1][0], full[i][1] - full[i - 1][1]);
+    segs.push(d);
+    total += d;
+  }
+  let remain = total * clamp(progress, 0, 1);
+  c.beginPath();
+  c.moveTo(full[0][0], full[0][1]);
+  for (let i = 1; i < full.length; i++) {
+    if (remain <= 0) break;
+    const len = segs[i - 1];
+    if (remain >= len) {
+      c.lineTo(full[i][0], full[i][1]);
+      remain -= len;
+    } else {
+      const f = remain / Math.max(1e-4, len);
+      c.lineTo(lerp(full[i - 1][0], full[i][0], f), lerp(full[i - 1][1], full[i][1], f));
+      remain = 0;
+    }
+  }
+  c.stroke();
+}
+
+function strokeStyle(c, color, width = ST.width) {
+  c.strokeStyle = color;
+  c.lineWidth = width;
+  c.lineJoin = ST.join;
+  c.lineCap = ST.cap;
+}
+
+function roundRectPath(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+// === 2. 2.5D CAMERA RIG (WITH SEAMLESS LOOP BACK TO t=0) ===
+function computeCamera(t, beat, u) {
+  // Periodic seamless loop phase: smoothly returns toward t=0 in the last 0.65s!
+  const loopBlend = t > DUR - 0.65 ? easeInOut((t - (DUR - 0.65)) / 0.65) : 0;
+  const tauPhase = (t / DUR) * TAU;
+  const beatDir = (beat.beatIdx % 2 === 0) ? 1 : -1;
+
+  // Continuous camera drift + per-beat framing motion (never static for >0.6s!)
+  const driftX = Math.sin(tauPhase * 2) * CAM_CFG.driftAmpX + Math.cos(t * 1.15) * (CAM_CFG.driftAmpX * 0.7) + (u - 0.5) * 95 * beatDir;
+  const driftY = Math.cos(tauPhase * 2) * CAM_CFG.driftAmpY + Math.sin(t * 0.95) * (CAM_CFG.driftAmpY * 0.65) - (u - 0.5) * 65;
+  const punch = springVal(u * beat.dur, CFG.preset.easing.stiffness, CFG.preset.easing.damping);
+  const zoom = CAM_CFG.zoomBase + (beat.beatIdx % 2 === 0 ? u * CAM_CFG.zoomPunch : (1 - u) * CAM_CFG.zoomPunch) + (1 - punch) * 0.06;
+  const roll = Math.sin(t * 0.85) * (CAM_CFG.rollAmpDeg * Math.PI / 180);
+
+  // At t=0 base pose
+  const base0 = { x: CAM_CFG.driftAmpX * 0.7 - 47.5, y: CAM_CFG.driftAmpY + 32.5, zoom: CAM_CFG.zoomBase + 0.06, roll: 0 };
+
+  // Strict Addendum §5: if hybrid 3D plate cannot split into 3 layers, restrict to slow zoom only!
+  if (CFG.preset.isHybrid3d && CFG.hybridLayers && !CFG.hybridLayers.parallaxSupported) {
+    const slowZ = lerp(1.0 + u * 0.06, 1.0, loopBlend);
+    return { x: 0, y: 0, zoom: slowZ, roll: 0, parallaxEnabled: false };
+  }
+
+  return {
+    x: lerp(driftX, base0.x, loopBlend),
+    y: lerp(driftY, base0.y, loopBlend),
+    zoom: lerp(zoom, base0.zoom, loopBlend),
+    roll: lerp(roll, base0.roll, loopBlend),
+    parallaxEnabled: true
+  };
+}
+
+function applyCameraLayer(c, cam, depth = 1.0) {
+  c.translate(W / 2, H / 2);
+  const z = 1 + (cam.zoom - 1) * (0.45 + 0.55 * depth);
+  c.scale(z, z);
+  c.rotate(cam.roll * depth);
+  c.translate(-W / 2 + cam.x * depth, -H / 2 + cam.y * depth);
+}
+
+// Pre-seeded deterministic particles
+const PARTICLES = (() => {
+  const rng = mulberry32(202603);
+  const arr = [];
+  for (let i = 0; i < 64; i++) {
+    arr.push({
+      x: rng() * W,
+      y: rng() * H,
+      r: 3 + rng() * 9,
+      vx: (rng() - 0.5) * 90 + 35,
+      vy: -(25 + rng() * 75),
+      depth: 0.35 + rng() * 0.95,
+      phase: rng() * TAU
+    });
+  }
+  return arr;
+})();
+
+function drawParallaxGridBg(c, cam, t, variant = 'drafting') {
+  c.fillStyle = P.bg;
+  c.fillRect(0, 0, W, H);
+
+  c.save();
+  applyCameraLayer(c, cam, 0.38);
+  const step = variant === 'cyber' ? 96 : 110;
+  const scrollX = ((t * 42) % step);
+  const scrollY = ((t * 28) % step);
+
+  // Bold architectural parallax strata / bands so background motion is unmistakable yet clean (ZERO AI neon glow)
+  c.fillStyle = P.surface;
+  if (variant === 'abyss') {
+    for (let i = -2; i < 12; i++) {
+      const yy = i * 210 + ((t * 58) % 210);
+      c.globalAlpha = 0.38;
+      c.beginPath();
+      c.moveTo(-200, yy);
+      for (let xx = -200; xx <= W + 240; xx += 180) {
+        c.quadraticCurveTo(xx + 90, yy - 38 * Math.sin(t * 1.4 + xx * 0.01 + i), xx + 180, yy);
+      }
+      c.lineTo(W + 240, yy + 75);
+      c.lineTo(-200, yy + 75);
+      c.closePath();
+      c.fill();
+    }
+    c.globalAlpha = 1;
+  } else if (variant === 'iso') {
+    // 30-degree diagonal geological drafting lines moving steadily
+    strokeStyle(c, P.surface, 3);
+    c.globalAlpha = 0.85;
+    const sp = 120;
+    const off = (t * 68) % sp;
+    for (let k = -16; k < 28; k++) {
+      c.beginPath();
+      c.moveTo(-240, k * sp + off);
+      c.lineTo(W + 240, k * sp + off - 620);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+  } else {
+    strokeStyle(c, P.surface, variant === 'cyber' ? 2.5 : 3);
+    c.globalAlpha = variant === 'cyber' ? 0.9 : 0.85;
+    for (let x = -step * 2; x <= W + step * 2; x += step) {
+      c.beginPath();
+      c.moveTo(x + scrollX, -200);
+      c.lineTo(x + scrollX, H + 200);
+      c.stroke();
+    }
+    for (let y = -step * 2; y <= H + step * 2; y += step) {
+      c.beginPath();
+      c.moveTo(-200, y + scrollY);
+      c.lineTo(W + 200, y + scrollY);
+      c.stroke();
+    }
+    // Moving structural accent markers at grid intersections
+    c.fillStyle = P.accent;
+    c.globalAlpha = 0.32;
+    for (let x = -step; x <= W + step; x += step * 2) {
+      for (let y = -step; y <= H + step; y += step * 2) {
+        c.fillRect(x + scrollX - 6, y + scrollY - 6, 12, 12);
+      }
+    }
+    c.globalAlpha = 1;
+  }
+  c.restore();
+}
+
+function drawDeterministicParticles(c, cam, t, color) {
+  c.save();
+  for (const pt of PARTICLES) {
+    const px = ((pt.x + t * pt.vx + cam.x * pt.depth) % (W + 120) + (W + 120)) % (W + 120) - 60;
+    const py = ((pt.y + t * pt.vy + cam.y * pt.depth) % (H + 120) + (H + 120)) % (H + 120) - 60;
+    const pulse = 0.65 + 0.35 * Math.sin(t * 3.5 + pt.phase);
+    c.fillStyle = color;
+    c.globalAlpha = 0.28 * pulse;
+    c.beginPath();
+    c.arc(px, py, pt.r * pulse, 0, TAU);
+    c.fill();
+  }
+  c.globalAlpha = 1;
+  c.restore();
+}
+
+// Helper: toothed vector gear (consistent stroke language)
+function drawGear(c, cx, cy, rOut, rIn, teeth, angle, fillCol, strokeCol) {
+  c.save();
+  c.translate(cx, cy);
+  c.rotate(angle);
+  c.beginPath();
+  for (let i = 0; i < teeth * 2; i++) {
+    const a0 = (i / (teeth * 2)) * TAU;
+    const a1 = ((i + 0.65) / (teeth * 2)) * TAU;
+    const r = i % 2 === 0 ? rOut : rIn;
+    if (i === 0) c.moveTo(Math.cos(a0) * r, Math.sin(a0) * r);
+    else c.lineTo(Math.cos(a0) * r, Math.sin(a0) * r);
+    c.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+  }
+  c.closePath();
+  c.fillStyle = fillCol;
+  c.fill();
+  strokeStyle(c, strokeCol, ST.width);
+  c.stroke();
+
+  // Inner cutout spokes (makes rotation unmistakably visible!)
+  c.fillStyle = P.bg;
+  c.beginPath();
+  c.arc(0, 0, rIn * 0.68, 0, TAU);
+  c.fill();
+  c.stroke();
+
+  strokeStyle(c, strokeCol, ST.width * 2.2);
+  for (let s = 0; s < 4; s++) {
+    const sa = s * (Math.PI / 2);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(Math.cos(sa) * rIn * 0.68, Math.sin(sa) * rIn * 0.68);
+    c.stroke();
+  }
+  c.fillStyle = fillCol;
+  c.beginPath();
+  c.arc(0, 0, rIn * 0.24, 0, TAU);
+  c.fill();
+  strokeStyle(c, strokeCol, ST.width);
+  c.stroke();
+  c.restore();
+}
+
+// === 3. FIVE BESPOKE MECHANISM CHOREOGRAPHIES ===
+
+// 3A. FLAT-SPACE-EXPLAINER: Bioluminescence (Luciferin + Luciferase + O2 -> 470nm Photon!)
+function drawBioluminescenceMechanism(c, t, beat, u, cam) {
+  drawParallaxGridBg(c, cam, t, 'abyss');
+  c.save();
+  applyCameraLayer(c, cam, 1.0);
+
+  const bIdx = beat.beatIdx;
+
+  // Stage 0 & 1 & Finale: Abyssal Anglerfish gliding + swinging esca lantern + radial light pulse
+  if (bIdx === 0 || bIdx === 1 || bIdx >= CFG.beats.length - 1) {
+    const swimX = W * 0.5 + Math.sin(t * 1.45) * 165;
+    const swimY = H * 0.48 + Math.cos(t * 1.9) * 85;
+    const tailWag = Math.sin(t * 7.5) * 34;
+
+    // Expanding cold cyan sonar/photon rings from lantern
+    const lureX = swimX + 195 + Math.sin(t * 3.8) * 28;
+    const lureY = swimY - 125 + Math.cos(t * 3.8) * 22;
+    for (let r = 0; r < 4; r++) {
+      const rp = ((t * 0.9 + r * 0.25) % 1);
+      c.save();
+      strokeStyle(c, P.accent, 5 * (1 - rp));
+      c.globalAlpha = (1 - rp) * 0.85;
+      c.beginPath();
+      c.arc(lureX, lureY, 30 + rp * 340, 0, TAU);
+      c.stroke();
+      c.restore();
+    }
+
+    // Silhouette Anglerfish (consistent editorial vector stroke)
+    c.save();
+    c.translate(swimX, swimY);
+    c.rotate(Math.sin(t * 1.45) * 0.08);
+    // Tail fin swinging
+    c.fillStyle = P.surface;
+    strokeStyle(c, P.ink, ST.width);
+    c.beginPath();
+    c.moveTo(-170, 0);
+    c.quadraticCurveTo(-245, -75 + tailWag, -295, -95 + tailWag);
+    c.lineTo(-265, tailWag * 0.5);
+    c.lineTo(-295, 95 + tailWag);
+    c.quadraticCurveTo(-245, 75 + tailWag, -170, 0);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    // Body
+    c.beginPath();
+    c.ellipse(0, 0, 195, 138, 0, 0, TAU);
+    c.fill();
+    c.stroke();
+
+    // Dorsal antenna (illicium) curving smoothly to esca lantern
+    strokeStyle(c, P.ink, 5);
+    c.beginPath();
+    c.moveTo(40, -130);
+    c.quadraticCurveTo(135, -260, lureX - swimX, lureY - swimY);
+    c.stroke();
+
+    // Eye & Jaw teeth
+    c.fillStyle = P.secondary;
+    c.beginPath();
+    c.arc(92, -38, 22, 0, TAU);
+    c.fill();
+    c.fillStyle = P.bg;
+    c.beginPath();
+    c.arc(98, -38, 10, 0, TAU);
+    c.fill();
+
+    // Moving jaw chomp
+    const jawOpen = 14 + Math.sin(t * 4.2) * 12;
+    strokeStyle(c, P.ink, 4);
+    c.beginPath();
+    c.moveTo(110, 40);
+    c.lineTo(188, 35 + jawOpen);
+    c.stroke();
+    for (let k = 0; k < 4; k++) {
+      c.beginPath();
+      c.moveTo(125 + k * 16, 40);
+      c.lineTo(132 + k * 16, 16);
+      c.stroke();
+    }
+    c.restore();
+
+    // Esca photophore bulb
+    const sq = squashStretch((t * 1.6) % 1, 0.16);
+    c.save();
+    c.translate(lureX, lureY);
+    c.scale(sq.sx, sq.sy);
+    c.fillStyle = P.accent;
+    c.beginPath();
+    c.arc(0, 0, 34, 0, TAU);
+    c.fill();
+    strokeStyle(c, P.ink, 4);
+    c.stroke();
+    c.restore();
+
+    // Zoom-through target ring on beat 1
+    if (bIdx === 1) {
+      const zRing = easeInOut(u);
+      strokeStyle(c, P.secondary, 6);
+      c.setLineDash([22, 14]);
+      c.beginPath();
+      c.arc(lureX, lureY, lerp(95, 420, zRing), 0, TAU);
+      c.stroke();
+      c.setLineDash([]);
+    }
+  } else if (bIdx === 2 || bIdx === 3 || bIdx === 4) {
+    // MOLECULAR MECHANISM: Luciferin arcs into Luciferase catalytic jaws -> O2 docks -> 470nm Photons erupt!
+    const cycle = (u * 1.15) % 1;
+    const dockU = clamp(cycle / 0.42, 0, 1);
+    const clampU = clamp((cycle - 0.38) / 0.24, 0, 1);
+    const burstU = clamp((cycle - 0.56) / 0.44, 0, 1);
+
+    const cx = W * 0.5;
+    const cy = H * 0.47;
+
+    // 1. Luciferase Enzyme (large sculpted C-jaw that opens with anticipation, then clamps with squash-and-stretch!)
+    const jawAngle = lerp(0.55, 0.10, easeAntic(clampU)) + Math.sin(t * 3.0) * 0.04;
+    const sq = squashStretch(clampU, 0.22);
+    c.save();
+    c.translate(cx + 45, cy);
+    c.scale(sq.sx, sq.sy);
+    c.fillStyle = P.surface;
+    strokeStyle(c, P.accent, 6);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.arc(0, 0, 210, jawAngle, TAU - jawAngle);
+    c.closePath();
+    c.fill();
+    c.stroke();
+    // Internal catalytic ridges
+    strokeStyle(c, P.ink, 4);
+    c.beginPath();
+    c.arc(0, 0, 138, jawAngle + 0.25, TAU - jawAngle - 0.25);
+    c.stroke();
+    c.restore();
+
+    // 2. Luciferin Hexagon Molecule traveling along curved arc into the enzyme pocket!
+    const startP = { x: 150, y: cy + 250 };
+    const ctrlP = { x: 260, y: cy - 260 };
+    const endP = { x: cx + 25, y: cy };
+    const molPos = quadArc(startP, ctrlP, endP, easeOut(dockU));
+    c.save();
+    c.translate(molPos.x, molPos.y);
+    c.rotate(t * 2.2 * (1 - clampU));
+    c.fillStyle = burstU > 0.05 ? P.accent : P.secondary;
+    strokeStyle(c, P.ink, 5);
+    c.beginPath();
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * TAU;
+      const rx = Math.cos(a) * 62;
+      const ry = Math.sin(a) * 62;
+      if (k === 0) c.moveTo(rx, ry);
+      else c.lineTo(rx, ry);
+    }
+    c.closePath();
+    c.fill();
+    c.stroke();
+    c.fillStyle = P.bg;
+    c.font = '700 26px ' + F.mono;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('LH2', 0, 2);
+    c.restore();
+
+    // 3. O2 Doublet Molecules swooping in from upper right
+    const o2Pos = quadArc({ x: W - 120, y: cy - 340 }, { x: W - 200, y: cy - 40 }, { x: cx + 105, y: cy - 25 }, easeOut(clamp(cycle / 0.5, 0, 1)));
+    c.save();
+    c.translate(o2Pos.x, o2Pos.y);
+    c.rotate(-t * 3.1);
+    c.fillStyle = P.ink;
+    strokeStyle(c, P.accent, 4);
+    c.beginPath(); c.arc(-22, 0, 24, 0, TAU); c.fill(); c.stroke();
+    c.beginPath(); c.arc(22, 0, 24, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+
+    // 4. Expanding 470nm Photon Waves shooting out in 8 coherent directions!
+    if (burstU > 0.01) {
+      for (let ray = 0; ray < 8; ray++) {
+        const ang = (ray / 8) * TAU + t * 0.4;
+        const dist = lerp(70, 440, easeOut(burstU));
+        c.save();
+        c.translate(cx + 20, cy);
+        c.rotate(ang);
+        strokeStyle(c, ray % 2 === 0 ? P.accent : P.secondary, 6);
+        c.globalAlpha = 1 - burstU * 0.7;
+        c.beginPath();
+        for (let px = 60; px <= dist; px += 14) {
+          const py = Math.sin((px - t * 320) * 0.08) * 18;
+          if (px === 60) c.moveTo(px, py);
+          else c.lineTo(px, py);
+        }
+        c.stroke();
+        // Photon arrowhead
+        c.fillStyle = P.accent;
+        c.beginPath();
+        c.arc(dist, 0, 12, 0, TAU);
+        c.fill();
+        c.restore();
+      }
+    }
+
+    // Compact 2-word molecule tags (max 6 words total on screen!)
+    c.fillStyle = P.ink;
+    c.font = '700 28px ' + F.mono;
+    c.textAlign = 'center';
+    c.fillText('LUCIFERIN + O2', molPos.x, molPos.y + 92);
+    c.fillStyle = P.accent;
+    c.fillText('ENZIM LUCIFERASE', cx + 45, cy + 255);
+  } else {
+    // BEAT 5: 98% Cold Light vs 10% Incandescent Bulb kinetic counter & animated heat waves
+    const sp = springVal(u * beat.dur, 180, 14);
+    const val98 = Math.round(98 * clamp(sp, 0, 1));
+    const val10 = Math.round(10 * clamp(sp, 0, 1));
+
+    // Left: Incandescent bulb wasting heat waves
+    const lx = 290, by = 1040;
+    const h10 = lerp(0, 140, clamp(sp, 0, 1));
+    c.fillStyle = P.surface;
+    roundRectPath(c, lx - 95, by - 460, 190, 460, 14); c.fill();
+    c.fillStyle = P.secondary;
+    roundRectPath(c, lx - 95, by - h10, 190, h10, 14); c.fill();
+    // Rising animated heat squiggles
+    strokeStyle(c, P.secondary, 5);
+    for (let k = -1; k <= 1; k++) {
+      c.beginPath();
+      for (let yy = 0; yy < 210; yy += 16) {
+        const xx = lx + k * 46 + Math.sin(yy * 0.08 - t * 11 + k) * 14;
+        if (yy === 0) c.moveTo(xx, by - h10 - 20 - yy);
+        else c.lineTo(xx, by - h10 - 20 - yy);
+      }
+      c.stroke();
+    }
+
+    // Right: Bioluminescence 98% tall cold cyan bar pulsing smoothly
+    const rx = 770;
+    const h98 = lerp(0, 450, clamp(sp, 0, 1));
+    c.fillStyle = P.surface;
+    roundRectPath(c, rx - 95, by - 460, 190, 460, 14); c.fill();
+    c.fillStyle = P.accent;
+    roundRectPath(c, rx - 95, by - h98, 190, h98, 14); c.fill();
+
+    // Big kinetic numbers
+    c.textAlign = 'center';
+    c.font = '700 84px ' + F.mono;
+    c.fillStyle = P.secondary;
+    c.fillText(val10 + '%', lx, by + 95);
+    c.fillStyle = P.accent;
+    c.fillText(val98 + '%', rx, by + 95);
+    c.font = '700 28px ' + F.body;
+    c.fillStyle = P.ink;
+    c.fillText('BOHLAM PIJAR', lx, by + 142);
+    c.fillText('BIOLUMINESENSI', rx, by + 142);
+  }
+  c.restore();
+  drawDeterministicParticles(c, cam, t, P.accent);
+}
+
+// 3B. PRECISE-MECHANISM: Antikythera Clockwork (Coupled Gears + Blueprint Path Draw + Rotating Saros Zodiac Ring)
+function drawAntikytheraMechanism(c, t, beat, u, cam) {
+  drawParallaxGridBg(c, cam, t, 'drafting');
+
+  // Continuous horological vernier caliper rails moving steadily across top & bottom technical margins
+  c.save();
+  applyCameraLayer(c, cam, 0.85);
+  const railOff = (t * 155) % 90;
+  strokeStyle(c, P.ink, 3.5);
+  c.fillStyle = P.surface;
+  c.fillRect(-120, 428, W + 240, 42);
+  c.strokeRect(-120, 428, W + 240, 42);
+  c.fillRect(-120, 1364, W + 240, 42);
+  c.strokeRect(-120, 1364, W + 240, 42);
+  for (let rx = -180; rx <= W + 180; rx += 45) {
+    const x1 = rx + railOff;
+    const x2 = rx - railOff;
+    c.beginPath(); c.moveTo(x1, 428); c.lineTo(x1, rx % 90 === 0 ? 464 : 450); c.stroke();
+    c.beginPath(); c.moveTo(x2, 1406); c.lineTo(x2, rx % 90 === 0 ? 1370 : 1384); c.stroke();
+  }
+  // Opposing brass & blueprint index carriages gliding continuously across top & bottom tracks
+  const topCarX = W - 160 - ((t * 210) % (W - 320));
+  const botCarX = 160 + ((t * 210) % (W - 320));
+  c.fillStyle = P.secondary;
+  roundRectPath(c, topCarX - 44, 420, 88, 56, 6); c.fill(); c.stroke();
+  c.fillStyle = P.accent;
+  roundRectPath(c, botCarX - 44, 1356, 88, 56, 6); c.fill(); c.stroke();
+  c.restore();
+
+  c.save();
+  applyCameraLayer(c, cam, 1.0);
+
+  const cx = W * 0.5;
+  const cy = H * 0.47;
+  const bIdx = beat.beatIdx;
+  const omega = t * 1.65;
+
+  if (bIdx === 0 || bIdx >= CFG.beats.length - 1) {
+    // Full-frame coupled 5-gear bronze train + reciprocating connecting rod
+    drawGear(c, cx - 125, cy - 85, 245, 208, 22, omega, P.accent, P.ink);
+    drawGear(c, cx + 225, cy - 235, 168, 136, 16, -omega * (22 / 16) + 0.22, P.secondary, P.ink);
+    drawGear(c, cx + 205, cy + 185, 195, 160, 18, -omega * (22 / 18) + 0.12, P.surface, P.ink);
+    drawGear(c, cx - 255, cy + 255, 142, 112, 12, -omega * (22 / 12) + 0.35, P.secondary, P.ink);
+    drawGear(c, cx - 310, cy - 310, 118, 92, 10, -omega * (22 / 10), P.surface, P.ink);
+
+    // Animated hand-crank arm orbiting on lower gear + sweeping brass counterweight bar
+    const crX = cx - 255 + Math.cos(-omega * (22 / 12)) * 185;
+    const crY = cy + 255 + Math.sin(-omega * (22 / 12)) * 185;
+    strokeStyle(c, P.ink, 16);
+    c.beginPath(); c.moveTo(cx - 255, cy + 255); c.lineTo(crX, crY); c.stroke();
+    c.fillStyle = P.accent;
+    c.beginPath(); c.arc(crX, crY, 32, 0, TAU); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+  } else if (bIdx === 1) {
+    // BEAT 1: Crank-Driven Reciprocating Torque Linkage & Assembling Bronze Gear Shafts!
+    const asm = easeInOut(u);
+    const shiftX = lerp(-150, 140, asm);
+    const shiftY = lerp(85, -75, asm);
+    drawGear(c, cx - 140 + shiftX * 0.7, cy - 60 + shiftY * 0.6, 255, 214, 20, omega * 1.1, P.accent, P.ink);
+    drawGear(c, cx + 215 - shiftX * 0.65, cy - 220 + shiftY * 0.8, 172, 138, 14, -omega * 1.55, P.secondary, P.ink);
+    drawGear(c, cx + 190 - shiftX * 0.5, cy + 195 - shiftY * 0.7, 192, 156, 16, -omega * 1.35, P.secondary, P.ink);
+    drawGear(c, cx - 260 + shiftX * 0.8, cy + 240 - shiftY * 0.5, 138, 108, 12, omega * 1.8, P.accent, P.ink);
+
+    // Heavy horizontal reciprocating brass drive rod spanning across center cells
+    const crankA = omega * 2.1;
+    const pin1X = cx - 140 + shiftX * 0.7 + Math.cos(crankA) * 145;
+    const pin1Y = cy - 60 + shiftY * 0.6 + Math.sin(crankA) * 145;
+    const pistonX = cx + 235 + Math.cos(crankA) * 155;
+    const pistonY = cy - 60 + shiftY * 0.6;
+    strokeStyle(c, P.ink, 22);
+    c.beginPath(); c.moveTo(pin1X, pin1Y); c.lineTo(pistonX, pistonY); c.stroke();
+    strokeStyle(c, P.accent, 10);
+    c.beginPath(); c.moveTo(pin1X, pin1Y); c.lineTo(pistonX, pistonY); c.stroke();
+    c.fillStyle = P.secondary;
+    roundRectPath(c, pistonX - 42, pistonY - 48, 84, 96, 8); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+    c.fillStyle = P.accent;
+    c.beginPath(); c.arc(pin1X, pin1Y, 24, 0, TAU); c.fill(); c.stroke();
+  } else if (bIdx === 2 || bIdx === 3) {
+    // Epicyclic Pin-and-Slot Differential Arm + Meshing Side Pinions + Blueprint Path Drawing
+    drawGear(c, cx - 320, cy - 295, 135, 106, 12, omega * 1.4, P.secondary, P.ink);
+    drawGear(c, cx + 320, cy + 295, 135, 106, 12, -omega * 1.4, P.secondary, P.ink);
+    drawGear(c, cx, cy, 315, 272, 26, omega * 1.0, P.surface, P.ink);
+    drawGear(c, cx, cy, 195, 162, 16, -omega * 1.55, P.accent, P.ink);
+
+    // Eccentric pin driving oscillating slotted follower arm
+    const pinX = cx + Math.cos(omega * 2.4) * 135;
+    const pinY = cy + Math.sin(omega * 2.4) * 135;
+    const pivotX = cx + 305;
+    const pivotY = cy + 205;
+    const armAng = Math.atan2(pinY - pivotY, pinX - pivotX);
+
+    c.save();
+    c.translate(pivotX, pivotY);
+    c.rotate(armAng);
+    c.fillStyle = P.secondary;
+    roundRectPath(c, -30, -28, 520, 56, 26); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+    c.fillStyle = P.bg;
+    roundRectPath(c, 125, -12, 310, 24, 12); c.fill();
+    c.restore();
+
+    c.fillStyle = P.accent;
+    c.beginPath(); c.arc(pinX, pinY, 22, 0, TAU); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+
+    // Animated Blueprint Dimension Path Drawing
+    const pathPts = [
+      [110, cy - 360], [cx, cy - 360], [cx, cy - 315],
+      [W - 120, cy - 360], [W - 120, cy + 360], [110, cy + 360]
+    ];
+    strokeStyle(c, P.secondary, 5);
+    drawAnimatedPath(c, pathPts, easeOut(clamp(u * 1.35, 0, 1)), false);
+  } else {
+    // Rotating Outer Bronze Zodiac / Saros Bezel Ring + Sweeping Planetary Discs + Kinetic Counter
+    const sp = springVal(u * beat.dur, 240, 20);
+    // High-contrast rotating engraved bezel ring + bronze counter-rotating inner gear!
+    drawGear(c, cx, cy - 35, 375, 326, 28, omega * 0.72, P.secondary, P.ink);
+    drawGear(c, cx, cy - 35, 242, 208, 20, -omega * 1.15, P.accent, P.ink);
+    c.fillStyle = P.bg;
+    c.beginPath(); c.arc(cx, cy - 35, 165, 0, TAU); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+
+    // Engraved spiral drawn progressively & rotating with calendar ring
+    c.save();
+    c.translate(cx, cy - 35);
+    c.rotate(omega * 0.55);
+    const dialPts = [];
+    for (let a = 0; a <= 72; a++) {
+      const ang = (a / 72) * TAU * 2.5;
+      const rad = 32 + a * 1.8;
+      dialPts.push([Math.cos(ang) * rad, Math.sin(ang) * rad]);
+    }
+    strokeStyle(c, P.ink, 6);
+    drawAnimatedPath(c, dialPts, clamp(0.45 + u * 0.55, 0, 1), false);
+    c.restore();
+
+    // Orbiting Sun & Moon Pointer Arms with bold planetary discs
+    const sunA = t * 1.55;
+    const moonA = -t * 2.65;
+    strokeStyle(c, P.accent, 12);
+    c.beginPath(); c.moveTo(cx, cy - 35); c.lineTo(cx + Math.cos(sunA) * 335, cy - 35 + Math.sin(sunA) * 335); c.stroke();
+    c.fillStyle = P.accent;
+    c.beginPath(); c.arc(cx + Math.cos(sunA) * 335, cy - 35 + Math.sin(sunA) * 335, 42, 0, TAU); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+
+    strokeStyle(c, P.ink, 10);
+    c.beginPath(); c.moveTo(cx, cy - 35); c.lineTo(cx + Math.cos(moonA) * 245, cy - 35 + Math.sin(moonA) * 245); c.stroke();
+    c.fillStyle = P.surface;
+    c.beginPath(); c.arc(cx + Math.cos(moonA) * 245, cy - 35 + Math.sin(moonA) * 245, 34, 0, TAU); c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+
+    // Counter readout
+    const cnt = Math.round(223 * clamp(sp, 0, 1));
+    c.fillStyle = P.ink;
+    c.font = '700 84px ' + F.mono;
+    c.textAlign = 'center';
+    c.fillText(cnt + ' BLN', cx, cy + 402);
+    c.fillStyle = P.accent;
+    c.font = '700 26px ' + F.body;
+    c.fillText('SIKLUS GERHANA SAROS', cx, cy + 438);
+  }
+  c.restore();
+}
+
+// 3C. DARK-KEYNOTE: CyberByte ID Protocol & Packet Kinematics (HTTP Intercept -> HSTS Shield + Live Waterfall!)
+function drawCyberProtocolMechanism(c, t, beat, u, cam) {
+  drawParallaxGridBg(c, cam, t, 'cyber');
+  c.save();
+  applyCameraLayer(c, cam, 1.0);
+
+  const bIdx = beat.beatIdx;
+  const protectedMode = bIdx >= Math.max(3, CFG.beats.length - 3);
+  const busY = H * 0.45;
+  const leftX = 185, rightX = W - 185, midX = W * 0.5;
+
+  // Upper moving Protocol Signal Trace (clean oscilloscope / network throughput pulse across upper cells!)
+  c.save();
+  strokeStyle(c, protectedMode ? P.accent : P.secondary, 5);
+  c.globalAlpha = 0.72;
+  c.beginPath();
+  for (let wx = 72; wx <= W - 72; wx += 18) {
+    const wy = 455 + Math.sin(wx * 0.025 - t * 8.5) * (protectedMode ? 18 : 34) * (0.6 + 0.4 * Math.cos(wx * 0.012 + t * 3));
+    if (wx === 72) c.moveTo(wx, wy);
+    else c.lineTo(wx, wy);
+  }
+  c.stroke();
+  c.restore();
+
+  // Network Bus Track (animated marching dashes!)
+  strokeStyle(c, protectedMode ? P.accent : P.secondary, 8);
+  c.setLineDash([34, 20]);
+  c.lineDashOffset = -t * 240;
+  c.beginPath();
+  c.moveTo(leftX, busY);
+  c.lineTo(rightX, busY);
+  c.stroke();
+  c.setLineDash([]);
+
+  // Left Node: Browser / Client
+  c.fillStyle = P.surface;
+  strokeStyle(c, P.ink, 4);
+  roundRectPath(c, leftX - 88, busY - 74, 176, 148, 12); c.fill(); c.stroke();
+  c.fillStyle = P.ink;
+  c.font = '700 26px ' + F.mono;
+  c.textAlign = 'center';
+  c.fillText('BROWSER', leftX, busY + 8);
+
+  // Right Node: Server API
+  c.fillStyle = P.surface;
+  strokeStyle(c, protectedMode ? P.accent : P.ink, 4);
+  roundRectPath(c, rightX - 88, busY - 74, 176, 148, 12); c.fill(); c.stroke();
+  c.fillStyle = protectedMode ? P.accent : P.ink;
+  c.fillText('SERVER', rightX, busY + 8);
+
+  if (!protectedMode) {
+    // ATTACK MECHANISM: Rogue MITM Node drops down & intercepts HTTP packet, siphoning session cookie!
+    const dropY = lerp(busY - 330, busY - 205, springVal(u * beat.dur + (bIdx > 0 ? 1 : 0), 280, 20));
+    c.fillStyle = P.surface;
+    strokeStyle(c, P.secondary, 5);
+    roundRectPath(c, midX - 135, dropY - 56, 270, 112, 10); c.fill(); c.stroke();
+    c.fillStyle = P.secondary;
+    c.font = '700 28px ' + F.mono;
+    c.fillText('ROGUE WI-FI', midX, dropY + 10);
+
+    // Flying Packets getting hooked upward to Rogue MITM
+    for (let k = 0; k < 3; k++) {
+      const pU = (t * 0.78 + k * 0.333) % 1;
+      let px, py, stolen = false;
+      if (pU < 0.5) {
+        px = lerp(leftX + 95, midX, pU * 2);
+        py = busY;
+      } else {
+        stolen = true;
+        const q = (pU - 0.5) * 2;
+        const pt = quadArc({ x: midX, y: busY }, { x: midX - 70, y: busY - 95 }, { x: midX, y: dropY + 58 }, easeOut(q));
+        px = pt.x; py = pt.y;
+      }
+      c.fillStyle = stolen ? P.secondary : P.ink;
+      roundRectPath(c, px - 62, py - 26, 124, 52, 8); c.fill();
+      c.fillStyle = P.bg;
+      c.font = '700 21px ' + F.mono;
+      c.fillText(stolen ? 'COOKIE!' : 'HTTP://', px, py + 8);
+    }
+
+    // Big kinetic timing readout below bus
+    c.fillStyle = P.secondary;
+    c.font = '700 96px ' + F.mono;
+    c.fillText('0,1 DETIK', midX, busY + 210);
+    c.fillStyle = P.ink;
+    c.font = '700 26px ' + F.body;
+    c.fillText('SSL DOWNGRADE TANPA HSTS', midX, busY + 252);
+  } else {
+    // DEFENSE MECHANISM: HSTS Header Bar slams in -> Morphing Geometric Shield deflects attacks!
+    const sp = springVal(u * beat.dur, 300, 22);
+    const barY = lerp(busY - 320, busY - 210, clamp(sp, 0, 1.15));
+    c.fillStyle = P.accent;
+    roundRectPath(c, 130, barY - 40, W - 260, 80, 10); c.fill();
+    c.fillStyle = P.bg;
+    c.font = '700 27px ' + F.mono;
+    c.fillText('Strict-Transport-Security: max-age=31536000', midX, barY + 10);
+
+    // Shape-morphing emerald shield at center
+    const sqPts = [[-75,-75],[75,-75],[75,75],[-75,75],[-75,0],[75,0]];
+    const shPts = [[0,-118],[108,-68],[95,48],[0,124],[-95,48],[-108,-68]];
+    const mPts = morphPoints(sqPts, shPts, clamp(sp, 0, 1));
+    c.save();
+    c.translate(midX, busY);
+    c.fillStyle = P.surface;
+    strokeStyle(c, P.accent, 6);
+    c.beginPath();
+    mPts.forEach((p, idx) => idx === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]));
+    c.closePath();
+    c.fill(); c.stroke();
+    c.fillStyle = P.accent;
+    c.font = '700 32px ' + F.mono;
+    c.fillText('TLS', 0, 12);
+    c.restore();
+
+    // Encrypted emerald packets flying unbroken left->right
+    for (let k = 0; k < 3; k++) {
+      const pU = (t * 0.88 + k * 0.333) % 1;
+      const px = lerp(leftX + 100, rightX - 100, pU);
+      const py = busY + (k % 2 === 0 ? -155 : 155) * Math.sin(pU * Math.PI) * 0.25;
+      c.fillStyle = P.accent;
+      roundRectPath(c, px - 58, py - 24, 116, 48, 8); c.fill();
+      c.fillStyle = P.bg;
+      c.font = '700 21px ' + F.mono;
+      c.fillText('HTTPS', px, py + 7);
+    }
+
+    // Rejected red MITM spark bouncing off shield
+    const atkU = (t * 1.15) % 1;
+    const bouncePos = atkU < 0.5
+      ? { x: midX, y: lerp(busY + 260, busY + 135, atkU * 2) }
+      : { x: lerp(midX, midX + 280, (atkU - 0.5) * 2), y: lerp(busY + 135, busY + 280, (atkU - 0.5) * 2) };
+    c.fillStyle = P.secondary;
+    c.beginPath(); c.arc(bouncePos.x, bouncePos.y, 20, 0, TAU); c.fill();
+
+    c.fillStyle = P.accent;
+    c.font = '700 92px ' + F.mono;
+    c.fillText('1 BARIS', midX, busY + 230);
+  }
+
+  // Lower Live HTTP/TLS Packet Waterfall Bars (moving horizontally across lower 4 grid cells!)
+  c.save();
+  const wfY = busY + 315;
+  c.fillStyle = P.surface;
+  strokeStyle(c, protectedMode ? P.accent : P.secondary, 3);
+  roundRectPath(c, 84, wfY, W - 168, 225, 10); c.fill(); c.stroke();
+  for (let row = 0; row < 4; row++) {
+    const ry = wfY + 34 + row * 48;
+    const barW = 240 + (row % 2) * 110;
+    const barX = 112 + (((t * (220 + row * 38) + row * 185) % (W - 224 - barW)));
+    c.fillStyle = protectedMode ? P.accent : (row % 2 === 0 ? P.secondary : P.ink);
+    c.globalAlpha = 0.85;
+    roundRectPath(c, barX, ry, barW, 26, 5); c.fill();
+  }
+  c.globalAlpha = 1;
+  c.restore();
+
+  c.restore();
+}
+
+// 3D. ISO-INFOGRAPHIC: Persian Qanat Isometric Gravity Flow & Cutaway
+function drawQanatIsoMechanism(c, t, beat, u, cam) {
+  drawParallaxGridBg(c, cam, t, 'iso');
+  c.save();
+  applyCameraLayer(c, cam, 1.0);
+
+  const bIdx = beat.beatIdx;
+
+  if (bIdx === 4) {
+    // Evaporation Comparison: Surface Canal (20%) vs Underground Qanat (95%)
+    const sp = springVal(u * beat.dur, 200, 17);
+    const by = 1120;
+    // Left surface canal shrinking under blazing desert sun
+    c.fillStyle = P.surface; roundRectPath(c, 150, by - 440, 320, 440, 12); c.fill();
+    c.fillStyle = P.secondary; roundRectPath(c, 150, by - 95 * sp, 320, 95 * sp, 12); c.fill();
+    // Rising evaporation steam ribbons
+    strokeStyle(c, P.secondary, 6);
+    for (let k = 0; k < 4; k++) {
+      c.beginPath();
+      for (let yy = 0; yy < 240; yy += 18) {
+        const xx = 205 + k * 70 + Math.sin(yy * 0.06 - t * 10 + k) * 16;
+        if (yy === 0) c.moveTo(xx, by - 120 - yy);
+        else c.lineTo(xx, by - 120 - yy);
+      }
+      c.stroke();
+    }
+    // Right underground qanat preserving 95% cool aquifer flow
+    c.fillStyle = P.surface; roundRectPath(c, 610, by - 440, 320, 440, 12); c.fill();
+    c.fillStyle = P.accent; roundRectPath(c, 610, by - 418 * sp, 320, 418 * sp, 12); c.fill();
+
+    c.textAlign = 'center';
+    c.font = '700 84px ' + F.mono;
+    c.fillStyle = P.secondary; c.fillText(Math.round(20 * sp) + '%', 310, by + 95);
+    c.fillStyle = P.accent; c.fillText(Math.round(95 * sp) + '%', 770, by + 95);
+    c.font = '700 28px ' + F.body;
+    c.fillStyle = P.ink;
+    c.fillText('KANAL TERBUKA', 310, by + 140);
+    c.fillText('TEROWONGAN QANAT', 770, by + 140);
+  } else {
+    // Isometric Cross-Section: Mountain Aquifer -> Sloped Underground Tunnel -> Air Shafts -> Oasis Bloom!
+    // Geological mountain slope polygon
+    c.fillStyle = P.surface;
+    strokeStyle(c, P.ink, 4);
+    c.beginPath();
+    c.moveTo(40, 620);
+    c.lineTo(310, 480);
+    c.lineTo(660, 740);
+    c.lineTo(1040, 860);
+    c.lineTo(1040, 1340);
+    c.lineTo(40, 1340);
+    c.closePath();
+    c.fill();
+    c.stroke();
+
+    // Animated rain droplets feeding the mountain aquifer
+    strokeStyle(c, P.accent, 5);
+    for (let r = 0; r < 10; r++) {
+      const rx = 100 + r * 36;
+      const ry = 320 + ((t * 280 + r * 53) % 240);
+      c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx - 10, ry + 34); c.stroke();
+    }
+
+    // Mother Well Aquifer Reservoir (pulsing water level)
+    c.fillStyle = P.accent;
+    const aqTop = 760 + Math.sin(t * 3.2) * 14;
+    c.beginPath();
+    c.ellipse(230, aqTop + 140, 145, 110, -0.15, 0, TAU);
+    c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+
+    // Gently sloped Underground Qanat Tunnel (gravity 1:1000 slope!)
+    c.fillStyle = P.bg;
+    c.beginPath();
+    c.moveTo(230, 920);
+    c.lineTo(950, 1045);
+    c.lineTo(950, 1110);
+    c.lineTo(230, 985);
+    c.closePath();
+    c.fill();
+    strokeStyle(c, P.ink, 4); c.stroke();
+
+    // Flowing Turquoise Gravity Stream inside Tunnel (continuous coherent directional flow!)
+    strokeStyle(c, P.accent, 22);
+    c.setLineDash([56, 26]);
+    c.lineDashOffset = -t * 260;
+    c.beginPath();
+    c.moveTo(230, 962);
+    c.lineTo(960, 1086);
+    c.stroke();
+    c.setLineDash([]);
+
+    // 4 Vertical Ventilation Shafts with animated rising cooling convection chevrons
+    const shafts = [340, 515, 690, 845];
+    shafts.forEach((sx, si) => {
+      const topY = lerp(555, 815, si / 3);
+      const botY = lerp(938, 1030, si / 3);
+      c.fillStyle = P.bg;
+      c.fillRect(sx - 18, topY, 36, botY - topY);
+      strokeStyle(c, P.ink, 3.5);
+      c.strokeRect(sx - 18, topY, 36, botY - topY);
+      // Rising air arrows
+      const ay = botY - 25 - ((t * 140 + si * 48) % Math.max(40, botY - topY - 40));
+      strokeStyle(c, P.secondary, 4);
+      c.beginPath();
+      c.moveTo(sx - 10, ay + 12); c.lineTo(sx, ay); c.lineTo(sx + 10, ay + 12);
+      c.stroke();
+    });
+
+    // Desert Oasis Palms & Crops at outlet with squash-and-stretch sprouting!
+    const sprout = squashStretch((t * 1.4) % 1, 0.14);
+    for (let p = 0; p < 3; p++) {
+      const ox = 865 + p * 58;
+      const oy = 845 + p * 12;
+      c.save();
+      c.translate(ox, oy);
+      c.scale(sprout.sx, sprout.sy);
+      strokeStyle(c, P.ink, 6);
+      c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(10, -55, 4, -95); c.stroke();
+      c.fillStyle = P.accent;
+      for (let lf = -2; lf <= 2; lf++) {
+        c.beginPath();
+        c.ellipse(4 + lf * 16, -98 + Math.abs(lf) * 6, 26, 9, lf * 0.35, 0, TAU);
+        c.fill();
+      }
+      c.restore();
+    }
+
+    // Counter readout (cleanly above subtitle safe zone)
+    c.fillStyle = P.ink;
+    c.font = '700 78px ' + F.mono;
+    c.textAlign = 'center';
+    c.fillText('3.000 THN', W * 0.5, 1365);
+  }
+  c.restore();
+}
+
+// 3E. HARDCORE-INFO: Hybrid 3D Cutaway (MAX 1 of 5 Presets: Real 3-Layer Parallax + World-Space Camera-Locked Overlays!)
+const LAYER_IMGS = { bg: null, mid: null, fg: null, single: null };
+
+function drawHybrid3dCutawayMechanism(c, t, beat, u, cam) {
+  c.fillStyle = P.bg;
+  c.fillRect(0, 0, W, H);
+
+  const hl = CFG.hybridLayers || {};
+  const canParallax = Boolean(hl.parallaxSupported && LAYER_IMGS.bg && LAYER_IMGS.mid && LAYER_IMGS.fg && cam.parallaxEnabled);
+
+  if (canParallax) {
+    // 1. Background depth layer (0.35x camera parallax)
+    c.save();
+    applyCameraLayer(c, cam, 0.35);
+    c.drawImage(LAYER_IMGS.bg, -60, -90, W + 120, H + 180);
+    c.restore();
+
+    // 2. Midground Hero Cutaway + WORLD-SPACE CAMERA-LOCKED MECHANISM OVERLAYS (depth 1.0x!)
+    c.save();
+    applyCameraLayer(c, cam, 1.0);
+    c.drawImage(LAYER_IMGS.mid, -30, -50, W + 60, H + 100);
+
+    // World-space flowing lake canal ribbons (move WITH camera, NEVER screen-locked!)
+    strokeStyle(c, P.accent, 10);
+    c.globalAlpha = 0.85;
+    c.setLineDash([48, 28]);
+    c.lineDashOffset = -t * 210;
+    for (let row = 0; row < 4; row++) {
+      const wy = 920 + row * 125;
+      c.beginPath();
+      c.moveTo(80, wy);
+      c.bezierCurveTo(360, wy - 32 * Math.sin(t * 2 + row), 720, wy + 32 * Math.cos(t * 2 + row), W - 80, wy);
+      c.stroke();
+    }
+    c.setLineDash([]);
+
+    // World-space nutrient ions climbing willow roots into fertile mud bed
+    for (let n = 0; n < 16; n++) {
+      const rx = 210 + (n % 8) * 92 + Math.sin(t * 2.5 + n) * 14;
+      const ry = 1360 - ((t * 165 + n * 65) % 440);
+      c.fillStyle = n % 2 === 0 ? P.secondary : P.accent;
+      c.beginPath();
+      c.arc(rx, ry, 10, 0, TAU);
+      c.fill();
+      strokeStyle(c, P.ink, 2.5);
+      c.stroke();
+    }
+
+    // World-space cutaway scan ring gliding vertically across soil strata
+    const scanY = 660 + ((t * 190) % 680);
+    strokeStyle(c, P.secondary, 5);
+    c.globalAlpha = 0.72;
+    c.beginPath(); c.moveTo(110, scanY); c.lineTo(W - 110, scanY); c.stroke();
+    c.globalAlpha = 1;
+    c.restore();
+
+    // 3. Foreground framing rim (1.32x camera parallax)
+    c.save();
+    applyCameraLayer(c, cam, 1.32);
+    c.drawImage(LAYER_IMGS.fg, -20, -35, W + 40, H + 70);
+    c.restore();
+  } else if (LAYER_IMGS.single) {
+    // Honest fallback (Addendum §5): slow zoom ONLY, never claim fake parallax!
+    c.save();
+    applyCameraLayer(c, { x: 0, y: 0, zoom: cam.zoom, roll: 0 }, 1.0);
+    c.drawImage(LAYER_IMGS.single, 0, 0, W, H);
+    // Still render world-space flowing mechanism overlay locked to the same zoom transform!
+    strokeStyle(c, P.accent, 10);
+    c.setLineDash([46, 26]);
+    c.lineDashOffset = -t * 200;
+    for (let row = 0; row < 3; row++) {
+      c.beginPath(); c.moveTo(90, 960 + row * 140); c.lineTo(W - 90, 960 + row * 140); c.stroke();
+    }
+    c.setLineDash([]);
+    c.restore();
+  } else {
+    // Pure vector Chinampa cutaway fallback if no image uploaded
+    drawQanatIsoMechanism(c, t, beat, u, cam);
+  }
+
+  // Beat 4/5: World-integrated productivity bar compare (3-7x harvest!)
+  if (beat.beatIdx === CFG.beats.length - 2) {
+    const sp = springVal(u * beat.dur, 180, 16);
+    c.save();
+    c.fillStyle = 'rgba(11, 20, 24, 0.88)';
+    strokeStyle(c, P.accent, 3);
+    roundRectPath(c, 92, 1110, W - 184, 240, 12); c.fill(); c.stroke();
+    c.fillStyle = P.ink;
+    c.font = '700 26px ' + F.mono;
+    c.textAlign = 'left';
+    c.fillText('LAHAN BIASA (1-2x)', 130, 1175);
+    c.fillStyle = P.surface; roundRectPath(c, 130, 1192, 780, 26, 6); c.fill();
+    c.fillStyle = P.secondary; roundRectPath(c, 130, 1192, 220 * sp, 26, 6); c.fill();
+
+    c.fillStyle = P.ink;
+    c.fillText('CHINAMPA AZTEC (3-7x PANEN)', 130, 1265);
+    c.fillStyle = P.surface; roundRectPath(c, 130, 1282, 780, 32, 6); c.fill();
+    c.fillStyle = P.accent; roundRectPath(c, 130, 1282, 740 * sp, 32, 6); c.fill();
+    c.restore();
+  }
+}
+
+// 3F. ADAPTIVE MECHANISM (Roman concrete crystal healing / Wood Wide Web / Any new autopilot brief)
+function drawAdaptiveMechanism(c, t, beat, u, cam) {
+  drawParallaxGridBg(c, cam, t, 'drafting');
+  c.save();
+  applyCameraLayer(c, cam, 1.0);
+  const cx = W * 0.5, cy = H * 0.48;
+  // Rotating linked system nodes + pulsing flow conduits
+  const nodes = 5;
+  const pts = [];
+  for (let i = 0; i < nodes; i++) {
+    const a = (i / nodes) * TAU + t * 0.75;
+    const rad = 240 + Math.sin(t * 2.2 + i) * 38;
+    pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad]);
+  }
+  strokeStyle(c, P.accent, 8);
+  c.setLineDash([36, 20]);
+  c.lineDashOffset = -t * 220;
+  c.beginPath();
+  pts.forEach((p, idx) => idx === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]));
+  c.closePath();
+  c.stroke();
+  c.setLineDash([]);
+
+  drawGear(c, cx, cy, 135, 108, 14, t * 1.6, P.secondary, P.ink);
+  pts.forEach((p, i) => {
+    const sq = squashStretch((t * 1.3 + i * 0.2) % 1, 0.14);
+    c.save();
+    c.translate(p[0], p[1]);
+    c.scale(sq.sx, sq.sy);
+    c.fillStyle = i % 2 === 0 ? P.accent : P.surface;
+    strokeStyle(c, P.ink, 4);
+    c.beginPath(); c.arc(0, 0, 52, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+  });
+  c.restore();
+}
+
+function drawDomainStage(c, t, beat, u, cam) {
+  if (CFG.preset.isHybrid3d) return drawHybrid3dCutawayMechanism(c, t, beat, u, cam);
+  if (CFG.domain === 'bioluminescence') return drawBioluminescenceMechanism(c, t, beat, u, cam);
+  if (CFG.domain === 'antikythera') return drawAntikytheraMechanism(c, t, beat, u, cam);
+  if (CFG.domain === 'cyber-protocol') return drawCyberProtocolMechanism(c, t, beat, u, cam);
+  if (CFG.domain === 'qanat') return drawQanatIsoMechanism(c, t, beat, u, cam);
+  return drawAdaptiveMechanism(c, t, beat, u, cam);
+}
+
+// === 4. KINETIC TYPOGRAPHY (MAX 6 WORDS!), SAFE-ZONE SUBTITLES & SOURCE FOOTER ===
+function drawEditorialChrome(c, t, beat, u) {
+  // Subtle edge vignette for legibility (never heavy glassmorphism!)
+  const topGrad = c.createLinearGradient(0, 0, 0, 440);
+  topGrad.addColorStop(0, P.bg);
+  topGrad.addColorStop(0.65, P.bg);
+  topGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  c.save();
+  c.globalAlpha = CFG.preset.isHybrid3d ? 0.90 : 0.72;
+  c.fillStyle = topGrad;
+  c.fillRect(0, 0, W, 440);
+  c.restore();
+
+  // Top Safe Zone header (starts at y=225, clear of TikTok/Reels top 14% bar!)
+  const words = String(beat.caption || '').split(' ').filter(Boolean).slice(0, 6);
+  c.save();
+  // Progress rail across top safe boundary
+  c.fillStyle = P.surface;
+  c.fillRect(72, 188, W - 210, 6);
+  c.fillStyle = P.accent;
+  c.fillRect(72, 188, (W - 210) * clamp(t / DUR, 0, 1), 6);
+
+  // Beat index micro-label
+  c.fillStyle = P.accent;
+  c.font = '600 24px ' + F.mono;
+  c.textAlign = 'left';
+  c.fillText('0' + (beat.beatIdx + 1) + ' / 0' + CFG.beats.length + '  ' + CFG.preset.slug.toUpperCase(), 72, 232);
+
+  // Kinetic word-by-word spring pop headline (strictly <= 6 words, left-aligned asymmetric editorial!)
+  c.font = '700 58px ' + F.display;
+  let lineX = 72;
+  let lineY = 304;
+  const maxRight = W - 180; // clear of TikTok right action icons!
+  words.forEach((w, wi) => {
+    const wt = beat.dur * u - wi * 0.055;
+    const sp = springVal(Math.max(0, wt), CFG.preset.easing.stiffness, CFG.preset.easing.damping);
+    const mw = c.measureText(w + ' ').width;
+    if (lineX + mw > maxRight && lineX > 72) {
+      lineX = 72;
+      lineY += 68;
+    }
+    c.save();
+    c.globalAlpha = clamp(sp * 1.4, 0, 1);
+    c.translate(lineX, lineY + (1 - sp) * 24);
+    c.fillStyle = wi === words.length - 1 ? P.accent : P.ink;
+    c.fillText(w, 0, 0);
+    c.restore();
+    lineX += mw;
+  });
+
+  // Safe-Zone Subtitle Bar (y=1470..1570, safely above TikTok/Reels bottom 20% caption zone!)
+  const activeWords = CFG.words.filter((w) => t >= w.start - 0.08 && t <= w.end + 0.15);
+  let phrase = '';
+  if (activeWords.length) {
+    const curIdx = CFG.words.indexOf(activeWords[0]);
+    const chunkStart = Math.floor(curIdx / 4) * 4;
+    phrase = CFG.words.slice(chunkStart, chunkStart + 4).map((x) => x.word).join(' ');
+  }
+  if (phrase) {
+    c.font = '700 40px ' + F.body;
+    const tw = Math.min(W - 220, c.measureText(phrase).width + 52);
+    const sx = 72;
+    const sy = 1488;
+    c.fillStyle = P.bg;
+    c.globalAlpha = 0.88;
+    roundRectPath(c, sx, sy, tw, 76, 8); c.fill();
+    c.globalAlpha = 1;
+    strokeStyle(c, P.accent, 3);
+    c.stroke();
+    c.fillStyle = P.ink;
+    c.textAlign = 'left';
+    c.fillText(phrase, sx + 26, sy + 52, W - 270);
+  }
+
+  // Verified Source Citation on finale beat
+  if (beat.beatIdx === CFG.beats.length - 1) {
+    c.fillStyle = P.ink;
+    c.globalAlpha = 0.82;
+    c.font = '600 22px ' + F.mono;
+    c.textAlign = 'left';
+    c.fillText(CFG.sourceCitation.slice(0, 56), 72, 1608);
+  }
+  c.restore();
+}
+
+// === 5. ACTIVE BEAT + TRANSITIONS (MATCH-CUT / WIPE / ZOOM-THROUGH) + SUB-FRAME MOTION BLUR ===
+function findBeatAt(t) {
+  const ct = clamp(t, 0, DUR - 0.0001);
+  for (let i = 0; i < CFG.beats.length; i++) {
+    const b = CFG.beats[i];
+    if (ct >= b.start && ct < b.end) {
+      return { beat: b, prev: i > 0 ? CFG.beats[i - 1] : null, u: clamp((ct - b.start) / Math.max(0.05, b.dur), 0, 1) };
+    }
+  }
+  const last = CFG.beats[CFG.beats.length - 1];
+  return { beat: last, prev: CFG.beats.length > 1 ? CFG.beats[CFG.beats.length - 2] : null, u: 1 };
+}
+
+function renderSingleTime(targetCtx, t) {
+  const { beat, prev, u } = findBeatAt(t);
+  const cam = computeCamera(t, beat, u);
+  const transDur = 0.28; // crisp 0.28s transition!
+  const localSec = u * beat.dur;
+
+  if (prev && localSec < transDur) {
+    const tp = easeInOut(localSec / transDur);
+    const prevCam = computeCamera(Math.max(0, beat.start - 0.01), prev, 1.0);
+    drawDomainStage(targetCtx, Math.max(0, beat.start - 0.01), prev, 1.0, prevCam);
+
+    if (beat.transition === 'zoom-through') {
+      targetCtx.save();
+      targetCtx.globalAlpha = tp;
+      targetCtx.translate(W / 2, H / 2);
+      const zs = lerp(0.72, 1.0, easeOut(tp));
+      targetCtx.scale(zs, zs);
+      targetCtx.translate(-W / 2, -H / 2);
+      drawDomainStage(targetCtx, t, beat, u, cam);
+      targetCtx.restore();
+    } else if (beat.transition === 'match-cut') {
+      // Rotational match-cut expanding circle iris from central spindle
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.arc(W / 2, H * 0.49, tp * 1450, 0, TAU);
+      targetCtx.clip();
+      drawDomainStage(targetCtx, t, beat, u, cam);
+      targetCtx.restore();
+    } else {
+      // Architectural directional wipe / cutaway-wipe
+      const wx = W * tp;
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.rect(0, 0, wx, H);
+      targetCtx.clip();
+      drawDomainStage(targetCtx, t, beat, u, cam);
+      targetCtx.restore();
+      strokeStyle(targetCtx, P.accent, 8);
+      targetCtx.beginPath(); targetCtx.moveTo(wx, 0); targetCtx.lineTo(wx, H); targetCtx.stroke();
+    }
+  } else {
+    drawDomainStage(targetCtx, t, beat, u, cam);
+  }
+
+  drawEditorialChrome(targetCtx, t, beat, u);
+}
+
+// Master deterministic frame entrypoint with selective 3-subframe motion blur on fast transition/hook frames!
+window.render = function(t) {
+  const ct = clamp(t, 0, DUR);
+  const { beat, u } = findBeatAt(ct);
+  const localSec = u * beat.dur;
+  const isFastMotion = CFG.preset.rhythm.subFrameMotionBlur && (localSec < 0.30 || ct < 0.45);
+
+  if (isFastMotion && ct > 0.02) {
+    // Accumulate 3 deterministic sub-frames (RAM-safe, zero extra Chrome captures!)
+    renderSingleTime(ctx, Math.max(0, ct - 0.018));
+    renderSingleTime(bctx, Math.max(0, ct - 0.009));
+    ctx.save();
+    ctx.globalAlpha = 0.48;
+    ctx.drawImage(blurBuf, 0, 0);
+    ctx.restore();
+    renderSingleTime(bctx, ct);
+    ctx.save();
+    ctx.globalAlpha = 0.62;
+    ctx.drawImage(blurBuf, 0, 0);
+    ctx.restore();
+  } else {
+    renderSingleTime(ctx, ct);
+  }
+};
+
+function loadImg(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const done = () => resolve(img);
+    img.onload = () => (typeof img.decode === 'function' ? img.decode().then(done).catch(done) : done());
+    img.onerror = () => resolve(null);
+    img.src = url;
+    setTimeout(() => resolve(null), 8000);
+  });
+}
+
+async function boot() {
+  try { await document.fonts.ready; } catch {}
+  if (CFG.preset.isHybrid3d && CFG.hybridLayers) {
+    if (CFG.hybridLayers.parallaxSupported && CFG.hybridLayers.layerUrls) {
+      const [bg, mid, fg] = await Promise.all([
+        loadImg(CFG.hybridLayers.layerUrls.bg),
+        loadImg(CFG.hybridLayers.layerUrls.mid),
+        loadImg(CFG.hybridLayers.layerUrls.fg)
+      ]);
+      LAYER_IMGS.bg = bg;
+      LAYER_IMGS.mid = mid;
+      LAYER_IMGS.fg = fg;
+    } else if (CFG.hybridLayers.singleUrl) {
+      LAYER_IMGS.single = await loadImg(CFG.hybridLayers.singleUrl);
+    }
+  }
+  window.render(0);
+  window.READY = true;
+}
+
+boot();
+</script>
+</body>
+</html>`;
+}

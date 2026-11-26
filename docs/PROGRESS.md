@@ -20,8 +20,12 @@
   - Indikator: RAM berubah amber di bawah 25% dan merah di bawah 12%, status `Live • <umur heartbeat>`, tooltip penjelas pada Meja, badge tab "Butuh Lu", dan subjudul selaras (`6 Ruang Kerja • 7 Divisi • 10 Agen`).
   - Konsistensi visual: "Pixel Villa" diganti menjadi **"Vila Isometrik + Masjid"** (tanpa em dash), toggle simulasi diubah jadi switch outline (`.btn-outline-switch`) agar tidak bersaing dengan CTA solid utama.
   - Bukti tes: `node --test tests/phase2.test.mjs tests/contrast.test.mjs tests/guardrail.test.mjs tests/gate1.test.mjs tests/gate2.test.mjs tests/gate3.test.mjs` -> **24 pass, 0 fail** (773 ms) + verifikasi visual Playwright `1440x900` & `390x844`.
-- [ ] **Fase 3: Animasi AI + Motion Engine + `npm run qa:video`** — Sedang dikerjakan.
-- [ ] **Fase 4: Sosmed (8 Arketipe, 3 Seri, Stop-Slop Linter, Kritikus Desain)** — Menunggu Fase 3.
+- [x] **Fase 3: Animasi AI + Motion Engine v2 + `npm run qa:video` (`docs/MOTION_ENGINE.md`, `server/motionEngine.mjs`, `server/motionPresets.mjs`, `scripts/motion_energy_qa.py`)** — Selesai, 5/5 preset prioritas LULUS QA & 28/28 unit test hijau.
+  - Engine virtual-time deterministik (`window.render(t)` 24 fps Chrome CDP -> `ffmpeg-static`) dengan spring physics, cubic-bezier, squash & stretch, path drawing, shape morphing, 2.5D camera rig, motion blur 3-subframe pada transisi cepat, caption maks 6 kata, ritme potong 2.5–3.8s makin rapat ke akhir, dan seamless loop ke frame 0.
+  - 5 preset prioritas berbeda total (kamera, easing, transisi, palet 5 warna, koreografi mekanisme): `flat-space-explainer`, `precise-mechanism`, `dark-keynote`, `iso-infographic`, dan maksimal 1/5 Hybrid 3D Cutaway (`hardcore-info`) dengan pemisahan 3 layer kedalaman nyata (`scripts/split_depth_layers.py`) + overlay mekanisme terkunci ruang kamera.
+  - Gate QA anti-tipu (`npm run qa:video`, 160 px + Gaussian blur + grid 4×4 + block-matching koherensi arah): lulus 3 fixture (`tests/qa-video.test.mjs`), membuktikan 5 video lama gagal (skor 2.0–20.0), dan 5 video baru semuanya LULUS (skor **69.9–81.0/100**, **74.2%–88.3%** jendela bergerak, **5.84–6.87/16** sel koheren, **-13.9 LUFS**). Video gagal QA otomatis diblokir ke status `perlu-render-ulang`.
+  - UI Tab Animasi AI dirombak jadi Screening Room gelap: pemutar video dominan di atas, contact sheet 1 fps langsung di bawahnya, lencana QA motion, 5 kartu preset, estimasi RAM, dan riwayat render.
+- [ ] **Fase 4: Sosmed (8 Arketipe, 3 Seri, Stop-Slop Linter, Kritikus Desain)** — Sedang dikerjakan.
 - [ ] **Fase 5: Cyber SOC (Bug Bounty & Lab Notebook penuh)** — Menunggu Fase 4.
 - [ ] **Fase 6: Cuan & Bisnis (Buku Kas Jujur, Atribusi UTM, Lead Berbasis Izin)** — Menunggu Fase 5.
 - [ ] **Fase 7: Integrasi, `npm run verify`, Dokumentasi & Laporan Akhir** — Menunggu Fase 6.

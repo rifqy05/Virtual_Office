@@ -620,8 +620,8 @@ function renderCurrentView() {
       renderAutopilotBar() +
       renderHitlWorkspace(ctx, {
         category: 'animasi',
-        title: 'Divisi Animasi AI Studio — Tiara (Pengetahuan Umum & Storytelling 9:16)',
-        subtitle: 'Raka meriset pengetahuan unik (sains, sejarah, ekologi, kearifan lokal — tidak harus cyber), Tiara mengolahnya jadi animasi 9:16 + subtitle karaoke siap di-preview & ekspor.',
+        title: 'Animasi AI Studio: Screening Room 9:16',
+        subtitle: 'Raka meriset mekanisme sains, sejarah, ekologi, dan kearifan lokal. Tiara merender video 24 fps deterministik dengan QA motion energy anti-tipu.',
         showCalendar: false
       });
   } else if (ctx.tab === 'cuan') {
@@ -630,8 +630,8 @@ function renderCurrentView() {
       renderLiveHeaderScannerWidget() +
       renderHitlWorkspace(ctx, {
         category: 'cuan',
-        title: 'Cuan & Bisnis — Produk Digital, Freelance & Micro-SaaS',
-        subtitle: 'Katalog produk digital Lynk.id/Gumroad (Ayu), skrip outreach & proposal freelance personal (Arif), serta MVP Micro-SaaS live (Kirana & Salsa).',
+        title: 'Cuan & Bisnis: Buku Kas, Produk Digital & Lead',
+        subtitle: 'Pembukuan jujur tanpa angka demo palsu, atribusi UTM per konten, produk digital Lynk.id/Gumroad, dan lead berbasis izin.',
         showCalendar: false
       });
   } else if (ctx.tab === 'cyber') {
@@ -639,8 +639,8 @@ function renderCurrentView() {
       renderBugBountyWorkbench(ctx) +
       renderHitlWorkspace(ctx, {
         category: 'cyber',
-        title: 'Cyber Security SOC — Fajar & Dimas',
-        subtitle: 'Workbench Bug Bounty Berizin (YesWeHack / HackerOne / Audit UMKM), Scope Guard, Inspektor Pasif (Header/CSP/Cookie/CORS/DNS), Kalkulator CVSS v3.1, & Ekspor PDF Resmi.',
+        title: 'Cyber Security SOC: Bug Bounty & Lab Notebook',
+        subtitle: 'Program berizin, Scope Guard wajib aktif, inspeksi header pasif anti-SSRF, kalkulator CVSS v3.1, catatan lab, dan ekspor laporan resmi.',
         showCalendar: false
       });
   }
@@ -1486,6 +1486,15 @@ document.addEventListener('click', async (ev) => {
     } catch (err) {
       showToast(err.message, 'error');
     }
+    return;
+  }
+
+  if (target.dataset.openLightboxUrl) {
+    document.getElementById('lightbox-title').textContent = target.dataset.openLightboxTitle || 'Contact Sheet 1 fps';
+    document.getElementById('lightbox-img').src = target.dataset.openLightboxUrl;
+    const dl = document.getElementById('lightbox-download');
+    if (dl) dl.href = target.dataset.openLightboxUrl;
+    document.getElementById('lightbox').classList.remove('hidden');
     return;
   }
 
