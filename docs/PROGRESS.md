@@ -36,8 +36,14 @@
   - Template laporan Markdown khusus 4 platform (`YesWeHack`, `HackerOne`, `Bugcrowd`, `Program Sendiri`) + ekspor PDF resmi.
   - Tombol **"Jadikan Konten"** membangun draf Sosmed tersanitasi yang otomatis menyamarkan nama target, program, domain, URL, IP, dan email kecuali temuan berstatus `diterima`/`dibayar` **dan** `disclosureAllowed === true`; selalu masuk antrean `butuh-lu` (tidak pernah auto-publish) dan lulus Stop-Slop Copy Linter.
   - Seluruh guardrail Fase 0.5 tetap wajib aktif di server + ditampilkan lewat penampil Live Audit Log (`data/soc-audit-log.jsonl`) pada UI analis padat data.
-- [ ] **Fase 6: Cuan & Bisnis (Buku Kas Jujur, Atribusi UTM, Lead Berbasis Izin)** — Sedang dikerjakan.
-- [ ] **Fase 7: Integrasi, `npm run verify`, Dokumentasi & Laporan Akhir** — Menunggu Fase 6.
+- [x] **Fase 6: Cuan & Bisnis (`server/ledgerStore.mjs`, `public/js/crmPanel.js`, `tests/ledger.test.mjs`)** — Selesai & 36/36 unit test hijau.
+  - Mengganti CRM demo palsu dengan **Buku Kas Jujur** (`data/cuan-ledger.json`): default kosong jujur **Rp 0** tanpa angka demo palsu, migrasi bersih produk digital non-demo, tombol eksplisit **Mode Demo** (bertanda `[DEMO]`) + tombol 1 klik **Hapus Data Demo** yang hanya menghapus baris demo.
+  - Pemasukan per sumber (`bounty`, `lynk`, `gumroad`, `jasa-audit`, `monetisasi-konten`), pengeluaran per kategori (`langganan`, `api`, `domain`, `lainnya`), saldo bersih, target bulanan + progress bar, angka Rupiah `tabular-nums`.
+  - **Atribusi Konten & UTM:** ID atribusi + tautan UTM siap salin untuk tiap item Sosmed/Animasi + input manual & impor CSV performa.
+  - **Produk Digital:** metrik funnel + **impor CSV penjualan Gumroad & Lynk.id** (deduplikasi `order_id`) + tetap mempertahankan unduhan Bundle `.ZIP`.
+  - **Lead Berbasis Izin:** sumber wajib (`dm-masuk`, `komentar`, `referensi`, `izin-tertulis`), status izin audit, draf balasan hanya aktif jika kontak menghubungi duluan atau memberi izin tertulis (widget scan cold-outreach dihapus dari tab Cuan).
+  - **Review Mingguan Berbasis Aturan (non-LLM):** ringkasan angka deterministik, Top 3 bekerja, Top 3 perlu evaluasi, dan aksi konkret minggu depan.
+- [ ] **Fase 7: Integrasi, `npm run verify`, Dokumentasi & Laporan Akhir** — Sedang dikerjakan.
 
 ## Keputusan Aktif
 Lihat rincian di `docs/DECISIONS.md` (ADR-001 s.d. ADR-004).

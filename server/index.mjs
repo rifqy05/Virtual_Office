@@ -13,6 +13,21 @@ import { scanPublicSecurityHeaders } from './headerScanner.mjs';
 import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
 import { OPUSCAR_LIB, getOpuscarCatalog, getOpuscarStyleSpec, renderOpuscarFilmForItem, listItemCinemaKeyframes } from './opuscarEngine.mjs';
 import { getCrmSummary, addCrmLead, updateCrmLead, deleteCrmLead, updateDigitalProduct } from './crmStore.mjs';
+import {
+  getLedgerSummary,
+  addLedgerEntry,
+  deleteLedgerEntry,
+  setMonthlyTarget,
+  upsertAttribution,
+  importAttributionCsv,
+  importDigitalSalesCsv,
+  updateProductFunnel,
+  addPermissionLead,
+  updatePermissionLead,
+  deletePermissionLead,
+  enableDemoMode,
+  clearDemoData
+} from './ledgerStore.mjs';
 import { resourceGuard } from './resourceGuard.mjs';
 import { PersistentJobQueue } from './jobQueue.mjs';
 import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
@@ -204,6 +219,7 @@ wss.on('connection', (ws) => {
         bugBountyWorkspace: loadNotebookWorkspace(),
         socAuditLog: readSocAuditLog(25),
         crm: getCrmSummary(),
+        ledger: getLedgerSummary(),
         telemetry: getSystemTelemetry()
       }
     })
@@ -232,6 +248,7 @@ app.get('/api/bootstrap', (_req, res) => {
     bugBountyWorkspace: loadNotebookWorkspace(),
     socAuditLog: readSocAuditLog(25),
     crm: getCrmSummary(),
+    ledger: getLedgerSummary(),
     telemetry: getSystemTelemetry()
   });
 });
@@ -798,6 +815,103 @@ app.patch('/api/crm/products/:id', (req, res) => {
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
+});
+
+// === HONEST ACCOUNTING LEDGER, UTM ATTRIBUTION, CSV IMPORTERS & PERMISSION LEADS (Fase 6) ===
+app.get('/api/ledger', (_req, res) => {
+  res.json({ ok: true, summary: getLedgerSummary() });
+});
+
+app.post('/api/ledger/entries', (req, res) => {
+  try {
+    const out = addLedgerEntry(req.body || {});
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.delete('/api/ledger/entries/:id', (req, res) => {
+  try {
+    const out = deleteLedgerEntry(req.params.id);
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ledger/target', (req, res) => {
+  try {
+    const out = setMonthlyTarget(req.body?.targetIdr);
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ledger/demo/enable', (_req, res) => {
+  const out = enableDemoMode();
+  broadcast({ type: 'ledger_sync', payload: out.summary });
+  res.json({ ok: true, ...out });
+});
+
+app.post('/api/ledger/demo/clear', (_req, res) => {
+  const out = clearDemoData();
+  broadcast({ type: 'ledger_sync', payload: out.summary });
+  res.json({ ok: true, ...out });
+});
+
+app.post('/api/ledger/attributions', (req, res) => {
+  try {
+    const out = upsertAttribution(req.body || {});
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ledger/attributions/import-csv', (req, res) => {
+  try {
+    const out = importAttributionCsv(req.body?.csv || '');
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ledger/products/import-csv', (req, res) => {
+  try {
+    const out = importDigitalSalesCsv(req.body?.csv || '', req.body?.platform || 'lynk');
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.patch('/api/ledger/products/:id', (req, res) => {
+  try {
+    const out = updateProductFunnel(req.params.id, req.body || {});
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.post('/api/ledger/leads', (req, res) => {
+  try {
+    const out = addPermissionLead(req.body || {});
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.patch('/api/ledger/leads/:id', (req, res) => {
+  try {
+    const out = updatePermissionLead(req.params.id, req.body || {});
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
+});
+
+app.delete('/api/ledger/leads/:id', (req, res) => {
+  try {
+    const out = deletePermissionLead(req.params.id);
+    broadcast({ type: 'ledger_sync', payload: out.summary });
+    res.json({ ok: true, ...out });
+  } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
 });
 
 // === 1-CLICK READY-TO-UPLOAD / READY-TO-SELL ZIP EXPORT PACK ===

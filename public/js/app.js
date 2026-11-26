@@ -51,6 +51,8 @@ const ctx = {
   socCvss: { AV: 'N', AC: 'L', PR: 'N', UI: 'R', S: 'U', C: 'L', I: 'L', A: 'N' },
   socReportDraft: { title: '', impact: '', steps: '' },
   crm: { leads: [], digitalProducts: [], metrics: { totalLeads: 0, activeCount: 0, wonCount: 0, pipelineIdr: 0, wonIdr: 0 } },
+  ledger: null,
+  cuanSubTab: 'buku-kas',
   crmShowAddLead: false,
   itemKeyframesMap: {},
   uploadingKeyframesId: null,
@@ -629,7 +631,6 @@ function renderCurrentView() {
   } else if (ctx.tab === 'cuan') {
     mainEl.innerHTML =
       renderCrmWorkspace(ctx) +
-      renderLiveHeaderScannerWidget() +
       renderHitlWorkspace(ctx, {
         category: 'cuan',
         title: 'Cuan & Bisnis: Buku Kas, Produk Digital & Lead',
@@ -1118,6 +1119,50 @@ document.addEventListener('click', async (ev) => {
     document.body.classList.toggle('showcase-clean', ctx.showcaseMode);
     renderCurrentView();
     if (ctx.showcaseMode) showToast('Mode Showcase aktif — layar Villa bersih siap direkam untuk konten!', 'success');
+    return;
+  }
+
+  if (target.dataset.cuanSubtab) {
+    ctx.cuanSubTab = target.dataset.cuanSubtab;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.hasAttribute('data-ledger-enable-demo')) {
+    try {
+      const res = await api('/api/ledger/demo/enable', { method: 'POST', body: '{}' });
+      ctx.ledger = res.summary;
+      showToast('Mode Demo aktif (seluruh entri simulasi ditandai [DEMO]).', 'default');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  if (target.hasAttribute('data-ledger-clear-demo')) {
+    try {
+      const res = await api('/api/ledger/demo/clear', { method: 'POST', body: '{}' });
+      ctx.ledger = res.summary;
+      showToast('Seluruh data demo dihapus. Kembali ke data nyata.', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  if (target.dataset.ledgerDelTx) {
+    try {
+      const res = await api(`/api/ledger/entries/${encodeURIComponent(target.dataset.ledgerDelTx)}`, { method: 'DELETE' });
+      ctx.ledger = res.summary;
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  if (target.dataset.ledgerDelLead) {
+    try {
+      const res = await api(`/api/ledger/leads/${encodeURIComponent(target.dataset.ledgerDelLead)}`, { method: 'DELETE' });
+      ctx.ledger = res.summary;
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
     return;
   }
 
@@ -1681,6 +1726,20 @@ document.addEventListener('change', async (ev) => {
     return;
   }
 
+  const ledgerLeadStage = ev.target.closest('[data-ledger-lead-stage]');
+  if (ledgerLeadStage) {
+    try {
+      const res = await api(`/api/ledger/leads/${encodeURIComponent(ledgerLeadStage.dataset.ledgerLeadStage)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ stage: ledgerLeadStage.value })
+      });
+      ctx.ledger = res.summary;
+      showToast('Tahap lead diperbarui.', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
   const findingStatusSel = ev.target.closest('[data-change-finding-status]');
   if (findingStatusSel) {
     try {
@@ -1832,6 +1891,135 @@ document.addEventListener('submit', async (ev) => {
     } catch (err) {
       showToast(err.message, 'error');
     }
+    return;
+  }
+
+  const ledgerTxForm = ev.target.closest('[data-ledger-add-tx-form]');
+  if (ledgerTxForm) {
+    ev.preventDefault();
+    const fd = new FormData(ledgerTxForm);
+    try {
+      const res = await api('/api/ledger/entries', {
+        method: 'POST',
+        body: JSON.stringify({
+          type: fd.get('type'),
+          category: fd.get('category'),
+          amountIdr: Number(fd.get('amountIdr') || 0),
+          date: fd.get('date'),
+          description: fd.get('description'),
+          attributionId: fd.get('attributionId')
+        })
+      });
+      ctx.ledger = res.summary;
+      ledgerTxForm.reset();
+      showToast('Transaksi dicatat di Buku Kas!', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const ledgerTargetForm = ev.target.closest('[data-ledger-target-form]');
+  if (ledgerTargetForm) {
+    ev.preventDefault();
+    const fd = new FormData(ledgerTargetForm);
+    try {
+      const res = await api('/api/ledger/target', {
+        method: 'POST',
+        body: JSON.stringify({ targetIdr: Number(fd.get('targetIdr') || 2000000) })
+      });
+      ctx.ledger = res.summary;
+      showToast('Target bulanan diperbarui.', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const ledgerAttrForm = ev.target.closest('[data-ledger-add-attr-form]');
+  if (ledgerAttrForm) {
+    ev.preventDefault();
+    const fd = new FormData(ledgerAttrForm);
+    const itemId = fd.get('itemId');
+    const found = (ctx.state?.items || []).find((i) => i.id === itemId);
+    try {
+      const res = await api('/api/ledger/attributions', {
+        method: 'POST',
+        body: JSON.stringify({
+          itemId,
+          title: found?.title || itemId,
+          brandId: found?.brandId || 'aicraft',
+          category: found?.category || 'sosmed',
+          views: Number(fd.get('views') || 0),
+          clicks: Number(fd.get('clicks') || 0),
+          saves: Number(fd.get('saves') || 0),
+          leads: Number(fd.get('leads') || 0),
+          sales: Number(fd.get('sales') || 0),
+          revenueIdr: Number(fd.get('revenueIdr') || 0)
+        })
+      });
+      ctx.ledger = res.summary;
+      ledgerAttrForm.reset();
+      showToast('Metrik atribusi UTM tersimpan.', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const ledgerAttrCsvForm = ev.target.closest('[data-ledger-import-attr-csv]');
+  if (ledgerAttrCsvForm) {
+    ev.preventDefault();
+    const fd = new FormData(ledgerAttrCsvForm);
+    try {
+      const res = await api('/api/ledger/attributions/import-csv', {
+        method: 'POST',
+        body: JSON.stringify({ csv: fd.get('csv') })
+      });
+      ctx.ledger = res.summary;
+      ledgerAttrCsvForm.reset();
+      showToast(`${res.imported} baris atribusi CSV diimpor!`, 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const ledgerSalesCsvForm = ev.target.closest('[data-ledger-import-sales-csv]');
+  if (ledgerSalesCsvForm) {
+    ev.preventDefault();
+    const fd = new FormData(ledgerSalesCsvForm);
+    try {
+      const res = await api('/api/ledger/products/import-csv', {
+        method: 'POST',
+        body: JSON.stringify({ csv: fd.get('csv'), platform: fd.get('platform') })
+      });
+      ctx.ledger = res.summary;
+      ledgerSalesCsvForm.reset();
+      showToast(`Impor selesai: ${res.imported} transaksi baru (${res.skipped} duplikat dilewati).`, 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const ledgerLeadForm = ev.target.closest('[data-ledger-add-lead-form]');
+  if (ledgerLeadForm) {
+    ev.preventDefault();
+    const fd = new FormData(ledgerLeadForm);
+    try {
+      const res = await api('/api/ledger/leads', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: fd.get('name'),
+          source: fd.get('source'),
+          auditPermissionStatus: fd.get('auditPermissionStatus'),
+          contact: fd.get('contact'),
+          domain: fd.get('domain'),
+          notes: fd.get('notes'),
+          permissionGranted: fd.get('permissionGranted') === 'on'
+        })
+      });
+      ctx.ledger = res.summary;
+      ledgerLeadForm.reset();
+      showToast('Lead berbasis izin tersimpan!', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
     return;
   }
 
@@ -2135,6 +2323,7 @@ function connectWebSocket() {
         socAuditLog: msg.payload.socAuditLog || ctx.socAuditLog,
         socSelectedProgramId: ctx.socSelectedProgramId || msg.payload.bugBountyWorkspace?.programs?.[0]?.id || null,
         crm: msg.payload.crm || ctx.crm,
+        ledger: msg.payload.ledger || ctx.ledger,
         telemetry: msg.payload.telemetry,
         officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
       });
@@ -2144,6 +2333,9 @@ function connectWebSocket() {
       renderCurrentViewSafe();
     } else if (msg.type === 'crm_sync') {
       ctx.crm = msg.payload;
+      if (ctx.tab === 'cuan') renderCurrentViewSafe();
+    } else if (msg.type === 'ledger_sync') {
+      ctx.ledger = msg.payload;
       if (ctx.tab === 'cuan') renderCurrentViewSafe();
     } else if (msg.type === 'soc_workspace_sync') {
       ctx.bugBountyWorkspace = msg.payload;
@@ -2266,6 +2458,7 @@ api('/api/bootstrap')
       socAuditLog: data.socAuditLog || ctx.socAuditLog,
       socSelectedProgramId: ctx.socSelectedProgramId || data.bugBountyWorkspace?.programs?.[0]?.id || null,
       crm: data.crm || ctx.crm,
+      ledger: data.ledger || ctx.ledger,
       telemetry: data.telemetry,
       officeMode: params.get('mode') || data.state?.officeMode || 'siang'
     });
