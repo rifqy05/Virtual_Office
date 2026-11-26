@@ -1,7 +1,10 @@
+/**
+ * Cyber SOC: Bug Bounty & Lab Notebook (Fase 5 — Dense Analyst Layout).
+ * Strictly preserves Fase 0.5 server-side Scope Guard & Anti-SSRF guardrails.
+ */
 import { icon } from './icons.js';
 import { escapeHtml } from './office.js';
 
-// Client-side exact mirror of FIRST.org CVSS v3.1 Base Score formula for instant 0ms UI updates
 function roundup1(x) {
   const i = Math.round(x * 100000);
   if (i % 10000 === 0) return i / 100000.0;
@@ -49,42 +52,89 @@ const CVSS_GROUPS = [
   { key: 'A',  label: 'Availability', opts: [['N', 'None'], ['L', 'Low'], ['H', 'High']] }
 ];
 
+const FINDING_STATUSES = ['draf', 'validasi', 'dilaporkan', 'triase', 'duplikat', 'diterima', 'dibayar', 'ditolak'];
+
+function fmtRp(n) {
+  return `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
+}
+
+function statusColor(st) {
+  if (st === 'dibayar' || st === 'diterima') return '#2EC48E';
+  if (st === 'dilaporkan' || st === 'triase' || st === 'validasi') return '#E5A93B';
+  if (st === 'ditolak' || st === 'duplikat') return '#E05252';
+  return '#96AAB9';
+}
+
 export function renderBugBountyWorkbench(ctx) {
-  const ws = ctx.bugBountyWorkspace || { programs: [], checklist: [] };
+  const ws = ctx.bugBountyWorkspace || { programs: [], assets: [], findings: [], reconNotes: [], labLogs: [], targetChecklists: {}, authorizedPermissions: [] };
   const programs = ws.programs || [];
   const activeProgId = ctx.socSelectedProgramId || programs[0]?.id || '';
   const activeProg = programs.find((p) => p.id === activeProgId) || programs[0] || null;
+  const subTab = ctx.socSubTab || 'inspector';
   const r = ctx.socInspectResult || ctx.scanResult || null;
   const cvss = computeCvss31Local(ctx.socCvss);
-  const sevTone =
-    cvss.severity === 'Critical'
-      ? '#EF4444'
-      : cvss.severity === 'High'
-      ? '#F97316'
-      : cvss.severity === 'Medium'
-      ? '#F59E0B'
-      : '#28C78E';
+  const sevTone = cvss.severity === 'Critical' ? '#E05252' : cvss.severity === 'High' ? '#E58A35' : cvss.severity === 'Medium' ? '#E5B841' : '#2EC48E';
 
-  const checklist = ws.checklist || [];
-  const passCount = checklist.filter((c) => c.status === 'pass').length;
-  const findCount = checklist.filter((c) => c.status === 'finding').length;
+  const findings = ws.findings || [];
+  const progFindings = activeProg ? findings.filter((f) => f.programId === activeProg.id) : findings;
+  const openFindings = findings.filter((f) => ['draf', 'validasi', 'dilaporkan', 'triase'].includes(f.status));
+  const assets = (ws.assets || []).filter((a) => !activeProg || a.programId === activeProg.id);
+  const reconNotes = (ws.reconNotes || []).filter((n) => !activeProg || n.programId === activeProg.id);
+  const labLogs = ws.labLogs || [];
+  const wstgList = (activeProg && ws.targetChecklists?.[activeProg.id]) || ws.checklist || [];
+  const wstgDone = wstgList.filter((x) => ['pass', 'finding', 'na'].includes(x.status)).length;
+  const wstgPct = wstgList.length ? Math.round((wstgDone / wstgList.length) * 100) : 0;
+
+  const totalPayout = findings.reduce((s, f) => s + (Number(f.payoutIdr) || 0), 0);
+  const totalHours = findings.reduce((s, f) => s + (Number(f.hoursSpent) || 0), 0) + labLogs.reduce((s, l) => s + (Number(l.durationMin) || 0) / 60, 0);
+  const auditEntries = (ctx.socAuditLog || []).slice(0, 12);
 
   return `
-    <section class="soc-workbench">
-      <!-- Ethical & Scope Header -->
+    <section class="soc-workbench soc-analyst-notebook">
+      <!-- Top Analyst Header & Program Selector -->
       <div class="soc-wb-head">
         <div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <h2 class="panel-title" style="color:var(--soc-ink);margin:0;">${icon('shield')} Cyber SOC Bug Bounty &amp; White-Hat Workbench (YesWeHack • HackerOne • UMKM)</h2>
-            <span class="pill-tag soc mono">Passive Posture • Anti-SSRF • Scope Guard</span>
+            <h2 class="panel-title" style="color:var(--div-ink);margin:0;">${icon('shield')} Bug Bounty &amp; Lab Notebook</h2>
+            <span class="pill-tag soc mono">Scope Guard Wajib Aktif</span>
+            <span class="pill-tag mono">Anti-SSRF + Audit Log</span>
           </div>
-          <p style="margin:4px 0 0;font-size:12px;color:var(--soc-muted);">
-            Alat kerja resmi <strong>Fajar &amp; Dimas</strong> untuk program berizin: manajemen Scope In/Out-of-Scope, inspeksi pasif (7 Header + CSP + Cookie + CORS + DNS SPF/DMARC + <span class="mono">security.txt</span>), kalkulator <strong>CVSS v3.1</strong>, checklist OWASP, serta ekspor <strong>PDF Laporan Audit / YesWeHack Markdown</strong> dalam 1 klik. <em>Tanpa eksploitasi otomatis atau fuzzing intrusif.</em>
+          <p style="margin:4px 0 0;font-size:12px;color:var(--div-muted);">
+            Catatan kerja nyata Fajar &amp; Dimas: Program berizin, inventaris aset, pipeline temuan (draf sampai dibayar), OWASP WSTG per target, inspektor pasif 1 request, dan log latihan lab.
           </p>
         </div>
-        <button type="button" class="btn btn-soc btn-sm" data-toggle-add-program>
-          ${ctx.socShowAddProgram ? 'Tutup Form Program' : '+ Tambah Program YesWeHack'}
-        </button>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select class="select soc-input" style="max-width:100%;width:min(280px,100%);height:34px;font-size:12px;" data-select-soc-program aria-label="Pilih program aktif">
+            ${programs.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeProg?.id ? 'selected' : ''}>${escapeHtml(p.platform)}: ${escapeHtml(p.name)}</option>`).join('')}
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" data-toggle-add-program>
+            ${ctx.socShowAddProgram ? 'Tutup Form' : '+ Program Baru'}
+          </button>
+        </div>
+      </div>
+
+      <!-- Dense Analyst KPI Strip (Tabular Numbers) -->
+      <div class="soc-kpi-strip">
+        <div class="soc-kpi-cell">
+          <span class="soc-kpi-k">Temuan Terbuka</span>
+          <strong class="soc-kpi-v mono">${openFindings.length} / ${findings.length}</strong>
+        </div>
+        <div class="soc-kpi-cell">
+          <span class="soc-kpi-k">Progres WSTG Target</span>
+          <strong class="soc-kpi-v mono">${wstgPct}% (${wstgDone}/${wstgList.length})</strong>
+        </div>
+        <div class="soc-kpi-cell">
+          <span class="soc-kpi-k">Aset &amp; Catatan Recon</span>
+          <strong class="soc-kpi-v mono">${assets.length} aset • ${reconNotes.length} catatan</strong>
+        </div>
+        <div class="soc-kpi-cell">
+          <span class="soc-kpi-k">Jam Riset &amp; Lab</span>
+          <strong class="soc-kpi-v mono">${totalHours.toFixed(1)} jam</strong>
+        </div>
+        <div class="soc-kpi-cell">
+          <span class="soc-kpi-k">Total Payout Bounty</span>
+          <strong class="soc-kpi-v mono" style="color:var(--div-accent);">${fmtRp(totalPayout)}</strong>
+        </div>
       </div>
 
       ${
@@ -92,29 +142,34 @@ export function renderBugBountyWorkbench(ctx) {
           ? `
         <form class="soc-subcard" data-add-soc-program-form style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
           <div>
-            <label class="field-label" style="color:var(--soc-muted);">Platform</label>
+            <label class="field-label">Platform</label>
             <select name="platform" class="select soc-input">
               <option value="YesWeHack">YesWeHack</option>
               <option value="HackerOne">HackerOne</option>
               <option value="Bugcrowd">Bugcrowd</option>
-              <option value="Audit UMKM (CyberByte ID)">Audit UMKM (CyberByte ID)</option>
+              <option value="Program Sendiri">Program Sendiri / VDP</option>
             </select>
           </div>
           <div>
-            <label class="field-label" style="color:var(--soc-muted);">Nama Program / Klien Berizin</label>
-            <input name="name" class="input soc-input" required placeholder="Mis. YesWeHack — Acme Fintech Web" />
+            <label class="field-label">Nama Program Berizin</label>
+            <input name="name" class="input soc-input" required placeholder="Mis. YesWeHack Acme Fintech" />
           </div>
           <div>
-            <label class="field-label" style="color:var(--soc-muted);">In-Scope Domains (pisah koma / baris)</label>
+            <label class="field-label">In-Scope (pisah koma / baris)</label>
             <textarea name="inScope" class="textarea soc-input mono" style="min-height:54px;" placeholder="*.target.com, api.target.com" required></textarea>
           </div>
           <div>
-            <label class="field-label" style="color:var(--soc-muted);">Out-of-Scope Domains (selalu diblokir)</label>
+            <label class="field-label">Out-of-Scope (selalu diblokir)</label>
             <textarea name="outOfScope" class="textarea soc-input mono" style="min-height:54px;" placeholder="blog.target.com, status.target.com"></textarea>
           </div>
-          <div>
-            <label class="field-label" style="color:var(--soc-muted);">Rentang Bounty / Tarif Audit</label>
-            <input name="bountyRange" class="input soc-input" placeholder="€100 – €3.000 / Paket Hardening Rp1,5jt" />
+          <div style="display:flex;gap:8px;align-items:center;">
+            <div style="flex:1;">
+              <label class="field-label">Rate Limit (detik/host)</label>
+              <input name="rateLimitSec" type="number" min="5" value="15" class="input soc-input mono" />
+            </div>
+            <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;margin-top:18px;color:var(--div-ink);">
+              <input type="checkbox" name="noAutomation" /> Tolak Otomasi (noAutomation)
+            </label>
           </div>
           <div style="display:flex;align-items:flex-end;justify-content:flex-end;">
             <button type="submit" class="btn btn-primary btn-sm">Simpan Program &amp; Aktifkan Scope Guard</button>
@@ -124,253 +179,383 @@ export function renderBugBountyWorkbench(ctx) {
           : ''
       }
 
-      <!-- 2-Column Top Grid: Scope Guard + Passive Posture Inspector -->
-      <div class="soc-wb-grid">
-        <div class="soc-subcard">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
-            <span class="soc-kicker">1. Program &amp; Scope Guard</span>
-            <select class="select soc-input" style="width:auto;max-width:290px;height:34px;padding:4px 28px 4px 10px;font-size:11.5px;line-height:1.3;" data-select-soc-program aria-label="Pilih program Bug Bounty">
-              ${programs.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeProg?.id ? 'selected' : ''}>${escapeHtml(p.platform)} — ${escapeHtml(p.name)}</option>`).join('')}
-            </select>
-          </div>
+      <!-- Analyst Sub-Navigation -->
+      <div class="soc-subtabs" role="tablist" aria-label="Ruang kerja Cyber SOC">
+        <button type="button" class="soc-subtab ${subTab === 'inspector' ? 'active' : ''}" data-soc-subtab="inspector">1. Inspektor Pasif, Scope &amp; Audit Log</button>
+        <button type="button" class="soc-subtab ${subTab === 'findings' ? 'active' : ''}" data-soc-subtab="findings">2. Temuan (${findings.length}), Laporan &amp; Konten</button>
+        <button type="button" class="soc-subtab ${subTab === 'wstg' ? 'active' : ''}" data-soc-subtab="wstg">3. Aset (${assets.length}), Recon &amp; WSTG (${wstgPct}%)</button>
+        <button type="button" class="soc-subtab ${subTab === 'labs' ? 'active' : ''}" data-soc-subtab="labs">4. Lab &amp; CTF Log (${labLogs.length})</button>
+      </div>
 
-          ${
-            activeProg
-              ? `
-            <div style="font-size:11.5px;color:var(--soc-muted);margin-bottom:8px;">
-              <strong style="color:var(--soc-ink);">${escapeHtml(activeProg.bountyRange)}</strong> • ${escapeHtml(activeProg.safeHarbor)}
+      ${
+        subTab === 'inspector'
+          ? `
+        <div class="soc-wb-grid">
+          <div class="soc-subcard">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;">
+              <span class="soc-kicker">Scope Guard Server-Side (Wajib Aktif)</span>
+              <button type="button" class="btn btn-soc btn-sm" data-toggle-add-permission>${ctx.socShowAddPermission ? 'Tutup' : `+ Izin Tertulis (${(ws.authorizedPermissions || []).length})`}</button>
             </div>
-            <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">
-              <div>
-                <div style="font-size:10.5px;font-weight:700;color:#28C78E;margin-bottom:3px;">IN-SCOPE (DIIZINKAN):</div>
-                <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                  ${(activeProg.inScope || []).map((d) => `<span class="soc-scope-pill in mono">${escapeHtml(d)}</span>`).join('') || '<span style="font-size:11px;color:var(--soc-muted);">Belum diatur</span>'}
-                </div>
-              </div>
-              <div>
-                <div style="font-size:10.5px;font-weight:700;color:#FF8E77;margin-bottom:3px;">OUT-OF-SCOPE (DIBLOKIR OTOMATIS):</div>
-                <div style="display:flex;flex-wrap:wrap;gap:5px;">
-                  ${(activeProg.outOfScope || []).map((d) => `<span class="soc-scope-pill out mono">${escapeHtml(d)}</span>`).join('') || '<span style="font-size:11px;color:var(--soc-muted);">Tidak ada</span>'}
-                </div>
-              </div>
-            </div>
-          `
-              : ''
-          }
-
-          <form data-soc-inspect-form style="display:flex;flex-direction:column;gap:8px;">
-            <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input type="text" name="domain" class="input soc-input mono" style="flex:1;min-width:200px;" placeholder="Masukkan host In-Scope atau domain berizin tertulis..." value="" required />
-              <button type="submit" class="btn btn-primary btn-sm" ${ctx.socInspecting ? 'disabled' : ''}>
-                ${icon('bolt')} ${ctx.socInspecting ? 'Menginspeksi Pasif...' : 'Audit Pasif (1 Request)'}
-              </button>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:#34D399;">
-              <span><strong>Scope Guard WAJIB AKTIF (Server-Side):</strong> Hanya host In-Scope program aktif atau tercatat di Izin Tertulis Pemilik yang diizinkan.</span>
-              <button type="button" class="btn btn-soc btn-sm" data-toggle-add-permission>${ctx.socShowAddPermission ? 'Tutup Izin Tertulis' : `+ Izin Tertulis (${(ws.authorizedPermissions || []).length})`}</button>
-            </div>
-          </form>
-
-          ${
-            ctx.socShowAddPermission
-              ? `
-            <form data-add-soc-permission-form style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.16);display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input name="domain" class="input soc-input mono" placeholder="Domain berizin (mis. lab.example.com)" required />
-              <input name="ownerName" class="input soc-input" placeholder="Nama pemilik / organisasi pemberi izin" required />
-              <input name="grantedDate" type="date" class="input soc-input mono" required />
-              <input name="evidenceRef" class="input soc-input" placeholder="Bukti izin (nomor surat / tiket / email)" required />
-              <div style="grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="font-size:11px;color:var(--soc-muted);">Izin tertulis tercatat di workspace &amp; diverifikasi di server sebelum request keluar.</span>
-                <button type="submit" class="btn btn-sage btn-sm">Simpan Izin Tertulis</button>
-              </div>
-            </form>
             ${
-              (ws.authorizedPermissions || []).length
+              activeProg
                 ? `
-              <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">
-                ${(ws.authorizedPermissions || [])
-                  .map(
-                    (p) => `
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;padding:4px 8px;border-radius:6px;background:rgba(40,199,142,0.08);">
-                    <span class="mono" style="color:#6EE7B7;">${escapeHtml(p.domain)} (${escapeHtml(p.ownerName)} • ${escapeHtml(p.grantedDate)} • ${escapeHtml(p.evidenceRef)})</span>
-                    <button type="button" class="btn btn-ghost btn-sm" data-delete-soc-permission="${escapeHtml(p.id)}" title="Hapus izin">×</button>
-                  </div>
-                `
-                  )
-                  .join('')}
+              <div style="font-size:11.5px;color:var(--div-muted);margin-bottom:8px;">
+                <strong style="color:var(--div-ink);">${escapeHtml(activeProg.name)}</strong> • Rate limit <span class="mono">${activeProg.rateLimitSec || 15}s</span> ${activeProg.noAutomation ? '• <strong style="color:#E05252;">noAutomation AKTIF</strong>' : ''}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;">
+                <span class="mono" style="font-size:10px;color:#2EC48E;font-weight:700;">IN:</span>
+                ${(activeProg.inScope || []).map((d) => `<span class="soc-scope-pill in mono">${escapeHtml(d)}</span>`).join('')}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">
+                <span class="mono" style="font-size:10px;color:#E05252;font-weight:700;">OUT:</span>
+                ${(activeProg.outOfScope || []).map((d) => `<span class="soc-scope-pill out mono">${escapeHtml(d)}</span>`).join('') || '<span style="font-size:11px;color:var(--div-muted);">Kosong</span>'}
               </div>
             `
                 : ''
             }
-          `
-              : ''
-          }
-        </div>
 
-        <!-- Panel 2: Interactive CVSS v3.1 Severity Calculator -->
-        <div class="soc-subcard">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-            <div>
-              <span class="soc-kicker">2. Kalkulator CVSS v3.1 (YesWeHack Standard)</span>
-              <div class="mono" style="font-size:10.5px;color:var(--soc-muted);margin-top:2px;">${escapeHtml(cvss.vector)}</div>
-            </div>
-            <div style="text-align:right;">
-              <span class="mono" style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:900;background:${sevTone}22;color:${sevTone};border:1px solid ${sevTone}88;">
-                ${cvss.score.toFixed(1)} • ${cvss.severity}
-              </span>
-            </div>
+            <form data-soc-inspect-form style="display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input type="text" name="domain" class="input soc-input mono" style="flex:1;min-width:200px;" placeholder="Host In-Scope atau domain berizin tertulis..." value="" required />
+                <button type="submit" class="btn btn-primary btn-sm" ${ctx.socInspecting ? 'disabled' : ''}>
+                  ${icon('bolt')} ${ctx.socInspecting ? 'Memeriksa...' : 'Audit Pasif (1 GET)'}
+                </button>
+              </div>
+              <div style="font-size:11px;color:var(--div-muted);">Anti-SSRF memblokir IP privat/loopback/metadata dan memvalidasi ulang redirect. Respons 403/429/WAF berstatus "tidak dapat dinilai".</div>
+            </form>
+
+            ${
+              ctx.socShowAddPermission
+                ? `
+              <form data-add-soc-permission-form style="margin-top:10px;padding-top:10px;border-top:1px solid var(--div-border);display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <input name="domain" class="input soc-input mono" placeholder="Domain berizin (mis. lab.example.com)" required />
+                <input name="ownerName" class="input soc-input" placeholder="Nama pemilik / organisasi" required />
+                <input name="grantedDate" type="date" class="input soc-input mono" required />
+                <input name="evidenceRef" class="input soc-input" placeholder="Nomor surat / tiket / email izin" required />
+                <div style="grid-column:1 / -1;display:flex;justify-content:flex-end;">
+                  <button type="submit" class="btn btn-primary btn-sm">Simpan Izin Tertulis</button>
+                </div>
+              </form>
+              ${(ws.authorizedPermissions || [])
+                .map(
+                  (p) => `
+                <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;padding:4px 8px;margin-top:4px;background:var(--bg-inset);border:1px solid var(--div-border);">
+                  <span class="mono">${escapeHtml(p.domain)} (${escapeHtml(p.ownerName)} • ${escapeHtml(p.grantedDate)} • ${escapeHtml(p.evidenceRef)})</span>
+                  <button type="button" class="btn btn-ghost btn-sm" data-delete-soc-permission="${escapeHtml(p.id)}">×</button>
+                </div>
+              `
+                )
+                .join('')}
+            `
+                : ''
+            }
           </div>
 
-          <div class="cvss-grid">
-            ${CVSS_GROUPS.map(
-              (g) => `
-              <div class="cvss-row">
-                <span class="cvss-lbl">${g.label}</span>
-                <div class="cvss-btns">
-                  ${g.opts
+          <!-- CVSS v3.1 FIRST Standard -->
+          <div class="soc-subcard">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+              <div>
+                <span class="soc-kicker">Kalkulator CVSS v3.1 (FIRST.org)</span>
+                <div class="mono" style="font-size:10.5px;color:var(--div-muted);margin-top:2px;">${escapeHtml(cvss.vector)}</div>
+              </div>
+              <span class="mono" style="padding:4px 10px;border-radius:4px;font-size:13px;font-weight:700;border:1px solid ${sevTone};color:${sevTone};">
+                ${cvss.score.toFixed(1)} ${cvss.severity}
+              </span>
+            </div>
+            <div class="cvss-grid">
+              ${CVSS_GROUPS.map(
+                (g) => `
+                <div class="cvss-row">
+                  <span class="cvss-lbl">${g.label}</span>
+                  <div class="cvss-btns">
+                    ${g.opts
+                      .map(
+                        ([val, lbl]) => `
+                      <button type="button" class="cvss-btn ${cvss.metrics[g.key] === val ? 'active' : ''}" data-cvss-key="${g.key}" data-cvss-val="${val}" title="${lbl}">
+                        ${val}:${lbl.slice(0, 4)}
+                      </button>
+                    `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              ).join('')}
+            </div>
+            <div style="margin-top:8px;display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(`${cvss.vector} (${cvss.score.toFixed(1)} ${cvss.severity})`)}">${icon('copy')} Salin Vector</button>
+            </div>
+          </div>
+        </div>
+
+        ${
+          r
+            ? `
+          <div class="soc-subcard">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <div>
+                <span class="mono" style="font-size:14px;font-weight:700;color:var(--div-accent);">${escapeHtml(r.hostname)}</span>
+                <span class="pill-tag mono">HTTP ${r.httpStatus}</span>
+                ${r.assessable === false ? `<span class="soc-scope-pill out mono">TIDAK DAPAT DINILAI</span>` : `<span class="pill-tag sage mono">Skor ${escapeHtml(r.grade)} (${r.score}/100)</span>`}
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>${ctx.socExportingPdf ? 'Mencetak...' : 'Unduh PDF'}</button>
+                ${r.yesWeHackMarkdown ? `<button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.yesWeHackMarkdown)}">Salin Markdown</button>` : ''}
+              </div>
+            </div>
+            ${
+              r.assessable === false
+                ? `<div style="font-size:12px;color:#F2C166;">${escapeHtml(r.assessmentReason || 'Respons 403/429/WAF/Challenge tidak dapat dinilai.')}</div>`
+                : `
+              <div class="soc-wb-grid">
+                <div style="display:flex;flex-direction:column;gap:4px;font-size:11.5px;">
+                  ${(r.checks || []).map((c) => `<div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--bg-inset);"><span>${escapeHtml(c.label)}</span><span class="mono" style="color:${c.present ? '#2EC48E' : '#E05252'};">${c.present ? 'AKTIF' : 'KOSONG'}</span></div>`).join('')}
+                </div>
+                <pre class="mono" style="margin:0;padding:10px;background:var(--bg-inset);color:var(--div-accent);font-size:11px;white-space:pre-wrap;border:1px solid var(--div-border);">${escapeHtml(r.nginxSnippet || '')}</pre>
+              </div>
+            `
+            }
+          </div>
+        `
+            : ''
+        }
+
+        <!-- Live Append-Only Server Audit Log -->
+        <div class="soc-subcard">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="soc-kicker">Log Audit Request Server (Append-Only JSONL)</span>
+            <button type="button" class="btn btn-ghost btn-sm" data-refresh-soc-audit-log>Muat Ulang Log</button>
+          </div>
+          ${
+            auditEntries.length
+              ? `
+            <div style="overflow-x:auto;">
+              <table class="soc-dense-table mono">
+                <thead><tr><th>Waktu</th><th>Keputusan</th><th>Host / Input</th><th>Status</th><th>Alasan</th></tr></thead>
+                <tbody>
+                  ${auditEntries
                     .map(
-                      ([val, lbl]) => `
-                    <button type="button" class="cvss-btn ${cvss.metrics[g.key] === val ? 'active' : ''}" data-cvss-key="${g.key}" data-cvss-val="${val}" title="${lbl}">
-                      ${val}:${lbl.slice(0, 4)}
-                    </button>
+                      (e) => `
+                    <tr>
+                      <td>${new Date(e.ts).toLocaleTimeString('id-ID')}</td>
+                      <td style="color:${e.decision === 'ALLOWED' ? '#2EC48E' : '#E05252'};font-weight:700;">${escapeHtml(e.decision)}</td>
+                      <td>${escapeHtml(e.hostname || e.rawInput || '-')}</td>
+                      <td>${escapeHtml(e.httpStatus ?? e.assessmentStatus ?? '-')}</td>
+                      <td style="font-family:var(--font-body);color:var(--div-muted);">${escapeHtml(String(e.reason || '').slice(0, 96))}</td>
+                    </tr>
                   `
                     )
                     .join('')}
-                </div>
-              </div>
-            `
-            ).join('')}
-          </div>
+                </tbody>
+              </table>
+            </div>
+          `
+              : `<div style="font-size:12px;color:var(--div-muted);">Belum ada request inspeksi tercatat di data/soc-audit-log.jsonl.</div>`
+          }
+        </div>
+      `
+          : subTab === 'findings'
+          ? `
+        <div class="soc-wb-grid">
+          <!-- Add Finding Form -->
+          <form class="soc-subcard" data-add-soc-finding-form style="display:flex;flex-direction:column;gap:8px;">
+            <span class="soc-kicker">Catat Temuan Baru (CVSS Otomatis dari Kalkulator: ${cvss.score.toFixed(1)} ${cvss.severity})</span>
+            <input name="title" class="input soc-input" required placeholder="Judul temuan (mis. IDOR pada endpoint profil akun uji)" />
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input name="targetHost" class="input soc-input mono" placeholder="Host target (mis. api.example.com)" />
+              <select name="status" class="select soc-input">
+                ${FINDING_STATUSES.map((st) => `<option value="${st}">Status: ${st}</option>`).join('')}
+              </select>
+            </div>
+            <textarea name="impact" class="textarea soc-input" style="min-height:58px;" placeholder="Dampak keamanan terverifikasi..." required></textarea>
+            <textarea name="reproductionSteps" class="textarea soc-input mono" style="min-height:60px;" placeholder="Langkah reproduksi aman (1. ... 2. ...)"></textarea>
+            <textarea name="evidenceNotes" class="textarea soc-input" style="min-height:44px;" placeholder="Catatan lokasi bukti lokal (folder tangkapan layar / HAR lokal)"></textarea>
+            <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:center;">
+              <input name="hoursSpent" type="number" step="0.5" min="0" class="input soc-input mono" placeholder="Jam riset (mis. 2.5)" />
+              <input name="payoutIdr" type="number" min="0" class="input soc-input mono" placeholder="Payout Rp (jika dibayar)" />
+              <label style="font-size:11px;display:flex;align-items:center;gap:5px;color:var(--div-muted);">
+                <input type="checkbox" name="disclosureAllowed" /> Izin Disclosure Publik
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-sm">Simpan Temuan ke Notebook</button>
+          </form>
 
-          <div style="margin-top:8px;display:flex;justify-content:flex-end;gap:6px;">
-            <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(`${cvss.vector} (${cvss.score.toFixed(1)} ${cvss.severity})`)}">${icon('copy')} Salin Vector CVSS</button>
+          <!-- Findings Pipeline & Sanitized Content Bridge -->
+          <div class="soc-subcard" style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="soc-kicker">Daftar Temuan (${progFindings.length} di program ini • ${findings.length} total)</span>
+              <span class="mono" style="font-size:11px;color:var(--div-muted);">Jadikan Konten otomatis menyamarkan target</span>
+            </div>
+            ${
+              findings.length
+                ? findings
+                    .map(
+                      (f) => `
+                  <div class="soc-finding-card">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+                      <div>
+                        <div style="font-weight:700;font-size:13px;color:var(--div-ink);">${escapeHtml(f.title)}</div>
+                        <div class="mono" style="font-size:11px;color:var(--div-muted);margin-top:2px;">
+                          ${escapeHtml(f.targetHost || 'target-belum-diisi')} • CVSS ${f.cvss?.score ?? '-'} (${escapeHtml(f.cvss?.severity || '-')}) • ${f.hoursSpent || 0} jam ${f.payoutIdr ? `• ${fmtRp(f.payoutIdr)}` : ''}
+                        </div>
+                      </div>
+                      <select class="select soc-input mono" style="width:auto;height:28px;font-size:11px;color:${statusColor(f.status)};" data-change-finding-status="${escapeHtml(f.id)}" aria-label="Status temuan">
+                        ${FINDING_STATUSES.map((st) => `<option value="${st}" ${f.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                      </select>
+                    </div>
+                    <div style="font-size:12px;color:var(--div-muted);margin:6px 0;">${escapeHtml(f.impact)}</div>
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                      <button type="button" class="btn btn-soc btn-sm" data-copy-finding-report="${escapeHtml(f.id)}" data-platform="YesWeHack">Salin YesWeHack</button>
+                      <button type="button" class="btn btn-soc btn-sm" data-copy-finding-report="${escapeHtml(f.id)}" data-platform="HackerOne">HackerOne</button>
+                      <button type="button" class="btn btn-soc btn-sm" data-copy-finding-report="${escapeHtml(f.id)}" data-platform="Bugcrowd">Bugcrowd</button>
+                      <button type="button" class="btn btn-soc btn-sm" data-copy-finding-report="${escapeHtml(f.id)}" data-platform="Program Sendiri">Program Sendiri</button>
+                      <button type="button" class="btn btn-primary btn-sm" data-finding-to-content="${escapeHtml(f.id)}" title="Buat draf Sosmed tersanitasi (masuk antrean Butuh Lu, tidak pernah auto-publish)">Jadikan Konten</button>
+                      <button type="button" class="btn btn-ghost btn-sm" data-delete-finding="${escapeHtml(f.id)}" title="Hapus temuan">Hapus</button>
+                    </div>
+                    ${
+                      (f.timeline || []).length
+                        ? `<div class="mono" style="font-size:10px;color:var(--div-muted);margin-top:6px;">Timeline terakhir: ${escapeHtml(f.timeline[0].event)} (${new Date(f.timeline[0].ts).toLocaleDateString('id-ID')})</div>`
+                        : ''
+                    }
+                  </div>
+                `
+                    )
+                    .join('')
+                : `<div class="empty-state">Belum ada temuan tercatat. Tambahkan temuan pertama di form sebelah kiri.</div>`
+            }
           </div>
         </div>
-      </div>
-
-      ${
-        r
+      `
+          : subTab === 'wstg'
           ? `
-        <!-- Live Passive Inspection Results Matrix -->
-        <div class="soc-subcard" style="display:flex;flex-direction:column;gap:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <div>
-              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span class="mono" style="font-size:14px;font-weight:800;color:var(--soc-emerald);">${escapeHtml(r.hostname)}</span>
-                <span class="pill-tag soc mono">HTTP ${r.httpStatus}</span>
-                ${r.scopeCheck ? `<span class="soc-scope-pill ${r.scopeCheck.allowed ? 'in' : 'out'} mono">${escapeHtml(r.scopeCheck.status)}</span>` : ''}
-                ${r.cspAudit ? `<span class="pill-tag soc mono">CSP: ${escapeHtml(r.cspAudit.grade)}</span>` : ''}
-                ${r.dnsHygiene ? `<span class="pill-tag soc mono">DMARC: ${escapeHtml(r.dnsHygiene.dmarcPolicy)}</span>` : ''}
-                ${r.assessable === false ? `<span class="soc-scope-pill out mono">TIDAK DAPAT DINILAI</span>` : ''}
-              </div>
-              <div style="font-size:11.5px;color:var(--soc-muted);margin-top:2px;">
-                ${
-                  r.assessable === false
-                    ? `<strong style="color:#FDE68A;">Tidak dapat dinilai:</strong> ${escapeHtml(r.assessmentReason || 'Respons 403/429/WAF/Challenge')}`
-                    : `Skor Header: <strong>${escapeHtml(r.grade)} (${r.score}/100)</strong> • ${r.missingCount} dari 6 header utama belum aktif • Diinspeksi pasif ${new Date(r.scannedAt).toLocaleTimeString('id-ID')}`
-                }
-              </div>
+        <div class="soc-wb-grid">
+          <div style="display:flex;flex-direction:column;gap:12px;">
+            <!-- Assets Inventory -->
+            <div class="soc-subcard">
+              <span class="soc-kicker">Inventaris Aset Target (${assets.length})</span>
+              <form data-add-soc-asset-form style="display:grid;grid-template-columns:1fr auto 1fr auto;gap:6px;margin:8px 0;">
+                <input name="host" class="input soc-input mono" placeholder="api.example.com" required />
+                <select name="assetType" class="select soc-input" style="width:auto;"><option value="web">web</option><option value="api">api</option><option value="subdomain">sub</option><option value="mobile">mobile</option></select>
+                <input name="techStack" class="input soc-input" placeholder="Stack (Nginx, Node)" />
+                <button type="submit" class="btn btn-primary btn-sm">+ Aset</button>
+              </form>
+              ${
+                assets.length
+                  ? assets
+                      .map(
+                        (a) => `
+                    <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-bottom:1px solid var(--div-border);font-size:12px;">
+                      <div><strong class="mono">${escapeHtml(a.host)}</strong> <span class="pill-tag mono" style="font-size:10px;">${escapeHtml(a.assetType)}</span> <span style="color:var(--div-muted);">${escapeHtml(a.techStack)}</span></div>
+                      <button type="button" class="btn btn-ghost btn-sm" data-delete-soc-asset="${escapeHtml(a.id)}">×</button>
+                    </div>
+                  `
+                      )
+                      .join('')
+                  : `<div style="font-size:12px;color:var(--div-muted);">Belum ada aset dicatat untuk program ini.</div>`
+              }
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>
-                ${icon('check')} ${ctx.socExportingPdf ? 'Mencetak PDF...' : 'Unduh Laporan Audit PDF'}
-              </button>
-              ${r.yesWeHackMarkdown ? `<button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.yesWeHackMarkdown)}">${icon('copy')} Salin Draft Laporan (.md)</button>` : ''}
-            </div>
-          </div>
 
-          <div class="soc-wb-grid">
-            <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
-              <div class="soc-kicker" style="margin-bottom:3px;">HTTP Security Headers</div>
-              ${(r.checks || [])
+            <!-- Recon Notes -->
+            <div class="soc-subcard">
+              <span class="soc-kicker">Catatan Recon (${reconNotes.length})</span>
+              <form data-add-soc-recon-form style="display:flex;flex-direction:column;gap:6px;margin:8px 0;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                  <input name="host" class="input soc-input mono" placeholder="Host terkait" />
+                  <input name="category" class="input soc-input" placeholder="Kategori (Auth, API, CSP)" />
+                </div>
+                <textarea name="body" class="textarea soc-input" style="min-height:54px;" placeholder="Catatan arsitektur, alur auth, endpoint penting..." required></textarea>
+                <button type="submit" class="btn btn-primary btn-sm" style="align-self:flex-end;">Simpan Catatan Recon</button>
+              </form>
+              ${reconNotes
                 .map(
-                  (c) => `
-                <div style="display:flex;justify-content:space-between;gap:8px;padding:5px 8px;border-radius:6px;background:rgba(255,255,255,0.03);">
-                  <span>${escapeHtml(c.label)}</span>
-                  <span class="mono" style="color:${c.present ? '#28C78E' : '#FF8E77'};font-weight:700;">${c.present ? 'AKTIF' : 'KOSONG'}</span>
+                  (n) => `
+                <div style="padding:7px 9px;border:1px solid var(--div-border);background:var(--bg-inset);margin-top:6px;">
+                  <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--div-muted);">
+                    <span class="mono">${escapeHtml(n.host || 'umum')} • ${escapeHtml(n.category)}</span>
+                    <button type="button" class="btn btn-ghost btn-sm" data-delete-soc-recon="${escapeHtml(n.id)}">×</button>
+                  </div>
+                  <div style="font-size:12px;margin-top:3px;">${escapeHtml(n.body)}</div>
                 </div>
               `
                 )
                 .join('')}
             </div>
-
-            <div style="display:flex;flex-direction:column;gap:8px;font-size:11.5px;">
-              <div>
-                <div class="soc-kicker" style="margin-bottom:4px;">Deep Passive Audit (CSP • Cookie • CORS • DNS)</div>
-                <ul class="soc-mini-list">
-                  ${(r.cspAudit?.issues || []).map((x) => `<li><strong>CSP [${escapeHtml(x.level)}]:</strong> ${escapeHtml(x.msg)}</li>`).join('') || '<li>CSP: Tidak terdeteksi direktif berisiko pasif.</li>'}
-                  ${(r.cookieAudit || []).map((c) => `<li><strong>Cookie <span class="mono">${escapeHtml(c.name)}</span>:</strong> ${c.issues.length ? escapeHtml(c.issues.join(', ')) : 'Flag aman (HttpOnly+Secure+SameSite)'}</li>`).join('') || '<li>Cookie: Tidak ada Set-Cookie pada beranda publik.</li>'}
-                  ${r.dnsHygiene ? `<li><strong>DNS Email (${escapeHtml(r.dnsHygiene.apex)}):</strong> SPF ${r.dnsHygiene.spfPresent ? 'Aktif' : 'Kosong'} • DMARC ${escapeHtml(r.dnsHygiene.dmarcPolicy)}</li>` : ''}
-                  ${r.corsAudit?.acao ? `<li><strong>CORS Pasif:</strong> ACAO=${escapeHtml(r.corsAudit.acao)} • ACAC=${escapeHtml(r.corsAudit.acac || 'unset')}</li>` : ''}
-                </ul>
-              </div>
-              <div>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-                  <span class="soc-kicker">Hardening Siap Pasang (Nginx)</span>
-                  <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.nginxSnippet || '')}">${icon('copy')} Salin Nginx</button>
-                </div>
-                <pre class="mono" style="margin:0;padding:8px 10px;border-radius:8px;background:#081017;color:var(--soc-emerald);font-size:10.5px;white-space:pre-wrap;">${escapeHtml(r.nginxSnippet || '')}</pre>
-              </div>
-            </div>
           </div>
 
-          ${
-            (r.triageAdvice || []).length
-              ? `
-            <div style="padding:9px 12px;border-radius:9px;background:rgba(245,158,11,0.10);border:1px solid rgba(245,158,11,0.34);font-size:11.5px;color:#FDE68A;">
-              <strong>Saran Triage Bug Bounty (Anti-Duplicate / Anti-N/A):</strong>
-              <ul style="margin:4px 0 0;padding-left:16px;">
-                ${r.triageAdvice.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}
-              </ul>
+          <!-- OWASP WSTG Per-Target Checklist with Progress Bar -->
+          <div class="soc-subcard">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <span class="soc-kicker">OWASP WSTG Checklist per Target</span>
+              <span class="mono" style="font-size:12px;color:var(--div-accent);font-weight:700;">${wstgPct}% selesai</span>
             </div>
-          `
-              : ''
-          }
+            <div class="wstg-progress-track"><div class="wstg-progress-fill" style="width:${wstgPct}%;"></div></div>
+            <div style="display:flex;flex-direction:column;gap:5px;margin-top:10px;">
+              ${wstgList
+                .map((c) => {
+                  const col = c.status === 'pass' ? '#2EC48E' : c.status === 'finding' ? '#E05252' : '#96AAB9';
+                  const lbl = c.status === 'pass' ? 'PASS' : c.status === 'finding' ? 'TEMUAN' : 'TODO';
+                  return `
+                  <button type="button" class="soc-check-row" data-wstg-toggle="${escapeHtml(c.id)}">
+                    <div style="text-align:left;">
+                      <div style="font-size:12px;font-weight:700;color:var(--div-ink);"><span class="mono" style="color:var(--div-accent);">${escapeHtml(c.id)}</span> ${escapeHtml(c.title)}</div>
+                      <div style="font-size:11px;color:var(--div-muted);">${escapeHtml(c.note)}</div>
+                    </div>
+                    <span class="mono" style="font-size:10px;font-weight:700;padding:2px 7px;border:1px solid ${col};color:${col};border-radius:3px;">${lbl}</span>
+                  </button>
+                `;
+                })
+                .join('')}
+            </div>
+          </div>
         </div>
       `
-          : ''
-      }
+          : `
+        <!-- Lab & CTF Study Log -->
+        <div class="soc-wb-grid">
+          <form class="soc-subcard" data-add-soc-lab-form style="display:flex;flex-direction:column;gap:8px;">
+            <span class="soc-kicker">Catat Sesi Latihan Lab / CTF</span>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <select name="platform" class="select soc-input">
+                <option value="PortSwigger">PortSwigger Web Security Academy</option>
+                <option value="TryHackMe">TryHackMe</option>
+                <option value="HackTheBox">HackTheBox</option>
+                <option value="Local Lab">Local Lab (OWASP Juice Shop / DVWA)</option>
+              </select>
+              <input name="durationMin" type="number" min="5" value="45" class="input soc-input mono" placeholder="Durasi (menit)" />
+            </div>
+            <input name="roomName" class="input soc-input" required placeholder="Nama lab / room (mis. Access Control Lab 03)" />
+            <input name="technique" class="input soc-input" placeholder="Fokus teknik (mis. IDOR, CORS, JWT, CSRF)" />
+            <textarea name="lessonsLearned" class="textarea soc-input" style="min-height:66px;" placeholder="Pelajaran utama yang bisa diterapkan pada audit nyata..."></textarea>
+            <button type="submit" class="btn btn-primary btn-sm">Simpan Log Lab</button>
+          </form>
 
-      <!-- Bottom Grid: OWASP Defensive Checklist + YesWeHack Report Customizer -->
-      <div class="soc-wb-grid">
-        <div class="soc-subcard">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="soc-kicker">3. OWASP Defensive Audit Checklist</span>
-            <span class="mono" style="font-size:11px;color:var(--soc-emerald);">${passCount} Pass • ${findCount} Temuan</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            ${checklist
-              .map((c) => {
-                const badgeCol = c.status === 'pass' ? '#28C78E' : c.status === 'finding' ? '#F97316' : '#94A3B8';
-                const badgeTxt = c.status === 'pass' ? 'PASS' : c.status === 'finding' ? 'TEMUAN' : 'TODO';
-                const nextStatus = c.status === 'todo' ? 'pass' : c.status === 'pass' ? 'finding' : 'todo';
-                return `
-                <button type="button" class="soc-check-row" data-soc-checklist-id="${escapeHtml(c.id)}" data-soc-checklist-next="${nextStatus}">
-                  <div style="text-align:left;">
-                    <div style="font-size:12px;font-weight:700;color:var(--soc-ink);">${escapeHtml(c.title)}</div>
-                    <div style="font-size:11px;color:var(--soc-muted);">${escapeHtml(c.note)}</div>
+          <div class="soc-subcard">
+            <span class="soc-kicker">Riwayat Lab &amp; CTF (${labLogs.length} sesi)</span>
+            ${
+              labLogs.length
+                ? labLogs
+                    .map(
+                      (l) => `
+                  <div style="padding:8px 10px;border:1px solid var(--div-border);background:var(--bg-inset);margin-top:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                      <div>
+                        <strong style="font-size:12.5px;">${escapeHtml(l.roomName)}</strong>
+                        <span class="pill-tag mono" style="font-size:10px;margin-left:6px;">${escapeHtml(l.platform)} • ${l.durationMin} mnt</span>
+                      </div>
+                      <button type="button" class="btn btn-ghost btn-sm" data-delete-soc-lab="${escapeHtml(l.id)}">×</button>
+                    </div>
+                    <div class="mono" style="font-size:11px;color:var(--div-accent);margin-top:3px;">${escapeHtml(l.technique)} • ${escapeHtml(l.date)}</div>
+                    <div style="font-size:12px;color:var(--div-muted);margin-top:4px;">${escapeHtml(l.lessonsLearned)}</div>
                   </div>
-                  <span class="mono" style="font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;border:1px solid ${badgeCol}66;color:${badgeCol};flex-shrink:0;">${badgeTxt}</span>
-                </button>
-              `;
-              })
-              .join('')}
+                `
+                    )
+                    .join('')
+                : `<div class="empty-state" style="margin-top:8px;">Belum ada sesi lab/CTF dicatat. Mulai catat latihan PortSwigger, HTB, atau THM di kiri.</div>`
+            }
           </div>
         </div>
-
-        <div class="soc-subcard" style="display:flex;flex-direction:column;gap:8px;">
-          <span class="soc-kicker">4. YesWeHack / Klien Disclosure Report Builder (PDF &amp; Markdown)</span>
-          <input type="text" id="soc-rpt-title" class="input soc-input" placeholder="Judul Temuan (mis. Missing HSTS &amp; Weak CSP pada Subdomain Publik)" value="${escapeHtml(ctx.socReportDraft?.title || '')}" />
-          <textarea id="soc-rpt-impact" class="textarea soc-input" style="min-height:62px;" placeholder="Ringkasan Dampak Keamanan &amp; Bisnis (yang terverifikasi secara sah pada akun uji)...">${escapeHtml(ctx.socReportDraft?.impact || '')}</textarea>
-          <textarea id="soc-rpt-steps" class="textarea soc-input mono" style="min-height:66px;" placeholder="Langkah Verifikasi Aman / Observasi (1. Buka URL berizin... 2. Amati respons header/konfigurasi...)">${escapeHtml(ctx.socReportDraft?.steps || '')}</textarea>
-          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
-            <button type="button" class="btn btn-soc btn-sm" data-copy-soc-report-md>${icon('copy')} Salin Markdown YesWeHack</button>
-            <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>
-              ${icon('check')} ${ctx.socExportingPdf ? 'Mencetak PDF...' : 'Ekspor PDF Laporan Resmi'}
-            </button>
-          </div>
-        </div>
-      </div>
+      `
+      }
     </section>
   `;
 }

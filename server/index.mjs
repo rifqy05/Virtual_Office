@@ -32,6 +32,21 @@ import {
   readSocAuditLog,
   generateSecurityAuditPdf
 } from './bugBountyToolkit.mjs';
+import {
+  loadNotebookWorkspace,
+  addSocAsset,
+  deleteSocAsset,
+  upsertSocFinding,
+  deleteSocFinding,
+  addReconNote,
+  deleteReconNote,
+  addLabLog,
+  deleteLabLog,
+  toggleWstgItem,
+  getSocNotebookMetrics,
+  buildPlatformReportMarkdown,
+  buildSanitizedSosmedDraftFromFinding
+} from './socNotebook.mjs';
 import { runRealDomainCleanupMigration } from './migrations/cleanupRealDomains.mjs';
 
 // One-shot startup migration: purge any legacy leaked real domains (e.g. webdev.dana.id) from sample/audit stores
@@ -186,7 +201,8 @@ wss.on('connection', (ws) => {
         handoffs: jobQueue.listHandoffs(20),
         knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
         officeLayout: loadOfficeLayout(),
-        bugBountyWorkspace: loadBugBountyWorkspace(),
+        bugBountyWorkspace: loadNotebookWorkspace(),
+        socAuditLog: readSocAuditLog(25),
         crm: getCrmSummary(),
         telemetry: getSystemTelemetry()
       }
@@ -213,7 +229,8 @@ app.get('/api/bootstrap', (_req, res) => {
     handoffs: jobQueue.listHandoffs(20),
     knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
     officeLayout: loadOfficeLayout(),
-    bugBountyWorkspace: loadBugBountyWorkspace(),
+    bugBountyWorkspace: loadNotebookWorkspace(),
+    socAuditLog: readSocAuditLog(25),
     crm: getCrmSummary(),
     telemetry: getSystemTelemetry()
   });
@@ -814,9 +831,140 @@ app.get('/api/export/pack/:id', async (req, res) => {
   }
 });
 
-// === AUTHORIZED BUG BOUNTY (YESWEHACK) & PASSIVE CYBER SOC WORKBENCH ===
+// === AUTHORIZED BUG BOUNTY (YESWEHACK) & LAB NOTEBOOK WORKBENCH (Fase 0.5 + Fase 5) ===
 app.get('/api/soc/workspace', (_req, res) => {
-  res.json({ ok: true, workspace: loadBugBountyWorkspace() });
+  const workspace = loadNotebookWorkspace();
+  res.json({ ok: true, workspace, metrics: getSocNotebookMetrics(workspace), auditLog: readSocAuditLog(25) });
+});
+
+app.post('/api/soc/assets', (req, res) => {
+  try {
+    const out = addSocAsset(req.body || {});
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/soc/assets/:id', (req, res) => {
+  try {
+    const out = deleteSocAsset(req.params.id);
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/findings', (req, res) => {
+  try {
+    const out = upsertSocFinding(req.body || {});
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/soc/findings/:id', (req, res) => {
+  try {
+    const ws = loadNotebookWorkspace();
+    const existing = (ws.findings || []).find((f) => f.id === req.params.id);
+    if (!existing) return res.status(404).json({ ok: false, error: 'Temuan tidak ditemukan.' });
+    const out = upsertSocFinding({ ...existing, ...(req.body || {}), id: req.params.id });
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/soc/findings/:id', (req, res) => {
+  try {
+    const out = deleteSocFinding(req.params.id);
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/findings/:id/report', (req, res) => {
+  const ws = loadNotebookWorkspace();
+  const finding = (ws.findings || []).find((f) => f.id === req.params.id);
+  if (!finding) return res.status(404).json({ ok: false, error: 'Temuan tidak ditemukan.' });
+  const program = (ws.programs || []).find((p) => p.id === finding.programId) || null;
+  const platform = String(req.body?.platform || program?.platform || 'YesWeHack');
+  const markdown = buildPlatformReportMarkdown(finding, program, platform);
+  res.json({ ok: true, platform, markdown });
+});
+
+app.post('/api/soc/findings/:id/to-content', (req, res) => {
+  const ws = loadNotebookWorkspace();
+  const finding = (ws.findings || []).find((f) => f.id === req.params.id);
+  if (!finding) return res.status(404).json({ ok: false, error: 'Temuan tidak ditemukan.' });
+  const program = (ws.programs || []).find((p) => p.id === finding.programId) || null;
+  const draft = buildSanitizedSosmedDraftFromFinding(finding, program);
+  const saved = store.upsertItem(draft);
+  store.addActivity({
+    source: 'soc',
+    employeeId: 'fajar',
+    title: `Draft konten Sosmed dibuat dari temuan SOC (${draft.sanitized ? 'Tersanitasi' : 'Public Disclosed'})`,
+    detail: `${saved.title} -> masuk antrean Butuh Lu (tidak pernah auto-publish).`
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item: saved, sanitized: draft.sanitized, disclosureMode: draft.disclosureMode });
+});
+
+app.post('/api/soc/recon-notes', (req, res) => {
+  try {
+    const out = addReconNote(req.body || {});
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/soc/recon-notes/:id', (req, res) => {
+  try {
+    const out = deleteReconNote(req.params.id);
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/lab-logs', (req, res) => {
+  try {
+    const out = addLabLog(req.body || {});
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/soc/lab-logs/:id', (req, res) => {
+  try {
+    const out = deleteLabLog(req.params.id);
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/soc/wstg/toggle', (req, res) => {
+  try {
+    const out = toggleWstgItem(req.body?.programId, req.body?.wstgId, req.body?.status);
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 app.post('/api/soc/programs', (req, res) => {

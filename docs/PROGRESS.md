@@ -31,8 +31,12 @@
   - Stop-Slop Copy Linter (`server/copyLinter.mjs` + `POST /api/sosmed/lint`): menolak em dash, pola "bukan X, tapi Y", pembukaan basa-basi, pola daftar 3 poin kaku, penutup kutipan motivasi, hook generik tanpa detail konkret, dan slide >35 kata.
   - Kritikus Desain Otomatis (`server/designCritic.mjs`): mengaudit overflow DOM nyata via `playwright-core`, ukuran font minimum ponsel (judul >=72px, isi >=36px, kode >=28px), kontras WCAG AA, batas maskot, dan menjalankan 1 pass auto-reflow jika ada temuan yang bisa diperbaiki.
   - Bukti: 3 sampel seri (`socmed-aicraft-01`, `socmed-cyberbyte-01`, `socmed-mitos-01`) dirender & lulus **100/100** (0 overflow, Kiro 2/7) + diverifikasi visual PNG dan screenshot Tab Sosmed.
-- [ ] **Fase 5: Cyber SOC (Bug Bounty & Lab Notebook penuh)** — Sedang dikerjakan.
-- [ ] **Fase 6: Cuan & Bisnis (Buku Kas Jujur, Atribusi UTM, Lead Berbasis Izin)** — Menunggu Fase 5.
+- [x] **Fase 5: Cyber SOC (`server/socNotebook.mjs`, `public/js/cyberSoc.js`, `tests/soc-notebook.test.mjs`)** — Selesai & 33/33 unit test hijau.
+  - Migrasi bersih `data/bugbounty-workspace.json` tanpa menghapus data lama: entitas Program, Aset target, Temuan (8 status `draf -> dibayar` + timeline + CVSS v3.1 + bukti lokal + jam riset & payout), Catatan Recon, Log Lab/CTF, serta Checklist OWASP WSTG 10-item per target dengan progress bar.
+  - Template laporan Markdown khusus 4 platform (`YesWeHack`, `HackerOne`, `Bugcrowd`, `Program Sendiri`) + ekspor PDF resmi.
+  - Tombol **"Jadikan Konten"** membangun draf Sosmed tersanitasi yang otomatis menyamarkan nama target, program, domain, URL, IP, dan email kecuali temuan berstatus `diterima`/`dibayar` **dan** `disclosureAllowed === true`; selalu masuk antrean `butuh-lu` (tidak pernah auto-publish) dan lulus Stop-Slop Copy Linter.
+  - Seluruh guardrail Fase 0.5 tetap wajib aktif di server + ditampilkan lewat penampil Live Audit Log (`data/soc-audit-log.jsonl`) pada UI analis padat data.
+- [ ] **Fase 6: Cuan & Bisnis (Buku Kas Jujur, Atribusi UTM, Lead Berbasis Izin)** — Sedang dikerjakan.
 - [ ] **Fase 7: Integrasi, `npm run verify`, Dokumentasi & Laporan Akhir** — Menunggu Fase 6.
 
 ## Keputusan Aktif

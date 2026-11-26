@@ -39,7 +39,9 @@ const ctx = {
   renderingOpuscarId: null,
   scanResult: null,
   scanningHeaders: false,
-  bugBountyWorkspace: { programs: [], checklist: [], reports: [] },
+  bugBountyWorkspace: { programs: [], assets: [], findings: [], reconNotes: [], labLogs: [], targetChecklists: {}, checklist: [], reports: [] },
+  socAuditLog: [],
+  socSubTab: 'inspector',
   socSelectedProgramId: null,
   socShowAddProgram: false,
   socShowAddPermission: false,
@@ -1119,6 +1121,101 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.dataset.socSubtab) {
+    ctx.socSubTab = target.dataset.socSubtab;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.hasAttribute('data-refresh-soc-audit-log')) {
+    try {
+      const res = await api('/api/soc/audit-log?limit=25');
+      ctx.socAuditLog = res.entries || [];
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.wstgToggle) {
+    try {
+      const programId = ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id;
+      const res = await api('/api/soc/wstg/toggle', {
+        method: 'POST',
+        body: JSON.stringify({ programId, wstgId: target.dataset.wstgToggle })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.copyFindingReport) {
+    try {
+      const res = await api(`/api/soc/findings/${encodeURIComponent(target.dataset.copyFindingReport)}/report`, {
+        method: 'POST',
+        body: JSON.stringify({ platform: target.dataset.platform || 'YesWeHack' })
+      });
+      await navigator.clipboard.writeText(res.markdown || '');
+      showToast(`Template laporan ${res.platform} disalin ke clipboard!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.findingToContent) {
+    try {
+      const res = await api(`/api/soc/findings/${encodeURIComponent(target.dataset.findingToContent)}/to-content`, {
+        method: 'POST',
+        body: '{}'
+      });
+      showToast(`Draft Sosmed tersimpan di antrean Butuh Lu (${res.sanitized ? 'Target Disamarkan' : 'Public Disclosed'})`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.deleteFinding) {
+    try {
+      const res = await api(`/api/soc/findings/${encodeURIComponent(target.dataset.deleteFinding)}`, { method: 'DELETE' });
+      ctx.bugBountyWorkspace = res.workspace;
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  if (target.dataset.deleteSocAsset) {
+    try {
+      const res = await api(`/api/soc/assets/${encodeURIComponent(target.dataset.deleteSocAsset)}`, { method: 'DELETE' });
+      ctx.bugBountyWorkspace = res.workspace;
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  if (target.dataset.deleteSocRecon) {
+    try {
+      const res = await api(`/api/soc/recon-notes/${encodeURIComponent(target.dataset.deleteSocRecon)}`, { method: 'DELETE' });
+      ctx.bugBountyWorkspace = res.workspace;
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  if (target.dataset.deleteSocLab) {
+    try {
+      const res = await api(`/api/soc/lab-logs/${encodeURIComponent(target.dataset.deleteSocLab)}`, { method: 'DELETE' });
+      ctx.bugBountyWorkspace = res.workspace;
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
   if (target.hasAttribute('data-toggle-add-program')) {
     ctx.socShowAddProgram = !ctx.socShowAddProgram;
     renderCurrentView();
@@ -1584,6 +1681,22 @@ document.addEventListener('change', async (ev) => {
     return;
   }
 
+  const findingStatusSel = ev.target.closest('[data-change-finding-status]');
+  if (findingStatusSel) {
+    try {
+      const res = await api(`/api/soc/findings/${encodeURIComponent(findingStatusSel.dataset.changeFindingStatus)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: findingStatusSel.value })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      showToast(`Status temuan diperbarui ke "${findingStatusSel.value}"`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const crmStageSel = ev.target.closest('[data-crm-stage]');
   if (crmStageSel) {
     try {
@@ -1722,6 +1835,101 @@ document.addEventListener('submit', async (ev) => {
     return;
   }
 
+  const addFindingForm = ev.target.closest('[data-add-soc-finding-form]');
+  if (addFindingForm) {
+    ev.preventDefault();
+    const fd = new FormData(addFindingForm);
+    try {
+      const cvss = computeCvss31Local(ctx.socCvss);
+      const res = await api('/api/soc/findings', {
+        method: 'POST',
+        body: JSON.stringify({
+          programId: ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id,
+          title: fd.get('title'),
+          targetHost: fd.get('targetHost'),
+          status: fd.get('status'),
+          impact: fd.get('impact'),
+          reproductionSteps: fd.get('reproductionSteps'),
+          evidenceNotes: fd.get('evidenceNotes'),
+          hoursSpent: Number(fd.get('hoursSpent') || 0),
+          payoutIdr: Number(fd.get('payoutIdr') || 0),
+          disclosureAllowed: fd.get('disclosureAllowed') === 'on',
+          cvss
+        })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      addFindingForm.reset();
+      showToast('Temuan disimpan ke Bug Bounty Notebook!', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const addAssetForm = ev.target.closest('[data-add-soc-asset-form]');
+  if (addAssetForm) {
+    ev.preventDefault();
+    const fd = new FormData(addAssetForm);
+    try {
+      const res = await api('/api/soc/assets', {
+        method: 'POST',
+        body: JSON.stringify({
+          programId: ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id,
+          host: fd.get('host'),
+          assetType: fd.get('assetType'),
+          techStack: fd.get('techStack')
+        })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      addAssetForm.reset();
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const addReconForm = ev.target.closest('[data-add-soc-recon-form]');
+  if (addReconForm) {
+    ev.preventDefault();
+    const fd = new FormData(addReconForm);
+    try {
+      const res = await api('/api/soc/recon-notes', {
+        method: 'POST',
+        body: JSON.stringify({
+          programId: ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id,
+          host: fd.get('host'),
+          category: fd.get('category'),
+          body: fd.get('body')
+        })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      addReconForm.reset();
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
+  const addLabForm = ev.target.closest('[data-add-soc-lab-form]');
+  if (addLabForm) {
+    ev.preventDefault();
+    const fd = new FormData(addLabForm);
+    try {
+      const res = await api('/api/soc/lab-logs', {
+        method: 'POST',
+        body: JSON.stringify({
+          platform: fd.get('platform'),
+          durationMin: Number(fd.get('durationMin') || 45),
+          roomName: fd.get('roomName'),
+          technique: fd.get('technique'),
+          lessonsLearned: fd.get('lessonsLearned')
+        })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      addLabForm.reset();
+      showToast('Sesi lab tersimpan!', 'success');
+      renderCurrentView();
+    } catch (err) { showToast(err.message, 'error'); }
+    return;
+  }
+
   const addProgForm = ev.target.closest('[data-add-soc-program-form]');
   if (addProgForm) {
     ev.preventDefault();
@@ -1734,7 +1942,9 @@ document.addEventListener('submit', async (ev) => {
           name: fd.get('name'),
           inScope: fd.get('inScope'),
           outOfScope: fd.get('outOfScope'),
-          bountyRange: fd.get('bountyRange')
+          bountyRange: fd.get('bountyRange'),
+          rateLimitSec: Number(fd.get('rateLimitSec') || 15),
+          noAutomation: fd.get('noAutomation') === 'on'
         })
       });
       ctx.bugBountyWorkspace = res.workspace;
@@ -1922,6 +2132,7 @@ function connectWebSocket() {
         handoffs: msg.payload.handoffs || ctx.handoffs,
         knowledgeCount: msg.payload.knowledgeCount ?? ctx.knowledgeCount,
         bugBountyWorkspace: msg.payload.bugBountyWorkspace || ctx.bugBountyWorkspace,
+        socAuditLog: msg.payload.socAuditLog || ctx.socAuditLog,
         socSelectedProgramId: ctx.socSelectedProgramId || msg.payload.bugBountyWorkspace?.programs?.[0]?.id || null,
         crm: msg.payload.crm || ctx.crm,
         telemetry: msg.payload.telemetry,
@@ -2052,6 +2263,7 @@ api('/api/bootstrap')
       handoffs: data.handoffs || ctx.handoffs,
       knowledgeCount: data.knowledgeCount ?? ctx.knowledgeCount,
       bugBountyWorkspace: data.bugBountyWorkspace || ctx.bugBountyWorkspace,
+      socAuditLog: data.socAuditLog || ctx.socAuditLog,
       socSelectedProgramId: ctx.socSelectedProgramId || data.bugBountyWorkspace?.programs?.[0]?.id || null,
       crm: data.crm || ctx.crm,
       telemetry: data.telemetry,

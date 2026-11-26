@@ -667,6 +667,19 @@ class HQStore {
     return item;
   }
 
+  upsertItem(item) {
+    if (!item?.id) throw new Error('Item ID wajib ada.');
+    const idx = this.state.items.findIndex((i) => i.id === item.id);
+    if (idx >= 0) {
+      this.state.items[idx] = { ...this.state.items[idx], ...item, updatedAt: new Date().toISOString() };
+      this._save();
+      return this.state.items[idx];
+    }
+    this.state.items.unshift(item);
+    this._save();
+    return item;
+  }
+
   addActivity(entry) {
     const record = {
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
