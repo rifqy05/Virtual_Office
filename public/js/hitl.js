@@ -1,5 +1,6 @@
 import { icon } from './icons.js';
 import { escapeHtml } from './office.js';
+import { ARCHETYPE_OPTIONS, renderHookVariationsSection, renderSosmedPreviewAndCopy } from './sosmedStudio.js';
 
 export const HITL_BUCKETS = [
   { id: 'butuh-lu', label: 'Butuh Lu' },
@@ -925,7 +926,7 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
               (activeItem.script?.slides || []).length
                 ? `
               <div>
-                <label class="field-label" style="margin-bottom:6px;">Edit Langsung Teks Slide 01 – 0${activeItem.script.slides.length} (Carousel 1080×1350)</label>
+                <label class="field-label" style="margin-bottom:6px;">Edit Langsung Slide 01 sampai 0${activeItem.script.slides.length} (Arketipe, Teks, Data Khusus &amp; Gambar)</label>
                 <div class="inline-slides-grid">
                   ${activeItem.script.slides
                     .map(
@@ -933,10 +934,33 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
                     <div class="inline-slide-box">
                       <div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">
                         <span class="mono" style="font-size:10.5px;font-weight:800;color:var(--accent-terracotta);">0${idx + 1}</span>
-                        <input name="slide_tag_${idx}" class="input" style="height:26px;font-size:11px;padding:2px 7px;" value="${escapeHtml(sl.tag || '')}" placeholder="Tag slide" />
+                        <input name="slide_tag_${idx}" class="input" style="height:26px;font-size:11px;padding:2px 7px;flex:1;" value="${escapeHtml(sl.tag || '')}" placeholder="Tag rubrik" />
+                        <select name="slide_arch_${idx}" class="select" style="height:26px;font-size:10.5px;padding:0 6px;width:auto;">
+                          <option value="">Auto</option>
+                          ${ARCHETYPE_OPTIONS.map((a) => `<option value="${a.id}" ${sl.archetype === a.id ? 'selected' : ''}>${a.label}</option>`).join('')}
+                        </select>
                       </div>
                       <input name="slide_head_${idx}" class="input" style="height:30px;font-size:12px;font-weight:700;margin-bottom:5px;" value="${escapeHtml(sl.headline || '')}" placeholder="Headline slide" />
-                      <textarea name="slide_body_${idx}" class="textarea" style="min-height:54px;font-size:11.5px;">${escapeHtml(sl.body || '')}</textarea>
+                      <textarea name="slide_body_${idx}" class="textarea" style="min-height:52px;font-size:11.5px;margin-bottom:5px;">${escapeHtml(sl.body || '')}</textarea>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
+                        <input name="slide_stat_${idx}" class="input mono" style="height:26px;font-size:10.5px;padding:2px 6px;" value="${escapeHtml(sl.statValue || '')}" placeholder="Angka Stat (mis. 90%)" />
+                        <input name="slide_stat_label_${idx}" class="input" style="height:26px;font-size:10.5px;padding:2px 6px;" value="${escapeHtml(sl.statLabel || '')}" placeholder="Label Stat / Sumber" />
+                      </div>
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:6px;">
+                        <input name="slide_before_${idx}" class="input" style="height:26px;font-size:10.5px;padding:2px 6px;" value="${escapeHtml(sl.beforeText || '')}" placeholder="Sebelum / Mitos (opsional)" />
+                        <input name="slide_after_${idx}" class="input" style="height:26px;font-size:10.5px;padding:2px 6px;" value="${escapeHtml(sl.afterText || '')}" placeholder="Sesudah / Fakta (opsional)" />
+                      </div>
+                      <div class="slide-media-edit-row">
+                        ${
+                          sl.imageUrl
+                            ? `<img src="${sl.imageUrl}" alt="Media Slide 0${idx + 1}" class="slide-media-mini" /><button type="button" class="btn btn-ghost btn-sm" data-delete-slide-media="${activeItem.id}" data-slide-index="${idx}">Hapus Gambar</button>`
+                            : `<span class="mono" style="font-size:10px;color:var(--ink-muted);">Belum ada gambar</span>`
+                        }
+                        <label class="btn btn-secondary btn-sm" style="cursor:pointer;margin-left:auto;">
+                          + Gambar Slide
+                          <input type="file" accept="image/png,image/jpeg,image/webp" data-upload-slide-media="${activeItem.id}" data-slide-index="${idx}" style="display:none;" />
+                        </label>
+                      </div>
                     </div>
                   `
                     )
@@ -947,20 +971,26 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
                 : ''
             }
 
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div style="display:grid;grid-template-columns:repeat(3, 1fr);gap:10px;">
               <div>
                 <label class="field-label">Caption IG / TikTok / Reels</label>
                 <textarea name="captionIg" class="textarea" style="min-height:78px;font-size:12px;">${escapeHtml(activeItem.captions?.igTiktok || '')}</textarea>
               </div>
               <div>
-                <label class="field-label">Versi Thread X</label>
+                <label class="field-label">Versi Thread X / Threads</label>
                 <textarea name="captionX" class="textarea" style="min-height:78px;font-size:12px;">${escapeHtml(activeItem.captions?.xThread || '')}</textarea>
+              </div>
+              <div>
+                <label class="field-label">Versi LinkedIn</label>
+                <textarea name="captionLinkedin" class="textarea" style="min-height:78px;font-size:12px;">${escapeHtml(activeItem.captions?.linkedin || '')}</textarea>
               </div>
             </div>
           </form>
         `
             : ''
         }
+
+        ${category === 'sosmed' ? renderHookVariationsSection(activeItem) : ''}
 
         ${category === 'animasi' ? domainBlocksHtml : ''}
 
@@ -969,7 +999,7 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
             ? `
           <div class="script-grid">
             <div class="script-block">
-              <div class="script-block-label">Hook Pembuka (0–3 Detik)</div>
+              <div class="script-block-label">Hook Pembuka (0-3 Detik)</div>
               <p>${escapeHtml(activeItem.script.hook)}</p>
             </div>
             <div class="script-block">
@@ -985,7 +1015,15 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
             : ''
         }
 
-        ${category === 'animasi' ? carouselSectionHtml : (category === 'sosmed' || slides.length ? `${carouselSectionHtml}${domainBlocksHtml}` : `${domainBlocksHtml}${carouselSectionHtml}`)}
+        ${
+          category === 'sosmed'
+            ? `${renderSosmedPreviewAndCopy(activeItem, ctx)}${domainBlocksHtml}`
+            : category === 'animasi'
+            ? carouselSectionHtml
+            : slides.length
+            ? `${carouselSectionHtml}${domainBlocksHtml}`
+            : `${domainBlocksHtml}${carouselSectionHtml}`
+        }
 
         <!-- Kolom Minta Revisi -> Auto-Save ke Memori / Aturan Divisi -->
         <section class="revision-section">

@@ -1098,3 +1098,304 @@ body {
   color: var(--div-muted);
   margin-top: 2px;
 }
+
+/* ==========================================================================
+   Sosmed Content Studio v2: Composer, Repurpose Grid, Hook A/B/C, IG & Thread Previews
+   ========================================================================== */
+.sosmed-studio-panel {
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  border: 1.5px solid var(--div-ink);
+  border-radius: 4px;
+  background: var(--div-surface);
+}
+.ss-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ss-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--div-accent);
+}
+.ss-compose-form,
+.ss-repurpose-box,
+.ss-research-form {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--div-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ss-form-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr));
+  gap: 10px;
+}
+.ss-form-grid-2 {
+  display: grid;
+  grid-template-columns: minmax(240px, 1.2fr) minmax(240px, 1fr);
+  gap: 12px;
+}
+@media (max-width: 960px) {
+  .ss-form-grid,
+  .ss-form-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+.ss-repurpose-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.ss-repurpose-card {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--div-border);
+  border-radius: 4px;
+  background: var(--div-bg);
+  align-items: stretch;
+}
+.ss-rep-thumb {
+  width: 58px;
+  height: 92px;
+  object-fit: cover;
+  border: 1px solid var(--div-border);
+  border-radius: 3px;
+  flex-shrink: 0;
+  background: var(--div-subtle);
+}
+.ss-rep-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--div-muted);
+}
+.ss-rep-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+.ss-rep-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--div-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Hook A/B/C Variation Cards */
+.hook-ab-section {
+  padding: 12px 14px;
+  border: 1px solid var(--div-border);
+  border-left: 4px solid var(--div-accent);
+  border-radius: 4px;
+  background: var(--div-bg);
+}
+.hook-ab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.hook-ab-card {
+  padding: 10px 12px;
+  border: 1px solid var(--div-border);
+  border-radius: 4px;
+  background: var(--div-surface);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.hook-ab-card.active {
+  border-color: var(--div-accent);
+  border-width: 1.5px;
+}
+
+/* Interactive Swipe IG 4:5 Phone Mockup & 1:1 Profile Crop Preview */
+.ig-swipe-stage {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
+}
+.ig-phone-mock {
+  width: 100%;
+  max-width: 340px;
+  border: 1.5px solid var(--div-ink);
+  border-radius: 10px;
+  background: var(--div-bg);
+  overflow: hidden;
+}
+.ig-phone-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--div-border);
+}
+.ig-phone-viewport {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  background: #141210;
+}
+.ig-phone-viewport img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ig-nav-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(20, 18, 16, 0.78);
+  color: #FFFDF9;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.ig-nav-arrow.left { left: 8px; }
+.ig-nav-arrow.right { right: 8px; }
+.ig-dots-row {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 0 4px;
+}
+.ig-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--div-border);
+  cursor: pointer;
+  padding: 0;
+}
+.ig-dot.active {
+  background: var(--div-accent);
+  width: 18px;
+  border-radius: 4px;
+}
+.ig-caption-snippet {
+  padding: 6px 12px 12px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--div-ink);
+}
+
+.ig-grid-check-wrap {
+  padding: 12px;
+  border: 1px solid var(--div-border);
+  border-radius: 4px;
+  background: var(--div-bg);
+}
+.ig-profile-3col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  max-width: 560px;
+}
+.ig-square-tile {
+  aspect-ratio: 1 / 1;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--div-border);
+  background: var(--div-subtle);
+}
+.ig-square-tile.is-featured {
+  border: 2px solid var(--div-accent);
+}
+.ig-square-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+.ig-square-tile.is-neighbor img {
+  opacity: 0.55;
+}
+.ig-square-tile.is-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  color: var(--div-muted);
+}
+.ig-crop-tag {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  background: var(--div-ink);
+  color: var(--div-bg);
+}
+
+/* Thread X / Threads Card Deck */
+.thread-deck {
+  padding: 12px;
+  border: 1px solid var(--div-border);
+  border-radius: 4px;
+  background: var(--div-bg);
+}
+.thread-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.thread-post-card {
+  padding: 10px 12px;
+  border: 1px solid var(--div-border);
+  border-left: 3px solid var(--div-accent);
+  border-radius: 4px;
+  background: var(--div-surface);
+}
+.thread-post-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  margin-bottom: 5px;
+}
+.thread-post-body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--div-ink);
+  white-space: pre-wrap;
+}
+
+.slide-media-edit-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--div-border);
+}
+.slide-media-mini {
+  width: 44px;
+  height: 30px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid var(--div-border);
+}

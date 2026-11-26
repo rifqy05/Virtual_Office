@@ -5,6 +5,7 @@ import { renderHitlWorkspace } from './hitl.js';
 import { cgiStudio3d } from './cgiStudio3d.js';
 import { renderBugBountyWorkbench, computeCvss31Local } from './cyberSoc.js';
 import { renderCrmWorkspace } from './crmPanel.js';
+import { renderSosmedComposerPanel } from './sosmedStudio.js';
 import { groupQueueByDivision, formatRelativeAgeId, getItemTimestampMs, classifyRamStatus } from './queueHelpers.js';
 
 const ctx = {
@@ -58,6 +59,13 @@ const ctx = {
   uploadingKeyframesId: null,
   inlineEditItemId: null,
   showVideoSafeZone: false,
+  sosmedStudioMode: 'compose',
+  sosmedComposerOpen: true,
+  sosmedPreviewMode: 'grid',
+  sosmedCopyTab: 'ig',
+  sosmedSwipeIdx: 0,
+  sosmedComposing: false,
+  repurposingAnimId: null,
   showcaseMode: false,
   lightbox: { itemId: null, index: 0 }
 };
@@ -300,7 +308,7 @@ function renderAutopilotBar() {
             ${ap.running ? 'Sedang Meriset...' : ap.enabled ? `Otomatis tiap ${ap.intervalMinutes || 60} mnt` : 'Jadwal Nonaktif'}
           </span>
         </div>
-        <div style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(ap.lastSummary || 'Raka meriset pengetahuan umum unik (sains, sejarah, ekologi, budaya — tidak harus cyber), Tiara & Bima mengolah draf, lalu masuk antrean Butuh Lu menunggu persetujuan kamu.')}</div>
+        <div style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(ap.lastSummary || 'Raka meriset pengetahuan umum unik (sains, sejarah, ekologi, budaya : tidak harus cyber), Tiara & Bima mengolah draf, lalu masuk antrean Butuh Lu menunggu persetujuan kamu.')}</div>
       </div>
 
       <div class="autopilot-controls">
@@ -613,11 +621,11 @@ function renderCurrentView() {
     mainEl.innerHTML = renderKantorTab(ctx);
   } else if (ctx.tab === 'sosmed') {
     mainEl.innerHTML =
-      renderAutopilotBar() +
+      renderSosmedComposerPanel(ctx) +
       renderHitlWorkspace(ctx, {
         category: 'sosmed',
         title: 'Sosmed & Kalender Tayang 7 Hari',
-        subtitle: 'Kelola 3 brand (CyberByte ID, AI Craft Studio, Personal Rifqy), render 7 slide PNG 1080×1350 via Chrome headless, tinjau QC Salsa, dan jadwalkan tayang.',
+        subtitle: 'Content Studio 3 brand (CyberByte ID, AI Craft Studio, Personal Rifqy): buat brief baru, repurpose frame video Animasi AI, pilih Hook A/B/C, preview IG/Thread, dan unduh .ZIP.',
         showCalendar: true
       });
   } else if (ctx.tab === 'animasi') {
@@ -727,7 +735,7 @@ function openLightbox(itemId, slideIdx) {
   const safeIdx = ((slideIdx % slides.length) + slides.length) % slides.length;
   ctx.lightbox = { itemId, index: safeIdx };
   const sl = slides[safeIdx];
-  document.getElementById('lightbox-title').textContent = `Slide 0${sl.index} / 0${slides.length} — ${sl.headline}`;
+  document.getElementById('lightbox-title').textContent = `Slide 0${sl.index} / 0${slides.length} : ${sl.headline}`;
   document.getElementById('lightbox-img').src = sl.url;
   const dl = document.getElementById('lightbox-download');
   dl.href = sl.url;
@@ -859,7 +867,7 @@ document.addEventListener('click', async (ev) => {
     officeEngine.setAutonomousMode(next);
     target.className = `btn ${next ? 'btn-primary' : 'btn-sage'} btn-sm`;
     target.innerHTML = `${icon('sparkles')} ${next ? 'SIMULATION: ON' : 'Mode: LIVE BACKEND'}`;
-    showToast(next ? 'Mode SIMULATION aktif (hanya demo visual; job nyata tetap terpisah).' : 'Mode LIVE BACKEND aktif — meja hanya terisi saat job/hook nyata berjalan!');
+    showToast(next ? 'Mode SIMULATION aktif (hanya demo visual; job nyata tetap terpisah).' : 'Mode LIVE BACKEND aktif : meja hanya terisi saat job/hook nyata berjalan!');
     updateTopTelemetry();
     return;
   }
@@ -874,7 +882,7 @@ document.addEventListener('click', async (ev) => {
       });
       showToast(
         res.duplicate
-          ? `Job identik sudah ada di antrean (${res.job.job_id.slice(0, 12)}) — anti-duplikat aktif!`
+          ? `Job identik sudah ada di antrean (${res.job.job_id.slice(0, 12)}) : anti-duplikat aktif!`
           : `Pipeline Penuh dimulai (${res.job.job_id.slice(0, 12)})! Pantau progres live di tabel Observability & Kantor 2.5D.`,
         'success'
       );
@@ -942,7 +950,7 @@ document.addEventListener('click', async (ev) => {
     try {
       const res = await api('/api/autopilot/config', { method: 'POST', body: JSON.stringify({ enabled: next }) });
       ctx.autopilot = res.autopilot;
-      showToast(next ? 'Autopilot terjadwal AKTIF — tim riset & animasi otomatis mengusulkan ide ke Butuh Lu.' : 'Autopilot terjadwal dijeda.');
+      showToast(next ? 'Autopilot terjadwal AKTIF : tim riset & animasi otomatis mengusulkan ide ke Butuh Lu.' : 'Autopilot terjadwal dijeda.');
       renderCurrentView();
     } catch (err) {
       showToast(err.message, 'error');
@@ -1119,7 +1127,7 @@ document.addEventListener('click', async (ev) => {
     ctx.showcaseMode = !ctx.showcaseMode;
     document.body.classList.toggle('showcase-clean', ctx.showcaseMode);
     renderCurrentView();
-    if (ctx.showcaseMode) showToast('Mode Showcase aktif — layar Villa bersih siap direkam untuk konten!', 'success');
+    if (ctx.showcaseMode) showToast('Mode Showcase aktif : layar Villa bersih siap direkam untuk konten!', 'success');
     return;
   }
 
@@ -1389,13 +1397,13 @@ document.addEventListener('click', async (ev) => {
   }
 
   if (target.hasAttribute('data-copy-soc-report-md')) {
-    const title = document.getElementById('soc-rpt-title')?.value?.trim() || `Evaluasi Keamanan — ${ctx.socInspectResult?.hostname || 'Target Berizin'}`;
+    const title = document.getElementById('soc-rpt-title')?.value?.trim() || `Evaluasi Keamanan : ${ctx.socInspectResult?.hostname || 'Target Berizin'}`;
     const impact = document.getElementById('soc-rpt-impact')?.value?.trim() || 'Ringkasan dampak terverifikasi secara sah.';
     const steps = document.getElementById('soc-rpt-steps')?.value?.trim() || '1. Observasi pasif pada URL berizin.';
     ctx.socReportDraft = { title, impact, steps };
     const cvss = computeCvss31Local(ctx.socCvss);
     const baseMd = ctx.socInspectResult?.yesWeHackMarkdown || '';
-    const fullMd = `# ${title}\n\n**CVSS v3.1:** ${cvss.score.toFixed(1)} (${cvss.severity}) — \`${cvss.vector}\`\n\n## Dampak Keamanan\n${impact}\n\n## Langkah Verifikasi Aman\n${steps}\n\n${baseMd}`;
+    const fullMd = `# ${title}\n\n**CVSS v3.1:** ${cvss.score.toFixed(1)} (${cvss.severity}) : \`${cvss.vector}\`\n\n## Dampak Keamanan\n${impact}\n\n## Langkah Verifikasi Aman\n${steps}\n\n${baseMd}`;
     try {
       await navigator.clipboard.writeText(fullMd);
       showToast('Draft Laporan Markdown YesWeHack disalin ke clipboard!', 'success');
@@ -1430,7 +1438,7 @@ document.addEventListener('click', async (ev) => {
           customTitle: title,
           customImpact: impact,
           customSteps: steps,
-          programName: activeProg ? `${activeProg.platform} — ${activeProg.name}` : undefined
+          programName: activeProg ? `${activeProg.platform} : ${activeProg.name}` : undefined
         })
       });
       if (!resp.ok) {
@@ -1592,6 +1600,122 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.dataset.sosmedStudioMode) {
+    ctx.sosmedStudioMode = target.dataset.sosmedStudioMode;
+    ctx.sosmedComposerOpen = true;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-sosmed-composer')) {
+    ctx.sosmedComposerOpen = !(ctx.sosmedComposerOpen !== false);
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.sosmedPreview) {
+    ctx.sosmedPreviewMode = target.dataset.sosmedPreview;
+    ctx.sosmedSwipeIdx = 0;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.sosmedSwipe !== undefined) {
+    ctx.sosmedSwipeIdx = Number(target.dataset.sosmedSwipe || 0);
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.sosmedCopyTab) {
+    ctx.sosmedCopyTab = target.dataset.sosmedCopyTab;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.selectHook) {
+    const id = target.dataset.selectHook;
+    const hookIndex = Number(target.dataset.hookIdx || 0);
+    try {
+      const res = await api(`/api/items/${encodeURIComponent(id)}/select-hook`, {
+        method: 'POST',
+        body: JSON.stringify({ hookIndex })
+      });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`Hook diperbarui ke "${res.chosen?.label || `Opsi ${hookIndex + 1}`}". Klik Render untuk cetak PNG baru.`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.repurposeAnim) {
+    const animId = target.dataset.repurposeAnim;
+    const series = document.getElementById('repurpose-series-select')?.value || 'editorial-magazine';
+    ctx.repurposingAnimId = animId;
+    renderCurrentView();
+    showToast('Mengekstrak frame video asli Animasi AI dan menyusun Carousel + Thread + LinkedIn...');
+    try {
+      const res = await api(`/api/sosmed/repurpose/${encodeURIComponent(animId)}`, {
+        method: 'POST',
+        body: JSON.stringify({ series, format: 'carousel-7' })
+      });
+      ctx.state.items.unshift(res.item);
+      ctx.selectedItemId = res.item.id;
+      ctx.hitlStatusFilter = 'butuh-lu';
+      ctx.sosmedComposerOpen = false;
+      showToast(`Repurpose selesai (${res.item.repurposedFrom?.extractedFrames || 0} frame asli)! Klik Render untuk cetak PNG.`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      ctx.repurposingAnimId = null;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  if (target.dataset.registerUtm) {
+    const id = target.dataset.registerUtm;
+    const found = (ctx.state.items || []).find((i) => i.id === id);
+    if (!found) return;
+    try {
+      const res = await api('/api/ledger/attributions', {
+        method: 'POST',
+        body: JSON.stringify({
+          itemId: found.id,
+          title: found.title,
+          brandId: found.brandId || 'aicraft',
+          category: found.category || 'sosmed'
+        })
+      });
+      ctx.ledger = res.summary;
+      const utmLink = found.utmUrl || res.attribution?.utmUrl || '';
+      if (utmLink) {
+        try { await navigator.clipboard.writeText(utmLink); } catch {}
+      }
+      showToast(`Link UTM tercatat di Tab Cuan dan disalin: ${utmLink.slice(0, 64)}`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.deleteSlideMedia) {
+    const id = target.dataset.deleteSlideMedia;
+    const slideIndex = Number(target.dataset.slideIndex || 0);
+    try {
+      const res = await api(`/api/items/${encodeURIComponent(id)}/slide-media/${slideIndex}`, { method: 'DELETE' });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`Gambar Slide 0${slideIndex + 1} dihapus.`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   if (target.dataset.renderCarousel) {
     const id = target.dataset.renderCarousel;
     const seriesEl = document.getElementById(`sosmed-series-${id}`);
@@ -1607,6 +1731,7 @@ document.addEventListener('click', async (ev) => {
       const res = await api(`/api/items/${id}/render-carousel`, { method: 'POST', body: JSON.stringify(payload) });
       const idx = ctx.state.items.findIndex((i) => i.id === id);
       if (idx >= 0) ctx.state.items[idx] = res.item;
+      if (payload.format === 'text-thread') ctx.sosmedPreviewMode = 'thread';
       showToast(`Selesai! Skor Kritikus Desain: ${res.manifest.designCritique.score}/100`, 'success');
     } catch (err) {
       showToast(`Gagal render carousel: ${err.message}`, 'error');
@@ -1697,6 +1822,32 @@ document.addEventListener('click', async (ev) => {
 });
 
 document.addEventListener('change', async (ev) => {
+  const slideMediaInput = ev.target.closest('[data-upload-slide-media]');
+  if (slideMediaInput && slideMediaInput.files?.length) {
+    const id = slideMediaInput.dataset.uploadSlideMedia;
+    const slideIndex = Number(slideMediaInput.dataset.slideIndex || 0);
+    const file = slideMediaInput.files[0];
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(String(fr.result || ''));
+        fr.onerror = reject;
+        fr.readAsDataURL(file);
+      });
+      const res = await api(`/api/items/${encodeURIComponent(id)}/slide-media/${slideIndex}`, {
+        method: 'POST',
+        body: JSON.stringify({ dataUrl })
+      });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      showToast(`Gambar Slide 0${slideIndex + 1} tersimpan (${res.media.sizeKB} KB). Klik Render untuk lihat hasilnya!`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(`Gagal unggah gambar slide: ${err.message}`, 'error');
+    }
+    return;
+  }
+
   const kfInput = ev.target.closest('[data-upload-keyframes]');
   if (kfInput && kfInput.files?.length) {
     const id = kfInput.dataset.uploadKeyframes;
@@ -1717,7 +1868,7 @@ document.addEventListener('change', async (ev) => {
       });
       ctx.itemKeyframesMap[id] = res.keyframes || [];
       ctx.selectedOpuscarStyle = 'hardcore-info';
-      showToast(`${res.saved.length} Keyframe 3D terunggah! Style otomatis diarahkan ke hardcore-info — tinggal klik Render Film Opuscar!`, 'success');
+      showToast(`${res.saved.length} Keyframe 3D terunggah! Style otomatis diarahkan ke hardcore-info : tinggal klik Render Film Opuscar!`, 'success');
     } catch (err) {
       showToast(`Gagal unggah keyframe: ${err.message}`, 'error');
     } finally {
@@ -1817,6 +1968,62 @@ document.addEventListener('change', async (ev) => {
 });
 
 document.addEventListener('submit', async (ev) => {
+  const sosmedComposeForm = ev.target.closest('[data-sosmed-compose-form]');
+  if (sosmedComposeForm) {
+    ev.preventDefault();
+    const fd = new FormData(sosmedComposeForm);
+    ctx.sosmedComposing = true;
+    renderCurrentView();
+    try {
+      const res = await api('/api/sosmed/compose', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: fd.get('title'),
+          brandId: fd.get('brandId'),
+          series: fd.get('series'),
+          format: fd.get('format'),
+          notes: fd.get('notes'),
+          statValue: fd.get('statValue'),
+          statLabel: fd.get('statLabel'),
+          codeSnippet: fd.get('codeSnippet')
+        })
+      });
+      ctx.state.items.unshift(res.item);
+      ctx.selectedItemId = res.item.id;
+      ctx.hitlStatusFilter = 'butuh-lu';
+      ctx.sosmedComposerOpen = false;
+      showToast(`Draf Sosmed baru dibuat dengan 3 variasi Hook A/B/C!`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      ctx.sosmedComposing = false;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  const bimaResearchForm = ev.target.closest('[data-sosmed-bima-research]');
+  if (bimaResearchForm) {
+    ev.preventDefault();
+    const topic = String(new FormData(bimaResearchForm).get('topic') || '').trim();
+    if (!topic) return;
+    try {
+      await api('/api/workers/dispatch', {
+        method: 'POST',
+        body: JSON.stringify({
+          employeeId: 'bima',
+          taskLabel: `Riset Sosmed: ${topic.slice(0, 26)}`,
+          prompt: `Baca D:\\ai-studio-hq\\divisi-content-growth\\RULES_MEMORY.md. Riset dan susun 1 konsep konten Sosmed (judul, 3 opsi hook konkret tanpa basa-basi atau em dash, 7 slide dengan data/mekanisme nyata, caption IG, Thread X, dan LinkedIn) untuk topik: "${topic}". Simpan hasilnya di D:\\ai-studio-hq\\divisi-content-growth\\drafts\\.`
+        })
+      });
+      bimaResearchForm.reset();
+      showToast('Bima (content-growth) diluncurkan untuk riset topik segar! Pantau progres live di tab Kantor.', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const inlineForm = ev.target.closest('[data-inline-edit-form]');
   if (inlineForm) {
     ev.preventDefault();
@@ -1825,9 +2032,15 @@ document.addEventListener('submit', async (ev) => {
     const fd = new FormData(inlineForm);
     const submitterMode = ev.submitter?.dataset?.editMode || 'save';
     const slides = (item?.script?.slides || []).map((sl, idx) => ({
+      ...sl,
       tag: String(fd.get(`slide_tag_${idx}`) ?? sl.tag ?? ''),
+      archetype: String(fd.get(`slide_arch_${idx}`) || '') || undefined,
       headline: String(fd.get(`slide_head_${idx}`) ?? sl.headline ?? ''),
-      body: String(fd.get(`slide_body_${idx}`) ?? sl.body ?? '')
+      body: String(fd.get(`slide_body_${idx}`) ?? sl.body ?? ''),
+      statValue: String(fd.get(`slide_stat_${idx}`) ?? sl.statValue ?? '').trim() || undefined,
+      statLabel: String(fd.get(`slide_stat_label_${idx}`) ?? sl.statLabel ?? '').trim() || undefined,
+      beforeText: String(fd.get(`slide_before_${idx}`) ?? sl.beforeText ?? '').trim() || undefined,
+      afterText: String(fd.get(`slide_after_${idx}`) ?? sl.afterText ?? '').trim() || undefined
     }));
     const payload = {
       title: String(fd.get('title') || item?.title || ''),
@@ -1839,7 +2052,8 @@ document.addEventListener('submit', async (ev) => {
       },
       captions: {
         igTiktok: String(fd.get('captionIg') || ''),
-        xThread: String(fd.get('captionX') || '')
+        xThread: String(fd.get('captionX') || ''),
+        linkedin: String(fd.get('captionLinkedin') ?? item?.captions?.linkedin ?? '')
       }
     };
     try {
@@ -1851,13 +2065,18 @@ document.addEventListener('submit', async (ev) => {
       if (idx >= 0) ctx.state.items[idx] = res.item;
       ctx.inlineEditItemId = null;
       if (submitterMode === 'save-render') {
+        const series = document.getElementById(`sosmed-series-${id}`)?.value || res.item.sosmedSeries || undefined;
+        const format = document.getElementById(`sosmed-format-${id}`)?.value || res.item.sosmedFormat || 'carousel-7';
         ctx.renderingItemId = id;
         renderCurrentView();
-        showToast('Teks disimpan! Merender ulang 7 slide PNG terbaru via Chrome headless...');
-        const r2 = await api(`/api/items/${encodeURIComponent(id)}/render-carousel`, { method: 'POST', body: '{}' });
+        showToast('Teks & slide disimpan! Merender ulang PNG terbaru + audit Kritikus Desain...');
+        const r2 = await api(`/api/items/${encodeURIComponent(id)}/render-carousel`, {
+          method: 'POST',
+          body: JSON.stringify({ series, format })
+        });
         if (idx >= 0) ctx.state.items[idx] = r2.item;
         ctx.renderingItemId = null;
-        showToast(`7 slide PNG terbaru selesai dirender! Skor QC Salsa: ${r2.manifest.designCritique.score}/100`, 'success');
+        showToast(`Slide PNG terbaru selesai dirender! Skor Kritikus Desain: ${r2.manifest.designCritique.score}/100`, 'success');
       } else {
         showToast('Perubahan naskah, slide & caption tersimpan!', 'success');
       }

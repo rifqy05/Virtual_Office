@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { lintSosmedContent, lintHookSpecificity, tightenSlideCopy } from '../server/copyLinter.mjs';
 import { checkArchetypeDiversity, evaluateSlidesDesign } from '../server/designCritic.mjs';
-import { SERIES_THEMES, assignSlideArchetypes, SLIDE_ARCHETYPES } from '../server/carouselRenderer.mjs';
+import { SERIES_THEMES, assignSlideArchetypes, SLIDE_ARCHETYPES, buildSlideHtml } from '../server/carouselRenderer.mjs';
+import { composeSosmedItem, generateHookOptions, buildMultiPlatformCopy } from '../server/sosmedStudio.mjs';
+import { BRANDS } from '../server/catalog.mjs';
 
 test('Stop-Slop Copy Linter catches em dash, bukan-X-tapi-Y, fluff openings, quote closings, weak hooks, and >35 word slides', () => {
   const bad = lintSosmedContent({
@@ -73,4 +77,67 @@ test('Carousel renderer exposes 8 distinct archetypes, 3 WCAG-AA visual series, 
     });
     assert.equal(evalRes.pass, true, `Series ${theme.id} failed Design Critic: ${JSON.stringify(evalRes.issues)}`);
   }
+});
+
+test('Sosmed Studio v2 generates 3 clean Hook A/B/C angles, multi-platform copy, UTM link, distinct cover structures, and leaks zero internal labels', () => {
+  const composed = composeSosmedItem({
+    title: 'Kenapa 90% Website UMKM Gagal di Header HSTS',
+    notes: 'Banyak situs sudah pasang SSL gratis tapi belum mengaktifkan Strict-Transport-Security.\nPenyerang di Wi-Fi publik masih bisa melakukan SSL strip pada request pertama.\nSatu baris konfigurasi Nginx menutup celah downgrade tersebut.',
+    brandId: 'cyberbyte',
+    series: 'lab-notes-tech',
+    format: 'carousel-7',
+    statValue: '90%',
+    statLabel: 'Situs uji tanpa HSTS aktif'
+  });
+
+  assert.equal(composed.status, 'butuh-lu');
+  assert.equal(composed.hookOptions.length, 3);
+  assert.ok(composed.captions.igTiktok.includes('utm_source=instagram'));
+  assert.ok(composed.captions.linkedin.length > 60);
+  assert.ok(composed.carousel.threadPosts.length >= 5);
+  assert.ok(!composed.title.includes('\u2014'));
+
+  const lint = lintSosmedContent({
+    hook: composed.script.hook,
+    body: composed.script.body,
+    cta: composed.script.cta,
+    slides: composed.script.slides
+  });
+  assert.equal(lint.pass, true, `Composed item must pass Stop-Slop linter: ${JSON.stringify(lint.violations)}`);
+
+  // Verify 3 cover layouts are structurally distinct and zero internal system labels leak into HTML
+  const coverClasses = [];
+  for (const seriesId of ['editorial-magazine', 'lab-notes-tech', 'mitos-fakta']) {
+    const theme = SERIES_THEMES[seriesId];
+    const html = buildSlideHtml({
+      slide: { ...composed.script.slides[0], archetype: 'cover', showMascot: true },
+      index: 0,
+      total: 7,
+      item: composed,
+      brand: BRANDS.cyberbyte,
+      theme,
+      mascotHeroUrl: null,
+      mascotPresenterUrl: null,
+      fontBaseUrl: 'http://127.0.0.1:0',
+      mediaDataUrl: null
+    });
+    assert.ok(!html.includes('EDITORIAL-MAGAZINE'), 'Must not leak EDITORIAL-MAGAZINE');
+    assert.ok(!html.includes('LAB-NOTES-TECH'), 'Must not leak LAB-NOTES-TECH');
+    assert.ok(!html.includes('MITOS-FAKTA'), 'Must not leak MITOS-FAKTA');
+    assert.ok(!html.includes('• COVER'), 'Must not leak internal COVER label');
+    const cls = html.match(/class="arch-cover-[a-z]+"/)?.[0];
+    assert.ok(cls, `Expected distinct cover class for ${seriesId}`);
+    coverClasses.push(cls);
+  }
+  assert.equal(new Set(coverClasses).size, 3, `Expected 3 structurally distinct cover classes, got: ${coverClasses}`);
+
+  // Design critic must catch leaked internal label
+  const leakEval = evaluateSlidesDesign({
+    slidesData: [{ archetype: 'cover', headline: 'Judul', body: 'Isi ringkas 1 detik.' }],
+    seriesTheme: SERIES_THEMES['editorial-magazine'],
+    domAuditResults: [{ index: 1, overflow: false, titlePx: 78, bodyPx: 38, safeZoneOk: true, leakedInternalLabel: true }],
+    mascotSlideIndices: [0]
+  });
+  assert.equal(leakEval.pass, false);
+  assert.ok(leakEval.issues.some((i) => i.code === 'INTERNAL_LABEL_LEAK'));
 });

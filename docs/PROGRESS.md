@@ -48,6 +48,9 @@
   - Satu perintah `npm run verify` aktif di `package.json`: Syntax Check + Unit Tests (`node --test`) + Playwright E2E/A11y + Anti-Cheat `npm run qa:video` (5 preset).
   - 12 screenshot akhir (`6 tab × 1440×900 & 390×844`) tersimpan di `docs/after/` berpasangan dengan `docs/before/`.
   - Dokumentasi lengkap tersedia: `README.md`, `docs/AUDIT.md`, `docs/DESIGN_SYSTEM.md`, `docs/MOTION_ENGINE.md`, `docs/SAFETY.md`, `docs/DECISIONS.md`, `docs/CHANGELOG.md`, `docs/PROGRESS.md`.
+- [x] **Upgrade Divisi Sosmed v2 (`server/sosmedStudio.mjs`, `server/carouselRenderer.mjs`, `public/js/sosmedStudio.js`)**: Selesai & 37/37 unit test + `npm run verify` hijau penuh.
+  - 3 arsitektur cover berbeda struktur (nol ruang kosong di tengah, nol label teknis internal di PNG), dukungan media foto/frame video nyata per slide, grafik proporsi SVG, before/after side-by-side, serta Kritikus Desain memblokir `INTERNAL_LABEL_LEAK`.
+  - Content Studio di Tab Sosmed: form Buat Brief Baru + 3 variasi Hook A/B/C, Repurpose 1-klik dari MP4 Animasi AI (ekstrak 4 frame asli via FFmpeg), riset topik via Bima CLI, editor arketipe & media per slide, preview Grid / Swipe IG 4:5 / Crop 1:1 / Kartu Thread X, copy multi-platform (IG, X, LinkedIn), tombol Link UTM Tab Cuan, dan ekspor `.ZIP` siap kirim ke HP.
 
 ## Keputusan Aktif
 Lihat rincian di `docs/DECISIONS.md` (ADR-001 s.d. ADR-004).

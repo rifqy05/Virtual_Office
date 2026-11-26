@@ -8,6 +8,13 @@ import { store } from './store.mjs';
 import { WorkerManager } from './workerManager.mjs';
 import { renderCarouselForItem, SERIES_THEMES, SOSMED_FORMATS } from './carouselRenderer.mjs';
 import { lintSosmedContent } from './copyLinter.mjs';
+import {
+  composeSosmedItem,
+  repurposeAnimasiToSosmed,
+  saveSlideMediaUpload,
+  buildMultiPlatformCopy,
+  generateHookOptions
+} from './sosmedStudio.mjs';
 import { AutopilotManager, exportAnimationProductionPack } from './autopilot.mjs';
 import { scanPublicSecurityHeaders } from './headerScanner.mjs';
 import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
@@ -499,6 +506,151 @@ app.post('/api/sosmed/lint', (req, res) => {
   res.json({ ok: true, result });
 });
 
+// Sosmed Content Studio: Create fresh brief + 3 Hook A/B/C + multi-platform copy
+app.post('/api/sosmed/compose', (req, res) => {
+  try {
+    const item = composeSosmedItem(req.body || {});
+    const saved = store.upsertItem(item);
+    workers.setEmployeeWorking('bima', {
+      taskLabel: `Menyusun brief: ${saved.title.slice(0, 24)}`,
+      toolName: 'sosmed-studio',
+      source: 'worker',
+      autoIdleMs: 9000
+    });
+    store.addActivity({
+      source: 'sosmed',
+      employeeId: 'bima',
+      title: `Konten Sosmed baru dibuat: ${saved.title.slice(0, 44)}`,
+      detail: `3 variasi Hook A/B/C + IG/X/LinkedIn siap ditinjau di antrean Butuh Lu.`
+    });
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item: saved });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// 1-Click Repurpose from Animasi AI MP4 -> Media-Rich Sosmed Carousel + Thread + LinkedIn
+app.post('/api/sosmed/repurpose/:animId', (req, res) => {
+  const animItem = store.getItem(req.params.animId);
+  if (!animItem) return res.status(404).json({ ok: false, error: 'Item Animasi AI tidak ditemukan.' });
+  try {
+    workers.setEmployeeWorking('bima', {
+      taskLabel: `Repurpose video: ${animItem.title.slice(0, 22)}`,
+      toolName: 'ffmpeg-repurpose',
+      source: 'worker',
+      autoIdleMs: 14000
+    });
+    const created = repurposeAnimasiToSosmed(animItem, {
+      series: req.body?.series || null,
+      format: req.body?.format || 'carousel-7'
+    });
+    const saved = store.upsertItem(created);
+    store.addActivity({
+      source: 'sosmed',
+      employeeId: 'bima',
+      title: `Repurpose Animasi AI -> Sosmed (${created.repurposedFrom?.extractedFrames || 0} frame asli)`,
+      detail: `${saved.title} masuk antrean Butuh Lu siap render & pilih Hook A/B/C.`
+    });
+    setTimeout(() => workers.setEmployeeIdle('bima'), 4000);
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item: saved });
+  } catch (err) {
+    workers.setEmployeeIdle('bima');
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// Apply 1 of 3 Hook A/B/C variations onto an item's Cover, Hook, and Multi-Platform Copy
+app.post('/api/items/:id/select-hook', (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan.' });
+  const options =
+    Array.isArray(item.hookOptions) && item.hookOptions.length
+      ? item.hookOptions
+      : generateHookOptions({ title: item.title, summary: item.summary, brandId: item.brandId });
+  const idx = Math.max(0, Math.min(options.length - 1, Number(req.body?.hookIndex ?? 0)));
+  const chosen = options[idx];
+  const nextScript = {
+    ...(item.script || {}),
+    hook: chosen.hookText,
+    slides: Array.isArray(item.script?.slides)
+      ? item.script.slides.map((sl, i) =>
+          i === 0
+            ? { ...sl, headline: chosen.coverHeadline, body: chosen.hookText }
+            : sl
+        )
+      : []
+  };
+  const copyPack = buildMultiPlatformCopy({
+    itemId: item.id,
+    title: item.title,
+    hook: nextScript.hook,
+    body: nextScript.body || item.summary,
+    cta: nextScript.cta,
+    slides: nextScript.slides,
+    brandId: item.brandId
+  });
+  const updated = store.updateItem(item.id, {
+    hookOptions: options,
+    selectedHookIndex: idx,
+    utmUrl: item.utmUrl || copyPack.utmUrl,
+    script: nextScript,
+    captions: {
+      ...(item.captions || {}),
+      igTiktok: copyPack.igTiktok,
+      xThread: copyPack.xThread,
+      linkedin: copyPack.linkedin
+    },
+    carousel: {
+      ...(item.carousel || {}),
+      threadPosts: copyPack.threadPosts
+    }
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item: updated, chosen });
+});
+
+// Upload per-slide real image/screenshot (PNG/JPG/WEBP) for Sosmed slides
+app.post('/api/items/:id/slide-media/:slideIndex', (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan.' });
+  const slideIndex = Number(req.params.slideIndex);
+  if (!Number.isInteger(slideIndex) || slideIndex < 0 || slideIndex > 12) {
+    return res.status(400).json({ ok: false, error: 'Indeks slide tidak valid.' });
+  }
+  try {
+    const savedMedia = saveSlideMediaUpload(item.id, slideIndex, req.body?.dataUrl);
+    const slides = Array.isArray(item.script?.slides) ? [...item.script.slides] : [];
+    while (slides.length <= slideIndex) {
+      slides.push({ tag: `SLIDE 0${slides.length + 1}`, headline: item.title, body: item.summary || '' });
+    }
+    slides[slideIndex] = { ...slides[slideIndex], imageUrl: savedMedia.url };
+    const updated = store.updateItem(item.id, {
+      script: { ...(item.script || {}), slides }
+    });
+    broadcast({ type: 'state_sync', payload: store.getState() });
+    res.json({ ok: true, item: updated, media: savedMedia });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/items/:id/slide-media/:slideIndex', (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan.' });
+  const slideIndex = Number(req.params.slideIndex);
+  const slides = Array.isArray(item.script?.slides) ? [...item.script.slides] : [];
+  if (slides[slideIndex]) {
+    slides[slideIndex] = { ...slides[slideIndex], imageUrl: null };
+  }
+  const updated = store.updateItem(item.id, {
+    script: { ...(item.script || {}), slides }
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item: updated });
+});
+
 // REAL 1080x1350 PNG Carousel / Mini-Carousel / Single Image / Text Thread Renderer + Automated Design Critic
 app.post('/api/items/:id/render-carousel', async (req, res) => {
   const item = store.getItem(req.params.id);
@@ -742,17 +894,34 @@ app.patch('/api/items/:id/content', (req, res) => {
     if (typeof body.script.body === 'string') patch.script.body = body.script.body.trim();
     if (typeof body.script.cta === 'string') patch.script.cta = body.script.cta.trim();
     if (Array.isArray(body.script.slides)) {
-      patch.script.slides = body.script.slides.map((sl, i) => ({
-        tag: String(sl.tag || item.script?.slides?.[i]?.tag || `POIN 0${i + 1}`).trim(),
-        headline: String(sl.headline || '').trim(),
-        body: String(sl.body || '').trim()
-      }));
+      patch.script.slides = body.script.slides.map((sl, i) => {
+        const prev = item.script?.slides?.[i] || {};
+        const nextSlide = {
+          ...prev,
+          tag: String(sl.tag ?? prev.tag ?? `POIN 0${i + 1}`).trim(),
+          headline: String(sl.headline ?? prev.headline ?? '').trim(),
+          body: String(sl.body ?? prev.body ?? '').trim()
+        };
+        if (sl.archetype !== undefined) nextSlide.archetype = sl.archetype || undefined;
+        if (sl.statValue !== undefined) nextSlide.statValue = String(sl.statValue || '').trim() || undefined;
+        if (sl.statLabel !== undefined) nextSlide.statLabel = String(sl.statLabel || '').trim() || undefined;
+        if (sl.beforeText !== undefined) nextSlide.beforeText = String(sl.beforeText || '').trim() || undefined;
+        if (sl.afterText !== undefined) nextSlide.afterText = String(sl.afterText || '').trim() || undefined;
+        if (sl.codeTitle !== undefined) nextSlide.codeTitle = String(sl.codeTitle || '').trim() || undefined;
+        if (Array.isArray(sl.codeLines)) nextSlide.codeLines = sl.codeLines;
+        if (Array.isArray(sl.flowSteps)) nextSlide.flowSteps = sl.flowSteps;
+        if (Array.isArray(sl.checklistItems)) nextSlide.checklistItems = sl.checklistItems;
+        if (sl.quoteSource !== undefined) nextSlide.quoteSource = String(sl.quoteSource || '').trim() || undefined;
+        if (sl.imageUrl !== undefined) nextSlide.imageUrl = sl.imageUrl || null;
+        return nextSlide;
+      });
     }
   }
   if (body.captions && typeof body.captions === 'object') {
     patch.captions = { ...(item.captions || {}) };
     if (typeof body.captions.igTiktok === 'string') patch.captions.igTiktok = body.captions.igTiktok.trim();
     if (typeof body.captions.xThread === 'string') patch.captions.xThread = body.captions.xThread.trim();
+    if (typeof body.captions.linkedin === 'string') patch.captions.linkedin = body.captions.linkedin.trim();
   }
   const updated = store.updateItem(item.id, patch);
   store.addActivity({

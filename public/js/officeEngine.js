@@ -1,6 +1,6 @@
 // Dual-Theme Living Studio Engine:
-//   Theme 1: 'pixel-villa' — High-Detail 32-Bit Isometric Tropical Pixel Villa + Masjid + Cyber SOC + Pool
-//   Theme 2: 'clay-loft'   — Luxury 2.5D 3D Clay Loft Minimalis
+//   Theme 1: 'pixel-villa' : High-Detail 32-Bit Isometric Tropical Pixel Villa + Masjid + Cyber SOC + Pool
+//   Theme 2: 'clay-loft'   : Luxury 2.5D 3D Clay Loft Minimalis
 // Includes: strict capacity=1 seat locking (0 double-sitting), obstacle-free corridor routing per theme,
 // smooth Pan & Zoom (- 100% +), KantorLokal-style sleek dark status pills & task bubbles,
 // and persistent Modular Prop Edit Mode (drag & drop props saved to data/office-layout.json).
@@ -267,7 +267,7 @@ const WORK_HOLO_MAP = {
 };
 
 const AGENTIC_SCENARIOS = [
-  { from: 'fajar', to: 'tiara', fromLine: 'Tiara! Ada pola CVE baru — cocok buat animasi!', toLine: 'Siap Fajar! Kupasang di storyboard 9:16.', packetLabel: 'CVE Brief', color: '#28C78E' },
+  { from: 'fajar', to: 'tiara', fromLine: 'Tiara! Ada pola CVE baru : cocok buat animasi!', toLine: 'Siap Fajar! Kupasang di storyboard 9:16.', packetLabel: 'CVE Brief', color: '#28C78E' },
   { from: 'raka', to: 'nadia', fromLine: 'Nadia, sumber primer riset baru sudah terverifikasi.', toLine: 'Oke Raka! Aku skor & teruskan ke Tiara.', packetLabel: 'Research KB', color: '#C4552D' },
   { from: 'tiara', to: 'bima', fromLine: 'Bima, render 9:16 lulus QC Salsa (-14 LUFS).', toLine: 'Mantap Tiara! Siap racik caption & jadwal.', packetLabel: 'MP4 Master', color: '#D4683E' },
   { from: 'kirana', to: 'salsa', fromLine: 'Salsa, update Header Checker siap dites QA.', toLine: 'Oke Kirana! Aku cek seluruh edge-case sekarang.', packetLabel: 'MVP Build', color: '#3B6E8C' }
@@ -1551,14 +1551,14 @@ export class OfficeLiveEngine {
       hook_work: a.liveJob ? `LIVE JOB (${a.liveJob.job_id.slice(0, 10)})` : 'Lagi kerja (AGY Live)',
       auto_work: 'Lagi kerja (Duduk di Meja)',
       walking: 'Berjalan di koridor',
-      coffee: 'Ngopi — Espresso Bar',
-      masjid: 'Ibadah — Masjid Al-Studio',
-      swim: 'Berenang — Kolam Villa',
-      nap: 'Tiduran — Kursi Pantai',
-      billiard: 'Main Biliar — Lounge',
+      coffee: 'Ngopi : Espresso Bar',
+      masjid: 'Ibadah : Masjid Al-Studio',
+      swim: 'Berenang : Kolam Villa',
+      nap: 'Tiduran : Kursi Pantai',
+      billiard: 'Main Biliar : Lounge',
       chatting: 'Diskusi / Handoff',
       whiteboard: 'Meeting & Whiteboard',
-      lounge: 'Santai — Lounge & Resort'
+      lounge: 'Santai : Lounge & Resort'
     };
     return {
       activity: a.activity,

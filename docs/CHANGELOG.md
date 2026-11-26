@@ -1,5 +1,11 @@
 # Changelog Overhaul AI Studio HQ (`branch: overhaul`)
 
+## Upgrade Sosmed Content Studio v2 (Visual Media, Repurpose MP4, Hook A/B/C, Preview IG/Thread)
+- Merombak `server/carouselRenderer.mjs` agar 3 seri visual punya **3 arsitektur cover berbeda struktur** (`editorial-magazine` dengan hero media/peta edisi, `lab-notes-tech` dengan trace arsitektur mekanisme gelap, `mitos-fakta` dengan split 50/50 krem-hijau penuh), menghapus seluruh kebocoran label internal (`COVER`, `BIG-STAT`, `EDITORIAL-MAGAZINE`, dll.) dari PNG siap upload, serta menambah dukungan gambar nyata (`imageUrl`), grafik batang proporsi SVG pada `big-stat`, perbandingan 2 kolom side-by-side pada `before-after`, dan panah diagram vektor pada `flow-diagram`.
+- Membangun `server/sosmedStudio.mjs` & endpoint baru (`POST /api/sosmed/compose`, `POST /api/sosmed/repurpose/:animId`, `POST /api/items/:id/select-hook`, `POST/DELETE /api/items/:id/slide-media/:slideIndex`): form **Buat Konten Baru** dengan **3 variasi Hook A/B/C**, **Repurpose 1-Klik dari video Animasi AI** yang mengekstrak 4 frame MP4 asli via `ffmpeg-static`, unggah gambar per slide, paket copy multi-platform (`IG/TikTok`, `Thread X/Threads`, `LinkedIn`), dan tautan UTM langsung ke Tab Cuan.
+- Menambahkan `public/js/sosmedStudio.js`: panel Content Studio di Tab Sosmed, pemilih Hook A/B/C interaktif, preview **Grid / Swipe IG 4:5 / Crop Profil IG 1:1 / Kartu Thread X** dengan penghitung 280 karakter, tombol **Unduh Paket Sosmed (.ZIP)**, serta upgrade editor inline slide (pilih arketipe, data khusus, dan unggah gambar per slide).
+- Membersihkan sisa em dash pada label UI (`officeEngine.js`, `app.js`) dan data lama (`hq-state.json`, `bugbounty-workspace.json`).
+
 ## Fase 7: Integrasi, Verifikasi (`npm run verify`) & Dokumentasi
 - Menambahkan skrip verifikasi terpadu `npm run verify` (`scripts/verify-all.mjs`): syntax check semua berkas JS/ESM, seluruh unit test (`node --test`), E2E + aksesibilitas + alur lintas divisi Playwright (`scripts/e2e-verify.mjs`), serta QA video anti-tipu 5 preset (`npm run qa:video`).
 - Menambahkan `DELETE /api/items/:id` untuk manajemen/pembersihan item yang rapi serta sinkronisasi `document.documentElement.dataset.division` agar latar halaman gelap penuh di divisi Animasi & Cyber SOC.

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { HQ_ROOT, TEMP_ROOT } from './catalog.mjs';
 import { store } from './store.mjs';
+import { composeSosmedItem } from './sosmedStudio.mjs';
 
 // Verified general-knowledge storytelling bank (NON-CYBER: science, ecology, history, engineering, culture)
 // Structured on the proven 5-beat viral 9:16 explainer formula (like the Mina Padi reference video)
@@ -611,29 +612,30 @@ export class AutopilotManager {
 
     const socTpl = SOSMED_AUTO_IDEAS.find((s) => !existingIds.has(s.slug));
     if (socTpl) {
-      const socItem = {
-        id: socTpl.slug,
+      const socItem = composeSosmedItem({
         title: socTpl.title,
-        category: 'sosmed',
-        divisionId: 'divisi-content-growth',
-        ownerId: 'bima',
+        notes: [socTpl.summary, socTpl.script?.body, ...(socTpl.script?.slides || []).map((x) => `${x.headline}: ${x.body}`)].filter(Boolean).join('\n'),
         brandId: socTpl.brandId,
-        platform: socTpl.platform,
-        format: socTpl.format,
-        status: 'butuh-lu',
-        priority: 'P1',
-        fromAutopilot: true,
-        viralScore: socTpl.viralScore,
-        scheduledDate: formatDateOffset(1),
-        scheduledTime: '18:00 WIB',
-        summary: socTpl.summary,
-        script: socTpl.script,
-        captions: socTpl.captions,
-        carousel: { rendered: false, renderedAt: null, slides: [], designCritique: null },
-        revisions: []
-      };
+        format: 'carousel-7',
+        sourceRef: 'Riset Autopilot Bima'
+      });
+      socItem.id = socTpl.slug;
+      socItem.fromAutopilot = true;
+      socItem.viralScore = socTpl.viralScore;
       store.getState().items.unshift(socItem);
       created.push(socItem);
+    } else {
+      // Dynamic fresh Sosmed angle paired with the newly researched topic so Bima never stalls at 2 ideas
+      const dynamicSoc = composeSosmedItem({
+        title: `Bedah Cepat: ${finalTitle}`,
+        notes: [animItem.summary, animItem.script?.body, ...(animItem.animationPack?.scenes || []).map((s) => s.vo)].filter(Boolean).join('\n'),
+        brandId: animItem.brandId || 'aicraft',
+        format: 'carousel-7',
+        sourceRef: `Sinergi Riset Raka & Bima (${animItem.topicArea || 'Pengetahuan'})`
+      });
+      dynamicSoc.fromAutopilot = true;
+      store.getState().items.unshift(dynamicSoc);
+      created.push(dynamicSoc);
     }
 
     store.addActivity({

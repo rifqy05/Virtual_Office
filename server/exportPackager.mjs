@@ -456,31 +456,51 @@ export async function buildReadyPackForItem(item) {
     };
   }
 
-  // B. Sosmed 7-Slide Carousel Pack
+  // B. Sosmed Carousel + Multi-Platform Pack (.ZIP ready to transfer to phone)
   if (item.category === 'sosmed') {
     const slides = item.carousel?.slides || [];
     for (const sl of slides) {
       const p = sl.filePath && fs.existsSync(sl.filePath) ? sl.filePath : urlToPublicPath(sl.url);
       if (p && fs.existsSync(p)) {
-        entries.push({ name: `slide-0${sl.index}.png`, data: fs.readFileSync(p) });
+        entries.push({ name: `slides/slide-0${sl.index}.png`, data: fs.readFileSync(p) });
       }
     }
     entries.push({
-      name: `caption-ig-tiktok.txt`,
+      name: `01-caption-ig-tiktok.txt`,
       data: ig
     });
     entries.push({
-      name: `thread-x.txt`,
+      name: `02-thread-x-threads.txt`,
       data: xThread
     });
+    if (item.captions?.linkedin) {
+      entries.push({
+        name: `03-post-linkedin.txt`,
+        data: item.captions.linkedin
+      });
+    }
+    if (Array.isArray(item.hookOptions) && item.hookOptions.length) {
+      entries.push({
+        name: `04-variasi-hook-abc.txt`,
+        data: item.hookOptions
+          .map((h, i) => `[${h.label || `Opsi ${i + 1}`}]\nCover: ${h.coverHeadline}\nHook: ${h.hookText}\n`)
+          .join('\n---\n')
+      });
+    }
+    if (item.utmUrl) {
+      entries.push({
+        name: `05-link-utm-cuan.txt`,
+        data: `UTM Link Atribusi Tab Cuan:\n${item.utmUrl}\n`
+      });
+    }
     if (item.script?.slides?.length) {
       entries.push({
-        name: `naskah-7-slide.txt`,
-        data: item.script.slides.map((s, idx) => `Slide 0${idx + 1} [${s.tag}]\n${s.headline}\n${s.body}\n`).join('\n---\n')
+        name: `06-naskah-slide.txt`,
+        data: item.script.slides.map((s, idx) => `Slide 0${idx + 1} [${s.tag || 'SLIDE'}]\n${s.headline}\n${s.body}\n`).join('\n---\n')
       });
     }
     return {
-      filename: `${safeId}-carousel-pack.zip`,
+      filename: `${safeId}-sosmed-pack.zip`,
       buffer: buildZipBuffer(entries),
       fileCount: entries.length
     };

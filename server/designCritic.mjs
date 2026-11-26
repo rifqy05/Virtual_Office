@@ -134,6 +134,13 @@ export function evaluateSlidesDesign({
         message: `Slide 0${dom.index} terlalu dekat tepi kanvas (< 56px margin aman).`
       });
     }
+    if (dom.leakedInternalLabel) {
+      issues.push({
+        code: 'INTERNAL_LABEL_LEAK',
+        slideIndex: dom.index,
+        message: `Slide 0${dom.index} mencetak label teknis internal sistem di PNG publik.`
+      });
+    }
   }
 
   const wordCounts = slidesData.map((s) => countWords(`${s.headline || ''} ${s.body || ''}`));
