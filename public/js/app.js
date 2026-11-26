@@ -5,6 +5,7 @@ import { renderHitlWorkspace } from './hitl.js';
 import { cgiStudio3d } from './cgiStudio3d.js';
 import { renderBugBountyWorkbench, computeCvss31Local } from './cyberSoc.js';
 import { renderCrmWorkspace } from './crmPanel.js';
+import { groupQueueByDivision, formatRelativeAgeId, getItemTimestampMs, classifyRamStatus } from './queueHelpers.js';
 
 const ctx = {
   tab: 'ringkasan',
@@ -19,6 +20,8 @@ const ctx = {
   workers: [],
   autopilot: { enabled: true, intervalMinutes: 60, running: false, lastSummary: 'Siap meriset pengetahuan umum & tren sosmed otomatis ke antrean Butuh Lu.' },
   telemetry: { freeGB: 0, totalGB: 0, usedPct: 0, activeWorkers: 0, workingEmployees: 0 },
+  lastHeartbeatMs: Date.now(),
+  wsConnected: false,
   officeMode: 'siang',
   roomFilter: 'all',
   brandFilter: 'all',
@@ -91,17 +94,37 @@ function isUserTyping() {
 function updateTopTelemetry() {
   const t = ctx.telemetry;
   const ramEl = document.getElementById('ram-value');
+  const ramPill = document.getElementById('ram-pill');
   const actEl = document.getElementById('active-count');
   const dotEl = document.getElementById('active-dot');
+  const wsLabel = document.getElementById('ws-label');
+  const wsPill = document.getElementById('ws-pill');
 
   if (ramEl && t.totalGB) {
+    const ramSt = classifyRamStatus(t.freeGB, t.totalGB);
     ramEl.textContent = `${t.freeGB.toFixed(1)} / ${t.totalGB.toFixed(0)} GB`;
+    if (ramPill) {
+      ramPill.classList.toggle('ram-warn', ramSt.level === 'warn');
+      ramPill.classList.toggle('ram-danger', ramSt.level === 'danger');
+      ramPill.title = `RAM bebas: ${t.freeGB.toFixed(1)} GB dari ${t.totalGB.toFixed(0)} GB (${ramSt.freePct}% • ${ramSt.label}). Amber <25%, Merah <12%.`;
+    }
   }
   const workingCount = officeEngine.initialized
     ? officeEngine.getActiveDeskCount()
     : Object.values(ctx.employeeStates).filter((s) => s.status === 'working').length;
   if (actEl) actEl.textContent = `${workingCount}/10 Meja`;
   if (dotEl) dotEl.classList.toggle('busy', workingCount > 0);
+
+  if (wsLabel) {
+    if (ctx.wsConnected) {
+      const ageSec = Math.max(0, Math.floor((Date.now() - (ctx.lastHeartbeatMs || Date.now())) / 1000));
+      wsLabel.textContent = ageSec <= 2 ? 'Live • baru' : `Live • ${ageSec}d lalu`;
+      if (wsPill) wsPill.title = `WebSocket aktif • Heartbeat terakhir ${ageSec} detik lalu`;
+    } else {
+      wsLabel.textContent = 'Terputus';
+      if (wsPill) wsPill.title = 'Koneksi WebSocket sedang menyambung ulang...';
+    }
+  }
 
   if (officeEngine.initialized) {
     const sc = officeEngine.getStatusCounts();
@@ -161,13 +184,14 @@ function updateTopTelemetry() {
     }
   });
 
-  const categories = ['sosmed', 'animasi', 'cuan', 'cyber'];
-  for (const cat of categories) {
+  const catLabels = { sosmed: 'Sosmed', animasi: 'Animasi AI', cuan: 'Cuan & Bisnis', cyber: 'Cyber SOC' };
+  for (const cat of Object.keys(catLabels)) {
     const count = (ctx.state.items || []).filter((i) => i.category === cat && i.status === 'butuh-lu').length;
     const badge = document.getElementById(`badge-${cat}`);
     if (badge) {
       badge.textContent = String(count);
       badge.classList.toggle('zero', count === 0);
+      badge.title = `${count} item berstatus Butuh Lu menunggu keputusanmu di tab ${catLabels[cat]}`;
     }
   }
 }
@@ -382,33 +406,73 @@ function renderObservabilityPanel() {
 function renderRingkasanTab() {
   const items = ctx.state.items || [];
   const butuhLu = items.filter((i) => i.status === 'butuh-lu');
+  const groupedQueue = groupQueueByDivision(butuhLu, ctx.divisions, Date.now());
   const terjadwal = (ctx.state.calendar || []).filter((c) => c.status === 'terjadwal').length;
   const workingNow = officeEngine.initialized ? officeEngine.getActiveDeskCount() : 0;
   const totalRules = Object.values(ctx.memories || {}).reduce((acc, m) => acc + (m.rules?.length || 0), 0);
+  const ramSt = classifyRamStatus(ctx.telemetry.freeGB, ctx.telemetry.totalGB);
 
-  const urgentRows = butuhLu
-    .slice(0, 5)
-    .map((item) => {
-      const emp = ctx.employees.find((e) => e.id === item.ownerId) || ctx.employees[0];
-      const brand = ctx.brands[item.brandId] || ctx.brands.aicraft;
-      return `
-        <button type="button" class="queue-row" data-jump-item="${item.id}" data-jump-cat="${item.category}">
-          <div class="queue-row-top">
-            <span style="font-size:11.5px;font-weight:700;color:${brand.theme.accent};display:inline-flex;align-items:center;gap:5px;">
-              <span class="brand-dot" style="background:${brand.theme.accent};"></span>
-              ${escapeHtml(brand.name)} • ${escapeHtml(item.format)}
-            </span>
-            <span class="pill-tag terracotta">Butuh Lu</span>
+  const groupedQueueHtml = groupedQueue.length
+    ? groupedQueue
+        .map(
+          (grp) => `
+        <div class="action-queue-group">
+          <div class="aq-group-head">
+            <span class="aq-group-title">${escapeHtml(grp.divisionName)}</span>
+            <span class="mono aq-group-count">${grp.items.length} item</span>
           </div>
-          <div class="queue-row-title">${escapeHtml(item.title)}</div>
-          <div class="queue-row-foot">
-            <span>Disiapkan oleh <strong>${escapeHtml(emp.name)}</strong></span>
-            <span class="mono">Buka &amp; Review →</span>
+          <div class="aq-group-list">
+            ${grp.items
+              .map((item) => {
+                const emp = ctx.employees.find((e) => e.id === item.ownerId) || ctx.employees[0];
+                const brand = ctx.brands[item.brandId] || ctx.brands.aicraft;
+                const ageStr = formatRelativeAgeId(getItemTimestampMs(item, Date.now()));
+                const thumbUrl =
+                  item.category === 'animasi'
+                    ? (item.opuscarFilm?.posterUrl || item.carousel?.slides?.[0]?.url || null)
+                    : (item.carousel?.slides?.[0]?.url || item.opuscarFilm?.posterUrl || null);
+                const durationOrMeta = item.opuscarFilm?.durationSec
+                  ? `${item.opuscarFilm.durationSec}d • 9:16`
+                  : item.carousel?.slides?.length
+                  ? `${item.carousel.slides.length} slide PNG`
+                  : item.animationPack?.duration || item.format;
+                const prio = String(item.priority || 'P2').toUpperCase();
+                return `
+                  <article class="action-queue-card">
+                    <div class="aq-card-main">
+                      ${
+                        thumbUrl
+                          ? `<img class="aq-thumb" src="${thumbUrl}" alt="${escapeHtml(item.title)}" />`
+                          : `<div class="aq-thumb aq-thumb-meta mono">${escapeHtml(prio)}</div>`
+                      }
+                      <div class="aq-card-body">
+                        <div class="aq-card-meta">
+                          <span class="aq-prio aq-prio-${prio.toLowerCase()} mono">${escapeHtml(prio)}</span>
+                          <span style="color:${brand.theme.accent};font-weight:700;">${escapeHtml(brand.name)}</span>
+                          <span class="mono">${escapeHtml(durationOrMeta)}</span>
+                          <span class="mono aq-age">${escapeHtml(ageStr)}</span>
+                        </div>
+                        <button type="button" class="aq-title-btn" data-jump-item="${item.id}" data-jump-cat="${item.category}">
+                          ${escapeHtml(item.title)}
+                        </button>
+                        <div class="aq-owner">Oleh <strong>${escapeHtml(emp.name)}</strong> • ${escapeHtml(item.platform)}</div>
+                      </div>
+                    </div>
+                    <div class="aq-actions">
+                      <button type="button" class="btn btn-sage btn-sm" data-quick-approve="${item.id}">Setujui</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-quick-revise="${item.id}" data-jump-cat="${item.category}">Revisi</button>
+                      <button type="button" class="btn btn-ghost btn-sm" data-quick-reject="${item.id}">Tolak</button>
+                    </div>
+                  </article>
+                `;
+              })
+              .join('')}
           </div>
-        </button>
-      `;
-    })
-    .join('');
+        </div>
+      `
+        )
+        .join('')
+    : `<div class="empty-state">Semua antrean Butuh Lu sudah bersih. Tidak ada item yang menunggu keputusanmu.</div>`;
 
   const divRows = ctx.divisions
     .map((div) => {
@@ -430,12 +494,12 @@ function renderRingkasanTab() {
             </div>
           </td>
           <td>
-            <span class="pill-tag ${anyWorking ? 'sage' : ''}">${anyWorking ? 'Aktif di Meja' : 'Botanical Lounge'}</span>
+            <span class="pill-tag ${anyWorking ? 'sage' : ''}">${anyWorking ? 'Aktif di Meja' : 'Santai'}</span>
           </td>
           <td class="mono" style="white-space:nowrap;">${pending} butuh lu</td>
           <td class="mono" style="white-space:nowrap;">${memCount} aturan</td>
           <td style="text-align:right;">
-            <button type="button" class="btn btn-secondary btn-sm" data-goto-tab="${div.tab}">Buka Divisi</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-goto-tab="${div.tab}">Buka</button>
           </td>
         </tr>
       `;
@@ -445,12 +509,12 @@ function renderRingkasanTab() {
   return `
     <div class="section-header">
       <div>
-        <h1 class="page-title">Ringkasan Agency — AI Studio HQ</h1>
-        <p class="page-sub">Kendali 7 Divisi Cuan &amp; 10 Karyawan AI di Drive D:\ai-studio-hq dengan persetujuan Human-in-the-Loop.</p>
+        <h1 class="page-title">Ringkasan Keputusan &amp; Studio</h1>
+        <p class="page-sub">Antrean aksi "Butuh Lu" diurutkan berdasarkan prioritas dan umur agar keputusan cepat beres, didampingi pantauan Kantor Live.</p>
       </div>
       <div class="toolbar-group">
-        <button type="button" class="btn btn-secondary" data-trigger-handoff>${icon('send')} Picu Handoff Lintas Divisi</button>
-        <button type="button" class="btn btn-primary" data-goto-tab="sosmed">${icon('layers')} Review Antrean Butuh Lu (${butuhLu.length})</button>
+        <button type="button" class="btn btn-secondary" data-trigger-handoff>${icon('send')} Demo Handoff</button>
+        <button type="button" class="btn btn-primary" data-goto-tab="kantor">Buka Kantor Penuh</button>
       </div>
     </div>
 
@@ -459,87 +523,73 @@ function renderRingkasanTab() {
     <div class="summary-strip">
       <div class="metric-cell">
         <div>
-          <div class="metric-label">Menunggu Persetujuan</div>
+          <div class="metric-label">Butuh Keputusanmu</div>
           <div class="metric-num mono">${butuhLu.length}</div>
-          <div class="metric-sub">Antrean "Butuh Lu" lintas divisi</div>
+          <div class="metric-sub">Tersebar di ${groupedQueue.length} divisi</div>
         </div>
-        <span class="pill-tag terracotta">HITL</span>
       </div>
       <div class="metric-cell">
         <div>
-          <div class="metric-label">Karyawan di Meja</div>
+          <div class="metric-label">Agen Aktif di Meja</div>
           <div class="metric-num mono">${workingNow}/10</div>
-          <div class="metric-sub">Sisanya jalan / ngopi di Lounge</div>
+          <div class="metric-sub">Sinkron dengan job backend</div>
         </div>
-        <span class="pill-tag sage">Agentic Live</span>
       </div>
       <div class="metric-cell">
         <div>
           <div class="metric-label">Kalender 7 Hari</div>
           <div class="metric-num mono">${(ctx.state.calendar || []).length}</div>
-          <div class="metric-sub">${terjadwal} slot sudah disetujui tayang</div>
+          <div class="metric-sub">${terjadwal} slot sudah disetujui</div>
         </div>
-        <span class="pill-tag">3 Brand</span>
       </div>
-      <div class="metric-cell soc-cell">
+      <div class="metric-cell ${ramSt.level === 'danger' ? 'metric-danger' : ramSt.level === 'warn' ? 'metric-warn' : ''}">
         <div>
-          <div class="metric-label">RAM Bebas &amp; Memori</div>
+          <div class="metric-label">RAM Bebas (${ramSt.label})</div>
           <div class="metric-num mono">${ctx.telemetry.freeGB ? `${ctx.telemetry.freeGB.toFixed(1)} GB` : '-- GB'}</div>
-          <div class="metric-sub">${totalRules} aturan tersimpan di Drive D:</div>
+          <div class="metric-sub">${totalRules} aturan memori di Drive D:</div>
         </div>
-        <span class="pill-tag soc">Drive D:</span>
       </div>
     </div>
 
-    <div class="overview-grid">
-      <div style="display:flex;flex-direction:column;gap:16px;">
+    <div class="overview-grid overview-action-first">
+      <section class="panel aq-dominant-panel">
+        <div class="aq-panel-head">
+          <div>
+            <h2 class="panel-title" style="margin:0;">Antrean Aksi "Butuh Lu"</h2>
+            <div style="font-size:12px;color:var(--ink-secondary);margin-top:2px;">Urutan prioritas (P0 ke P3) lalu item terlama lebih dulu. Setujui, revisi, atau tolak langsung dari sini.</div>
+          </div>
+          <span class="pill-tag terracotta mono">${butuhLu.length} menunggu</span>
+        </div>
+        <div class="aq-groups-wrap">
+          ${groupedQueueHtml}
+        </div>
+      </section>
+
+      <div class="overview-companion-col">
         ${renderOfficeStageHtml(ctx, { compact: true })}
-
         ${renderObservabilityPanel()}
-
-        <div class="panel" style="overflow:hidden;">
-          <div style="padding:14px 16px;border-bottom:1px solid var(--border-oak);display:flex;justify-content:space-between;align-items:center;">
-            <h2 class="panel-title">Status 7 Divisi Cuan (Drive D:\ai-studio-hq)</h2>
-            <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">10 Agen Antigravity</span>
-          </div>
-          <div style="overflow-x:auto;">
-            <table class="division-table">
-              <thead>
-                <tr>
-                  <th>Divisi &amp; Peran Cuan</th>
-                  <th>Karyawan AI</th>
-                  <th>Posisi</th>
-                  <th>Antrean</th>
-                  <th>Memori</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>${divRows}</tbody>
-            </table>
-          </div>
-        </div>
       </div>
+    </div>
 
-      <div style="display:flex;flex-direction:column;gap:14px;">
-        <div class="panel" style="padding:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
-            <h2 class="panel-title">Prioritas "Butuh Lu" Sekarang</h2>
-            <span class="pill-tag terracotta">${butuhLu.length} item</span>
-          </div>
-          <div class="hitl-list">
-            ${urgentRows || `<div class="empty-state">Semua antrean Butuh Lu sudah beres!</div>`}
-          </div>
-        </div>
-
-        <div class="panel" style="padding:16px;">
-          <div style="display:flex;align-items:center;gap:12px;">
-            <img src="/assets/mascot-hero.png" alt="Kiro Maskot Studio" style="width:68px;height:68px;border-radius:14px;object-fit:cover;border:1px solid var(--border-oak);" />
-            <div>
-              <h3 class="panel-title">Maskot Studio Konsisten — Kiro</h3>
-              <p style="margin:3px 0 0;font-size:12.5px;color:var(--ink-secondary);">Otomatis terpasang pada generator 7 slide PNG 1080×1350 (CyberByte ID, AI Craft Studio, Personal Rifqy) serta Episode Pilot Animasi AI.</p>
-            </div>
-          </div>
-        </div>
+    <div class="panel" style="overflow:hidden;margin-top:16px;">
+      <div style="padding:14px 16px;border-bottom:1px solid var(--border-oak);display:flex;justify-content:space-between;align-items:center;">
+        <h2 class="panel-title">Status 7 Divisi (Drive D:\\ai-studio-hq)</h2>
+        <span class="mono" style="font-size:11.5px;color:var(--ink-muted);">6 Tab Kerja • 10 Agen</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="division-table">
+          <thead>
+            <tr>
+              <th>Divisi</th>
+              <th>Agen</th>
+              <th>Posisi</th>
+              <th>Antrean</th>
+              <th>Memori</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>${divRows}</tbody>
+        </table>
       </div>
     </div>
   `;
@@ -1361,6 +1411,44 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.dataset.quickApprove) {
+    const id = target.dataset.quickApprove;
+    try {
+      await api(`/api/items/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'selesai' }) });
+      const item = ctx.state.items.find((i) => i.id === id);
+      if (item) item.status = 'selesai';
+      showToast('Item disetujui dan dipindahkan ke Selesai.', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.quickRevise) {
+    const id = target.dataset.quickRevise;
+    ctx.tab = target.dataset.jumpCat || 'sosmed';
+    ctx.hitlStatusFilter = 'butuh-lu';
+    ctx.selectedItemId = id;
+    ctx.inlineEditItemId = id;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.quickReject) {
+    const id = target.dataset.quickReject;
+    try {
+      await api(`/api/items/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status: 'parkir' }) });
+      const item = ctx.state.items.find((i) => i.id === id);
+      if (item) item.status = 'parkir';
+      showToast('Item ditolak dan dipindahkan ke Parkir.');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   if (target.dataset.renderCarousel) {
     const id = target.dataset.renderCarousel;
     ctx.renderingItemId = id;
@@ -1777,19 +1865,23 @@ function connectWebSocket() {
   const label = document.getElementById('ws-label');
 
   ws.addEventListener('open', () => {
+    ctx.wsConnected = true;
+    ctx.lastHeartbeatMs = Date.now();
     pill.classList.add('connected');
     pill.classList.remove('offline');
-    label.textContent = 'Live';
+    updateTopTelemetry();
   });
 
   ws.addEventListener('close', () => {
+    ctx.wsConnected = false;
     pill.classList.remove('connected');
     pill.classList.add('offline');
-    label.textContent = 'Reconnecting...';
+    updateTopTelemetry();
     setTimeout(connectWebSocket, 2500);
   });
 
   ws.addEventListener('message', (ev) => {
+    ctx.lastHeartbeatMs = Date.now();
     let msg;
     try {
       msg = JSON.parse(ev.data);

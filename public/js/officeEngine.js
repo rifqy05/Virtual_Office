@@ -5,6 +5,8 @@
 // smooth Pan & Zoom (- 100% +), KantorLokal-style sleek dark status pills & task bubbles,
 // and persistent Modular Prop Edit Mode (drag & drop props saved to data/office-layout.json).
 
+import { layoutSpeechBubbles } from './bubbleLayout.js';
+
 export const FEMALE_EMPLOYEE_IDS = new Set(['nadia', 'tiara', 'kirana', 'salsa', 'ayu']);
 
 const POSE_VARIANT_MAP = {
@@ -23,7 +25,7 @@ const POSE_VARIANT_MAP = {
 export const OFFICE_THEMES = {
   'pixel-villa': {
     id: 'pixel-villa',
-    label: 'Tropical Pixel Villa + Masjid',
+    label: 'Vila Isometrik + Masjid',
     bgImage: '/assets/office-pixel-villa.jpg?v=3',
     spriteBase: '/assets/sprites-villa',
     fallbackSpriteBase: '/assets/sprites',
@@ -1223,6 +1225,16 @@ export class OfficeLiveEngine {
     const wps = theme.waypoints;
     const isVilla = this.themeId === 'pixel-villa';
 
+    // Collect bubble candidates + nameplate/zone bounding boxes for strict collision-free layout (Fase 2)
+    const bubbleCandidates = [];
+    const nameplateBoxes = [];
+    const zoneBoxes = (theme.zones || []).map((z) => ({
+      x: z.x,
+      y: z.y,
+      w: Math.min(22, Math.max(10, String(z.label || '').length * 0.72)),
+      h: 4.2
+    }));
+
     for (const actor of this.actors.values()) {
       const btn = actor.el;
       if (!btn) continue;
@@ -1314,8 +1326,11 @@ export class OfficeLiveEngine {
 
       btn.style.left = `${renderX.toFixed(2)}%`;
       btn.style.top = `${renderY.toFixed(2)}%`;
-      // Strict true 2.5D Y-sorting even when selected so desks, umbrellas & armrests ALWAYS occlude accurately!
       btn.style.zIndex = String(isVilla ? Math.round(renderY * 10) : (selected ? 950 : Math.round(renderY * 10)));
+
+      // Record nameplate box in stage % so no speech bubble ever covers a character's name!
+      const npY = isBehindDesk ? renderY - 8.5 : renderY + 0.5;
+      nameplateBoxes.push({ ownerId: actor.id, x: renderX - 4.2, y: npY, w: 8.4, h: 3.4 });
 
       btn.classList.toggle('is-walking', isWalking);
       btn.classList.toggle('is-seated', isSeatedPose);
@@ -1331,10 +1346,6 @@ export class OfficeLiveEngine {
       btn.classList.toggle('dimmed', dimmed);
       btn.classList.toggle('selected', selected);
 
-      // Native orientation rules:
-      // - pray-*.png & nap-*.png: fixed isometric alignment (NEVER mirror!)
-      // - swim-*.png: natively faces RIGHT (+1) -> mirror directly by swimFacing
-      // - stand, sit, sit-back, lounge-*.png: natively face LEFT (-1) -> flipX = -actor.facing
       const flipX = isPraying || isNappingLounger ? 1 : isSwimming ? swimFacing : -actor.facing;
       let ty = 0, rot = 0, sy = 1, shadowScale = depthScale;
 
@@ -1369,7 +1380,6 @@ export class OfficeLiveEngine {
         sy = 1 - Math.abs(wash) * 0.015;
         shadowScale = depthScale * 0.88;
       } else if (isNappingLounger) {
-        // Real horizontal reclining nap sprite (NO awkward rotation hack!)
         const snore = Math.sin(actor.idlePhase * 0.42);
         ty = snore * 0.45;
         rot = snore * 0.6;
@@ -1406,37 +1416,69 @@ export class OfficeLiveEngine {
       r.shadow.style.transform = `translateX(-50%) scale(${shadowScale.toFixed(2)})`;
       r.steam.classList.toggle('hidden', !isCoffee);
 
-      // KantorLokal-style status dot color (green = Lagi kerja, amber = Nunggu kamu, sky = Santai)
       const statusKind = isWorking ? 'working' : (actor.attentionState === 'approval' || actor.attentionState === 'failed') ? 'waiting' : 'chill';
       r.nameplate.dataset.status = statusKind;
 
-      // Crisp dark floating task bubble: always shown on selected/LIVE/approval/dialogue, or hover-reveal when 4+ agents sprint simultaneously!
+      // Queue bubble candidate (NO raw mid-word .slice() cuts; CSS line-clamp + ellipsis handles wrapping cleanly!)
       let bubbleHtml = '';
-      let hoverOnly = false;
+      let rawText = '';
+      let priority = 1;
       if (actor.bubbleText) {
-        bubbleHtml = escapeHtml(actor.bubbleText);
+        rawText = actor.bubbleText;
+        bubbleHtml = `<span class="vtb-clamp">${escapeHtml(actor.bubbleText)}</span>`;
+        priority = selected ? 90 : 70;
       } else if (isWorking && !isWalking) {
         const taskStr = actor.liveJob ? (actor.liveJob.stage || actor.liveJob.job_type) : (actor.taskLabel || actor.emp.defaultWorkTask);
-        bubbleHtml = `<span class="vtb-kicker">Aku lagi mengerjakan:</span><strong>${escapeHtml(taskStr.slice(0, 32))}</strong>`;
-        const totalWorking = this.getActiveDeskCount();
-        // Keep stage uncluttered during full 10-agent sprints (show selected + Nadia + Fajar + Tiara always; others pop smoothly on hover!)
-        if (totalWorking > 3 && !selected && !actor.liveJob && !['nadia', 'fajar', 'tiara'].includes(actor.id)) {
-          hoverOnly = true;
-        }
+        rawText = `Kerja: ${taskStr}`;
+        bubbleHtml = `<span class="vtb-kicker">Lagi kerja</span><strong class="vtb-clamp">${escapeHtml(taskStr)}</strong>`;
+        priority = actor.liveJob ? 100 : selected ? 85 : 60;
       } else if (actor.attentionState === 'approval') {
-        bubbleHtml = `<span class="vtb-kicker warn">Nunggu keputusanmu:</span><strong>Review di antrean Butuh Lu</strong>`;
+        rawText = 'Nunggu review di antrean Butuh Lu';
+        bubbleHtml = `<span class="vtb-kicker warn">Nunggu kamu</span><strong class="vtb-clamp">Review di antrean Butuh Lu</strong>`;
+        priority = 75;
       } else if (actor.attentionState === 'failed') {
-        bubbleHtml = `<span class="vtb-kicker err">Perlu dicek:</span><strong>Job gagal • Cek Observability</strong>`;
+        rawText = 'Job gagal, cek Observability';
+        bubbleHtml = `<span class="vtb-kicker err">Perlu dicek</span><strong class="vtb-clamp">Job gagal, cek Observability</strong>`;
+        priority = 95;
       }
 
       if (bubbleHtml && (!this.compact || isWorking || actor.attentionState)) {
-        if (r.bubble.innerHTML !== bubbleHtml) r.bubble.innerHTML = bubbleHtml;
-        r.bubble.classList.remove('hidden');
-        r.bubble.classList.toggle('hover-only', hoverOnly);
+        bubbleCandidates.push({
+          id: actor.id,
+          actor,
+          text: rawText,
+          html: bubbleHtml,
+          anchorX: renderX,
+          anchorY: renderY,
+          priority,
+          widthPct: this.compact ? 21 : 17,
+          heightPct: this.compact ? 9.5 : 7.5
+        });
       } else {
         r.bubble.classList.add('hidden');
-        r.bubble.classList.remove('hover-only');
       }
+    }
+
+    // Apply collision-free, max-3, deduplicated bubble layout!
+    const laidOut = layoutSpeechBubbles(bubbleCandidates, {
+      nameplateBoxes,
+      zoneBoxes,
+      maxVisible: this.compact ? 2 : 3
+    });
+    const visibleById = new Map(laidOut.visible.map((v) => [v.id, v]));
+    for (const c of bubbleCandidates) {
+      const win = visibleById.get(c.id);
+      const bEl = c.actor.refs.bubble;
+      if (!win) {
+        bEl.classList.add('hidden');
+        continue;
+      }
+      if (bEl.innerHTML !== win.html) bEl.innerHTML = win.html;
+      bEl.classList.remove('hidden', 'hover-only');
+      // Shift bubble horizontally if collision engine moved it left/right of anchor
+      const shiftX = Math.max(-90, Math.min(90, Math.round(win.offsetX * 5)));
+      bEl.style.transform = `translateX(calc(-50% + ${shiftX}px))`;
+      bEl.dataset.placement = win.box.placement;
     }
 
     if (this.mochi && this.mochi.el) {

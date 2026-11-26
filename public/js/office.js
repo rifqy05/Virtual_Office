@@ -50,15 +50,16 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
             <button type="button" class="seg-btn ${mode === 'senja' ? 'active' : ''}" data-office-mode="senja">${icon('sunset')} Senja</button>
             <button type="button" class="seg-btn ${mode === 'malam' ? 'active' : ''}" data-office-mode="malam">${icon('moon')} Malam</button>
           </div>
-          <button type="button" class="btn ${autoOn ? 'btn-primary' : 'btn-sage'} btn-sm" data-toggle-autonomous title="Mode LIVE BACKEND hanya menggerakkan meja saat job nyata berjalan; klik untuk mode demo SIMULATION">
-            ${icon('sparkles')} ${autoOn ? 'SIMULATION: ON' : 'LIVE BACKEND'}
+          <button type="button" class="btn-outline-switch ${autoOn ? 'is-on' : ''}" data-toggle-autonomous aria-pressed="${autoOn ? 'true' : 'false'}" title="Mode LIVE BACKEND hanya menggerakkan meja saat job nyata berjalan; aktifkan switch untuk demo SIMULATION">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span>${autoOn ? 'Simulasi: ON' : 'Live Backend'}</span>
           </button>
-          <button type="button" class="btn btn-secondary btn-sm" data-switch-layout title="Ganti tema layout kantor (Tropical Pixel Villa + Masjid ↔ 3D Clay Loft)">
-            Layout: <strong>${isVilla ? 'Pixel Villa' : '3D Loft'}</strong>
+          <button type="button" class="btn btn-secondary btn-sm" data-switch-layout title="Ganti tema layout kantor (Vila Isometrik + Masjid ↔ 3D Loft)">
+            Layout: <strong>${isVilla ? 'Vila Isometrik' : '3D Loft'}</strong>
           </button>
           ${
             compact
-              ? `<button type="button" class="btn btn-primary btn-sm" data-goto-tab="kantor">Buka Kantor Penuh</button>`
+              ? `<button type="button" class="btn btn-ghost btn-sm" data-goto-tab="kantor">Perbesar</button>`
               : `
                 <button type="button" class="btn ${officeEngine.editMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-toggle-edit-office title="Tambah & geser (drag & drop) prop dekorasi di atas peta kantor">${officeEngine.editMode ? 'Selesai Edit' : 'Edit Isi'}</button>
                 <button type="button" class="btn ${ctx.showcaseMode ? 'btn-primary' : 'btn-secondary'} btn-sm" data-toggle-showcase title="Sembunyikan panel samping agar Villa bersih untuk direkam jadi konten Reels/TikTok">${ctx.showcaseMode ? 'Keluar Showcase' : 'Mode Showcase'}</button>
@@ -128,7 +129,7 @@ export function renderOfficeStageHtml(ctx, { compact = false } = {}) {
             ? ''
             : `<div class="office-hint-pill">${
                 officeEngine.editMode
-                  ? 'Mode Edit Aktif — Drag prop untuk pindah posisi • Klik × untuk hapus'
+                  ? 'Mode Edit Aktif: Drag prop untuk pindah posisi • Klik × untuk hapus'
                   : `Scroll untuk zoom • Drag geser saat zoom • Klik lantai untuk arahkan <strong>${escapeHtml((employees.find((e) => e.id === selectedEmployeeId) || employees[0]).name)}</strong>`
               }</div>`
         }
@@ -338,8 +339,8 @@ export function renderKantorTab(ctx) {
         : `
       <div class="section-header" style="margin-bottom:12px;">
         <div>
-          <h1 class="page-title">Kantor Live — ${escapeHtml(theme.label)}</h1>
-          <p class="page-sub">Kantor virtual isometrik ultra-detail (Executive Pergola, Meeting Loft, Cyber SOC Pod, Studio Desk, Biliar &amp; Pool, serta Masjid Al-Studio) dengan Pan/Zoom, Mode Edit Isi, Mode Showcase, dan sinkronisasi real-time Antigravity.</p>
+          <h1 class="page-title">Kantor Live: ${escapeHtml(theme.label)}</h1>
+          <p class="page-sub">Kantor virtual isometrik dengan Executive Pergola, Meeting Loft, Cyber SOC Pod, Studio Desk, Lounge, dan Masjid Al-Studio. Mendukung Pan/Zoom, Mode Edit Isi, Mode Showcase, serta sinkronisasi real-time Antigravity.</p>
         </div>
         <div class="toolbar-group">
           <span class="pill-tag sage">Hook Antigravity: Aktif</span>

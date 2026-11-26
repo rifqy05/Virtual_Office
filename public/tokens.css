@@ -457,3 +457,293 @@ body {
 [data-division="cuan"] .division-table td {
   font-variant-numeric: tabular-nums;
 }
+
+
+/* ==========================================================================
+   Fase 2: Ringkasan Action-First Layout, RAM Severity, Outline Switch & Bubbles
+   ========================================================================== */
+.telemetry-pill.ram-warn {
+  border-color: var(--status-warn) !important;
+  background: rgba(143, 86, 8, 0.12) !important;
+  color: var(--status-warn) !important;
+}
+.telemetry-pill.ram-warn .t-value,
+.telemetry-pill.ram-warn .t-label {
+  color: var(--status-warn) !important;
+}
+.telemetry-pill.ram-danger {
+  border-color: var(--status-danger) !important;
+  background: rgba(180, 43, 36, 0.14) !important;
+  color: var(--status-danger) !important;
+}
+.telemetry-pill.ram-danger .t-value,
+.telemetry-pill.ram-danger .t-label {
+  color: var(--status-danger) !important;
+}
+[data-division="animasi"] .telemetry-pill.ram-warn .t-value,
+[data-division="cyber"] .telemetry-pill.ram-warn .t-value {
+  color: var(--status-warn-dark) !important;
+}
+[data-division="animasi"] .telemetry-pill.ram-danger .t-value,
+[data-division="cyber"] .telemetry-pill.ram-danger .t-value {
+  color: var(--status-danger-dark) !important;
+}
+
+.metric-cell.metric-warn {
+  border-color: var(--status-warn);
+  background: #FFFBF0;
+}
+.metric-cell.metric-warn .metric-num {
+  color: var(--status-warn);
+}
+.metric-cell.metric-danger {
+  border-color: var(--status-danger);
+  background: #FFF5F5;
+}
+.metric-cell.metric-danger .metric-num {
+  color: var(--status-danger);
+}
+
+/* Outline Switch for SIMULATION toggle (visually distinct from solid primary CTA) */
+.btn-outline-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1.5px solid var(--border-strong);
+  background: transparent;
+  color: var(--div-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.btn-outline-switch:hover {
+  border-color: var(--div-ink);
+}
+.btn-outline-switch.is-on {
+  border-color: var(--div-accent);
+  color: var(--div-accent);
+}
+.switch-track {
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--div-border);
+  position: relative;
+  display: inline-block;
+  transition: background 150ms ease;
+}
+.switch-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--div-surface);
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: transform 150ms ease;
+}
+.btn-outline-switch.is-on .switch-track {
+  background: var(--div-accent);
+}
+.btn-outline-switch.is-on .switch-thumb {
+  transform: translateX(12px);
+}
+
+/* Dominant Action Queue on Ringkasan (left 1.35fr) + Office Companion (right 1fr) */
+.overview-grid.overview-action-first {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(360px, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 1080px) {
+  .overview-grid.overview-action-first {
+    grid-template-columns: 1fr;
+  }
+}
+.aq-dominant-panel {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.aq-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1.5px solid var(--div-ink);
+}
+.aq-groups-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.aq-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--div-border);
+}
+.aq-group-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--div-muted);
+}
+.aq-group-count {
+  font-size: 11px;
+  color: var(--div-muted);
+}
+.aq-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.action-queue-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--div-border);
+  border-radius: 6px;
+  background: var(--div-bg);
+  flex-wrap: wrap;
+}
+.aq-card-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 220px;
+}
+.aq-thumb {
+  width: 44px;
+  height: 54px;
+  border-radius: 4px;
+  object-fit: cover;
+  border: 1px solid var(--div-border);
+  flex-shrink: 0;
+  background: var(--div-subtle);
+}
+.aq-thumb-meta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--div-muted);
+}
+.aq-card-body {
+  min-width: 0;
+  flex: 1;
+}
+.aq-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--div-muted);
+  margin-bottom: 3px;
+}
+.aq-prio {
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-weight: 700;
+  font-size: 10px;
+  background: var(--div-subtle);
+  color: var(--div-ink);
+  border: 1px solid var(--div-border);
+}
+.aq-prio-p0,
+.aq-prio-p1 {
+  background: rgba(168, 62, 29, 0.12);
+  color: var(--div-accent);
+  border-color: rgba(168, 62, 29, 0.35);
+}
+.aq-title-btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--div-ink);
+  cursor: pointer;
+  line-height: 1.32;
+}
+.aq-title-btn:hover {
+  color: var(--div-accent);
+  text-decoration: underline;
+}
+.aq-owner {
+  font-size: 11.5px;
+  color: var(--div-muted);
+  margin-top: 3px;
+}
+.aq-actions {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-shrink: 0;
+}
+.overview-companion-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Speech Bubbles: Nameplate ALWAYS above bubbles; clean 2-line clamp with ellipsis */
+.villa-nameplate {
+  z-index: 90 !important;
+}
+.villa-task-bubble {
+  z-index: 40 !important;
+  max-width: 175px;
+  white-space: normal !important;
+}
+.vtb-clamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+  line-height: 1.28;
+}
+
+@media (max-width: 640px) {
+  .telemetry-strip {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .telemetry-strip .telemetry-pill {
+    font-size: 10.5px;
+    padding: 4px 8px;
+  }
+  .office-viewport .zone-tag {
+    font-size: 9px;
+    padding: 2px 6px;
+  }
+  .office-hint-pill {
+    display: none;
+  }
+  .aq-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

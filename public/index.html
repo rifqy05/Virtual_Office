@@ -14,31 +14,31 @@
         <img src="/assets/mascot-hero.png" alt="Kiro Maskot AI Studio HQ" class="brand-mascot" />
         <div class="brand-meta">
           <span class="brand-title">AI Studio HQ</span>
-          <span class="brand-path">D:\ai-studio-hq • 7 Divisi Cuan</span>
+          <span class="brand-path" title="6 ruang kerja (Ringkasan, Kantor, Sosmed, Animasi AI, Cuan &amp; Bisnis [Engineering + Produk Digital + Freelance], Cyber SOC) menaungi 7 divisi &amp; 10 agen AI.">6 Ruang Kerja • 7 Divisi • 10 Agen</span>
         </div>
       </div>
 
       <nav class="primary-nav" id="primary-nav" aria-label="Navigasi Utama">
         <button class="nav-tab active" data-tab="ringkasan">Ringkasan</button>
         <button class="nav-tab" data-tab="kantor">Kantor</button>
-        <button class="nav-tab" data-tab="sosmed">Sosmed <span class="nav-badge" id="badge-sosmed">0</span></button>
-        <button class="nav-tab" data-tab="animasi">Animasi AI <span class="nav-badge" id="badge-animasi">0</span></button>
-        <button class="nav-tab" data-tab="cuan">Cuan &amp; Bisnis <span class="nav-badge" id="badge-cuan">0</span></button>
-        <button class="nav-tab" data-tab="cyber">Cyber SOC <span class="nav-badge" id="badge-cyber">0</span></button>
+        <button class="nav-tab" data-tab="sosmed" title="Jumlah item berstatus Butuh Lu di tab Sosmed">Sosmed <span class="nav-badge" id="badge-sosmed" title="Item Butuh Lu di Sosmed">0</span></button>
+        <button class="nav-tab" data-tab="animasi" title="Jumlah item berstatus Butuh Lu di tab Animasi AI">Animasi AI <span class="nav-badge" id="badge-animasi" title="Item Butuh Lu di Animasi AI">0</span></button>
+        <button class="nav-tab" data-tab="cuan" title="Jumlah item berstatus Butuh Lu di tab Cuan &amp; Bisnis (Engineering, Produk Digital, Freelance)">Cuan &amp; Bisnis <span class="nav-badge" id="badge-cuan" title="Item Butuh Lu di Cuan &amp; Bisnis">0</span></button>
+        <button class="nav-tab" data-tab="cyber" title="Jumlah item berstatus Butuh Lu di tab Cyber SOC">Cyber SOC <span class="nav-badge" id="badge-cyber" title="Item Butuh Lu di Cyber SOC">0</span></button>
       </nav>
 
       <div class="telemetry-strip" id="telemetry-strip">
-        <div class="telemetry-pill" title="RAM bebas sistem secara real-time">
+        <div class="telemetry-pill" id="ram-pill" title="RAM bebas mesin lokal (amber di bawah 25%, merah di bawah 12%)">
           <span class="t-label">RAM Bebas</span>
           <span class="t-value mono" id="ram-value">-- GB</span>
         </div>
-        <div class="telemetry-pill" title="Jumlah karyawan AI yang aktif di meja kerja">
+        <div class="telemetry-pill" id="active-pill" title="Jumlah dari 10 agen AI yang sedang aktif bekerja di meja (job backend / worker CLI)">
           <span class="status-dot" id="active-dot"></span>
           <span class="t-value mono" id="active-count">0/10 Meja</span>
         </div>
-        <div class="telemetry-pill ws-pill" id="ws-pill">
+        <div class="telemetry-pill ws-pill" id="ws-pill" title="Status koneksi WebSocket &amp; umur heartbeat server terakhir">
           <span class="ws-dot"></span>
-          <span class="t-value" id="ws-label">Live</span>
+          <span class="t-value mono" id="ws-label">Live</span>
         </div>
       </div>
     </header>
