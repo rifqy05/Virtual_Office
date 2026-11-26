@@ -1,0 +1,459 @@
+/* ==========================================================================
+   AI Studio HQ — Self-Hosted Fonts & Architectural Design Tokens (Fase 1)
+   Verified WCAG 2.1 AA (>= 4.5:1) via tests/contrast.test.mjs.
+   Zero external CDN fonts. Max 2 font families + 1 mono per division.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/fraunces-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/bricolage-grotesque-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/bricolage-grotesque-latin-700-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/bricolage-grotesque-latin-800-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Sans';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-sans-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-400-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/ibm-plex-mono-latin-600-normal.woff2') format('woff2');
+}
+
+/* Core Shell Tokens (Ringkasan & Kantor — Architectural Warm Paper) */
+:root {
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', Consolas, monospace;
+
+  --div-bg: #F4F0E8;
+  --div-surface: #FDFBF7;
+  --div-subtle: #ECE6DA;
+  --div-ink: #191714;
+  --div-muted: #595148;
+  --div-accent: #A83E1D;
+  --div-accent-ink: #FDFBF7;
+  --div-border: #D6CEC0;
+  --div-radius: 8px;
+
+  /* Mapped legacy variable compatibility (all WCAG AA compliant) */
+  --bg-canvas: var(--div-bg);
+  --bg-surface: var(--div-surface);
+  --bg-subtle: var(--div-subtle);
+  --bg-inset: #EAE3D5;
+  --ink-primary: var(--div-ink);
+  --ink-secondary: var(--div-muted);
+  --ink-muted: #595148;
+  --border-oak: var(--div-border);
+  --border-strong: #B8AE9D;
+  --accent-terracotta: var(--div-accent);
+  --accent-sage: #1A634A;
+  --accent-sage-soft: rgba(26, 99, 74, 0.11);
+  --accent-amber: #8F5608;
+  --accent-danger: #B42B24;
+  --accent-info: #1D5B84;
+
+  /* Cyber SOC Analyst Console Tokens */
+  --soc-bg: #0B1117;
+  --soc-surface: #121B24;
+  --soc-ink: #E8EEF2;
+  --soc-muted: #96AAB9;
+  --soc-emerald: #2EC48E;
+  --soc-emerald-soft: rgba(46, 196, 142, 0.13);
+  --soc-border: #223241;
+
+  /* Status tokens (WCAG AA) */
+  --status-ok: #1A634A;
+  --status-warn: #8F5608;
+  --status-danger: #B42B24;
+  --status-ok-dark: #2EC48E;
+  --status-warn-dark: #F2B544;
+  --status-danger-dark: #FF7A72;
+}
+
+/* ==========================================================================
+   Division Character Overrides (1 Family, 4 Distinct Workspaces)
+   ========================================================================== */
+
+/* 1. SOSMED — Editorial Majalah Cetak */
+[data-division="sosmed"] {
+  --font-display: 'Fraunces', Georgia, serif;
+  --div-bg: #F8F4EC;
+  --div-surface: #FFFFFF;
+  --div-subtle: #F1EAE0;
+  --div-ink: #161412;
+  --div-muted: #564F47;
+  --div-accent: #9E3519;
+  --div-accent-ink: #FFFFFF;
+  --div-border: #D9D0C1;
+  --div-radius: 4px;
+}
+
+/* 2. ANIMASI AI — Ruang Screening Sinematik */
+[data-division="animasi"] {
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
+  --div-bg: #111419;
+  --div-surface: #191E26;
+  --div-subtle: #202733;
+  --div-ink: #F2EFE9;
+  --div-muted: #A8B0BC;
+  --div-accent: #E59535;
+  --div-accent-ink: #111419;
+  --div-border: #2B3340;
+  --div-radius: 8px;
+  --bg-inset: #151A22;
+  --ink-muted: #A8B0BC;
+  --border-strong: #3B4657;
+  --accent-sage: #2EC48E;
+  --accent-sage-soft: rgba(46, 196, 142, 0.14);
+}
+
+/* 3. CYBER SOC — Analis Padat Data */
+[data-division="cyber"] {
+  --font-display: 'IBM Plex Sans', system-ui, sans-serif;
+  --div-bg: #0B1117;
+  --div-surface: #121B24;
+  --div-subtle: #172330;
+  --div-ink: #E8EEF2;
+  --div-muted: #96AAB9;
+  --div-accent: #2EC48E;
+  --div-accent-ink: #091310;
+  --div-border: #223241;
+  --div-radius: 4px;
+  --bg-inset: #0E161E;
+  --ink-muted: #96AAB9;
+  --border-strong: #32475B;
+  --accent-sage: #2EC48E;
+  --accent-sage-soft: rgba(46, 196, 142, 0.14);
+}
+
+/* 4. CUAN & BISNIS — Buku Kas Bersih Tabular */
+[data-division="cuan"] {
+  --font-display: 'Fraunces', Georgia, serif;
+  --div-bg: #F6F7F4;
+  --div-surface: #FFFFFF;
+  --div-subtle: #EDF1EE;
+  --div-ink: #131B17;
+  --div-muted: #4E5E55;
+  --div-accent: #1A634A;
+  --div-accent-ink: #FFFFFF;
+  --div-border: #D1DAD4;
+  --div-radius: 4px;
+}
+
+/* ==========================================================================
+   Global Anti-AI Typographic & Structural Overrides
+   ========================================================================== */
+body {
+  font-family: var(--font-body);
+  background: var(--div-bg);
+  color: var(--div-ink);
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.mono,
+.metric-num,
+.crm-kpi-v,
+.t-value,
+.hitl-count {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-title {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.5vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  line-height: 1.12;
+  color: var(--div-ink);
+}
+
+.detail-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.022em;
+  color: var(--div-ink);
+}
+
+.panel-title {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  color: var(--div-ink);
+}
+
+/* Replace ubiquitous puffy pills & glassmorphism with crisp architectural geometry */
+.panel,
+.metric-cell,
+.queue-row,
+.script-block,
+.scene-card,
+.autopilot-bar,
+.cal-day,
+.opuscar-studio-panel {
+  border-radius: var(--div-radius);
+  background: var(--div-surface);
+  border-color: var(--div-border);
+  box-shadow: none;
+}
+
+.pill-tag {
+  border-radius: 4px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.btn {
+  border-radius: 6px;
+}
+
+.btn-primary {
+  background: var(--div-accent);
+  color: var(--div-accent-ink);
+  border-color: var(--div-accent);
+}
+
+.btn-primary:hover {
+  filter: brightness(0.92);
+}
+
+/* Dark screening-room & analyst divisions keep crisp WCAG AA contrast on EVERY element */
+[data-division="animasi"] .topbar,
+[data-division="cyber"] .topbar {
+  background: var(--div-surface);
+  border-bottom-color: var(--div-border);
+  color: var(--div-ink);
+}
+
+[data-division="animasi"] .brand-title,
+[data-division="cyber"] .brand-title,
+[data-division="animasi"] .t-value,
+[data-division="cyber"] .t-value,
+[data-division="animasi"] .queue-row-title,
+[data-division="cyber"] .queue-row-title,
+[data-division="animasi"] .script-block p,
+[data-division="cyber"] .script-block p,
+[data-division="animasi"] .page-sub,
+[data-division="cyber"] .page-sub,
+[data-division="animasi"] .field-label,
+[data-division="cyber"] .field-label,
+[data-division="animasi"] .caption-pre,
+[data-division="cyber"] .caption-pre,
+[data-division="animasi"] .qc-list,
+[data-division="cyber"] .qc-list,
+[data-division="animasi"] .memory-list,
+[data-division="cyber"] .memory-list,
+[data-division="animasi"] .opuscar-style-name,
+[data-division="animasi"] .opuscar-metric-v {
+  color: var(--div-ink);
+}
+
+[data-division="animasi"] .brand-path,
+[data-division="cyber"] .brand-path,
+[data-division="animasi"] .t-label,
+[data-division="cyber"] .t-label,
+[data-division="animasi"] .queue-row-foot,
+[data-division="cyber"] .queue-row-foot,
+[data-division="animasi"] .script-block-label,
+[data-division="cyber"] .script-block-label,
+[data-division="animasi"] .opuscar-style-desc,
+[data-division="animasi"] .opuscar-metric-k {
+  color: var(--div-muted);
+}
+
+[data-division="animasi"] .primary-nav,
+[data-division="cyber"] .primary-nav,
+[data-division="animasi"] .telemetry-pill,
+[data-division="cyber"] .telemetry-pill {
+  background: var(--bg-inset);
+  border-color: var(--div-border);
+  color: var(--div-ink);
+}
+
+[data-division="animasi"] .hitl-pill,
+[data-division="cyber"] .hitl-pill {
+  background: var(--div-surface);
+  color: var(--div-ink);
+  border-color: var(--div-border);
+}
+
+[data-division="animasi"] .hitl-pill.active,
+[data-division="cyber"] .hitl-pill.active {
+  background: var(--div-accent);
+  color: var(--div-accent-ink);
+  border-color: var(--div-accent);
+}
+
+[data-division="animasi"] .hitl-pill .hitl-count,
+[data-division="cyber"] .hitl-pill .hitl-count {
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+}
+
+[data-division="animasi"] .input,
+[data-division="animasi"] .textarea,
+[data-division="animasi"] .select,
+[data-division="cyber"] .input,
+[data-division="cyber"] .textarea,
+[data-division="cyber"] .select {
+  background: var(--bg-inset);
+  color: var(--div-ink);
+  border-color: var(--div-border);
+}
+
+[data-division="animasi"] .btn-secondary,
+[data-division="cyber"] .btn-secondary,
+[data-division="animasi"] .btn-ghost,
+[data-division="cyber"] .btn-ghost {
+  background: var(--div-subtle);
+  color: var(--div-ink);
+  border-color: var(--div-border);
+}
+
+[data-division="animasi"] .queue-row,
+[data-division="cyber"] .queue-row,
+[data-division="animasi"] .script-block,
+[data-division="cyber"] .script-block,
+[data-division="animasi"] .scene-card,
+[data-division="cyber"] .scene-card,
+[data-division="animasi"] .caption-box,
+[data-division="cyber"] .caption-box,
+[data-division="animasi"] .qc-box,
+[data-division="cyber"] .qc-box,
+[data-division="animasi"] .opuscar-style-card,
+[data-division="animasi"] .opuscar-spec-card,
+[data-division="animasi"] .opuscar-metric,
+[data-division="animasi"] .kf-uploader-bar,
+[data-division="animasi"] .inline-editor-card,
+[data-division="cyber"] .inline-editor-card,
+[data-division="animasi"] .inline-slide-box,
+[data-division="cyber"] .inline-slide-box {
+  background: var(--div-surface);
+  color: var(--div-ink);
+  border-color: var(--div-border);
+}
+
+[data-division="animasi"] .queue-row.active,
+[data-division="cyber"] .queue-row.active {
+  border-color: var(--div-accent);
+  background: var(--div-subtle);
+}
+
+[data-division="animasi"] .pill-tag,
+[data-division="cyber"] .pill-tag {
+  background: var(--div-subtle);
+  color: var(--div-ink);
+  border-color: var(--div-border);
+}
+
+[data-division="animasi"] .nav-tab,
+[data-division="cyber"] .nav-tab {
+  color: var(--div-muted);
+}
+[data-division="animasi"] .nav-tab:hover,
+[data-division="cyber"] .nav-tab:hover {
+  color: var(--div-ink);
+}
+[data-division="animasi"] .nav-tab.active,
+[data-division="cyber"] .nav-tab.active {
+  background: var(--div-accent);
+  color: var(--div-accent-ink);
+}
+[data-division="animasi"] .nav-badge,
+[data-division="cyber"] .nav-badge {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--div-ink);
+}
+[data-division="animasi"] .nav-tab.active .nav-badge,
+[data-division="cyber"] .nav-tab.active .nav-badge {
+  background: rgba(0, 0, 0, 0.22);
+  color: var(--div-accent-ink);
+}
+
+/* Sosmed Editorial Magazine Hairlines */
+[data-division="sosmed"] .detail-header {
+  border-bottom: 2px solid var(--div-ink);
+  padding-bottom: 14px;
+}
+
+/* Cuan Accounting Ledger Rules */
+[data-division="cuan"] .division-table th {
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  border-bottom: 2px solid var(--div-ink);
+}
+[data-division="cuan"] .division-table td {
+  font-variant-numeric: tabular-nums;
+}

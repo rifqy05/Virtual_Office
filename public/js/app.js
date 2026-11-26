@@ -546,6 +546,8 @@ function renderRingkasanTab() {
 }
 
 function renderCurrentView() {
+  document.body.dataset.division = ctx.tab;
+  mainEl.dataset.division = ctx.tab;
   document.querySelectorAll('.nav-tab').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.tab === ctx.tab);
   });
