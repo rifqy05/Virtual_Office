@@ -160,16 +160,51 @@ export function renderBugBountyWorkbench(ctx) {
 
           <form data-soc-inspect-form style="display:flex;flex-direction:column;gap:8px;">
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-              <input type="text" name="domain" class="input soc-input mono" style="flex:1;min-width:200px;" placeholder="Domain publik berizin (mis. example.com)" value="${escapeHtml(r?.hostname || '')}" required />
+              <input type="text" name="domain" class="input soc-input mono" style="flex:1;min-width:200px;" placeholder="Masukkan host In-Scope atau domain berizin tertulis..." value="" required />
               <button type="submit" class="btn btn-primary btn-sm" ${ctx.socInspecting ? 'disabled' : ''}>
-                ${icon('bolt')} ${ctx.socInspecting ? 'Menginspeksi Pasif...' : 'Audit Pasif Lengkap'}
+                ${icon('bolt')} ${ctx.socInspecting ? 'Menginspeksi Pasif...' : 'Audit Pasif (1 Request)'}
               </button>
             </div>
-            <label style="display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--soc-muted);cursor:pointer;">
-              <input type="checkbox" name="enforceScope" ${ctx.socEnforceScope ? 'checked' : ''} data-toggle-enforce-scope />
-              <span>Kunci <strong>Strict Scope Guard</strong> (otomatis blokir domain di luar daftar In-Scope program aktif)</span>
-            </label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:#34D399;">
+              <span><strong>Scope Guard WAJIB AKTIF (Server-Side):</strong> Hanya host In-Scope program aktif atau tercatat di Izin Tertulis Pemilik yang diizinkan.</span>
+              <button type="button" class="btn btn-soc btn-sm" data-toggle-add-permission>${ctx.socShowAddPermission ? 'Tutup Izin Tertulis' : `+ Izin Tertulis (${(ws.authorizedPermissions || []).length})`}</button>
+            </div>
           </form>
+
+          ${
+            ctx.socShowAddPermission
+              ? `
+            <form data-add-soc-permission-form style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(148,163,184,0.16);display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <input name="domain" class="input soc-input mono" placeholder="Domain berizin (mis. lab.example.com)" required />
+              <input name="ownerName" class="input soc-input" placeholder="Nama pemilik / organisasi pemberi izin" required />
+              <input name="grantedDate" type="date" class="input soc-input mono" required />
+              <input name="evidenceRef" class="input soc-input" placeholder="Bukti izin (nomor surat / tiket / email)" required />
+              <div style="grid-column:1 / -1;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:11px;color:var(--soc-muted);">Izin tertulis tercatat di workspace &amp; diverifikasi di server sebelum request keluar.</span>
+                <button type="submit" class="btn btn-sage btn-sm">Simpan Izin Tertulis</button>
+              </div>
+            </form>
+            ${
+              (ws.authorizedPermissions || []).length
+                ? `
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:4px;">
+                ${(ws.authorizedPermissions || [])
+                  .map(
+                    (p) => `
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;padding:4px 8px;border-radius:6px;background:rgba(40,199,142,0.08);">
+                    <span class="mono" style="color:#6EE7B7;">${escapeHtml(p.domain)} (${escapeHtml(p.ownerName)} • ${escapeHtml(p.grantedDate)} • ${escapeHtml(p.evidenceRef)})</span>
+                    <button type="button" class="btn btn-ghost btn-sm" data-delete-soc-permission="${escapeHtml(p.id)}" title="Hapus izin">×</button>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            `
+                : ''
+            }
+          `
+              : ''
+          }
         </div>
 
         <!-- Panel 2: Interactive CVSS v3.1 Severity Calculator -->
@@ -226,19 +261,21 @@ export function renderBugBountyWorkbench(ctx) {
                 ${r.scopeCheck ? `<span class="soc-scope-pill ${r.scopeCheck.allowed ? 'in' : 'out'} mono">${escapeHtml(r.scopeCheck.status)}</span>` : ''}
                 ${r.cspAudit ? `<span class="pill-tag soc mono">CSP: ${escapeHtml(r.cspAudit.grade)}</span>` : ''}
                 ${r.dnsHygiene ? `<span class="pill-tag soc mono">DMARC: ${escapeHtml(r.dnsHygiene.dmarcPolicy)}</span>` : ''}
-                ${r.securityTxt ? `<span class="pill-tag soc mono">security.txt: ${r.securityTxt.found ? 'ADA' : 'KOSONG'}</span>` : ''}
+                ${r.assessable === false ? `<span class="soc-scope-pill out mono">TIDAK DAPAT DINILAI</span>` : ''}
               </div>
-              <div style="font-size:11.5px;color:var(--soc-muted);margin-top:2px;">Skor Header: <strong>${escapeHtml(r.grade)} (${r.score}/100)</strong> • ${r.missingCount} dari 6 header utama belum aktif • Diinspeksi pasif ${new Date(r.scannedAt).toLocaleTimeString('id-ID')}</div>
+              <div style="font-size:11.5px;color:var(--soc-muted);margin-top:2px;">
+                ${
+                  r.assessable === false
+                    ? `<strong style="color:#FDE68A;">Tidak dapat dinilai:</strong> ${escapeHtml(r.assessmentReason || 'Respons 403/429/WAF/Challenge')}`
+                    : `Skor Header: <strong>${escapeHtml(r.grade)} (${r.score}/100)</strong> • ${r.missingCount} dari 6 header utama belum aktif • Diinspeksi pasif ${new Date(r.scannedAt).toLocaleTimeString('id-ID')}`
+                }
+              </div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-sage btn-sm" data-save-to-crm title="Simpan hasil audit pasif ini ke tabel Mini CRM Pipeline Klien Arif di tab Cuan &amp; Bisnis">
-                ${icon('send')} Simpan ke Pipeline Arif (CRM)
-              </button>
               <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>
-                ${icon('check')} ${ctx.socExportingPdf ? 'Mencetak PDF...' : 'Unduh Laporan Audit PDF (CyberByte ID)'}
+                ${icon('check')} ${ctx.socExportingPdf ? 'Mencetak PDF...' : 'Unduh Laporan Audit PDF'}
               </button>
-              ${r.yesWeHackMarkdown ? `<button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.yesWeHackMarkdown)}">${icon('copy')} Salin Draft YesWeHack (.md)</button>` : ''}
-              <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.outreachDraft || '')}">${icon('copy')} Salin Outreach Arif</button>
+              ${r.yesWeHackMarkdown ? `<button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.yesWeHackMarkdown)}">${icon('copy')} Salin Draft Laporan (.md)</button>` : ''}
             </div>
           </div>
 

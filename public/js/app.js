@@ -38,8 +38,8 @@ const ctx = {
   scanningHeaders: false,
   bugBountyWorkspace: { programs: [], checklist: [], reports: [] },
   socSelectedProgramId: null,
-  socEnforceScope: true,
   socShowAddProgram: false,
+  socShowAddPermission: false,
   socInspectResult: null,
   socInspecting: false,
   socExportingPdf: false,
@@ -203,9 +203,9 @@ function renderLiveHeaderScannerWidget() {
         <span class="pill-tag soc">Anti-SSRF Aktif</span>
       </div>
       <form class="scanner-form" data-header-scan-form>
-        <input type="text" name="domain" class="input mono" placeholder="Masukkan domain publik, mis. example.com atau website UMKM target..." value="${escapeHtml(r?.hostname || '')}" required />
+        <input type="text" name="domain" class="input mono" placeholder="Masukkan host In-Scope atau domain dengan izin tertulis..." value="" required />
         <button type="submit" class="btn btn-primary" ${ctx.scanningHeaders ? 'disabled' : ''}>
-          ${icon('bolt')} ${ctx.scanningHeaders ? 'Memindai Header...' : 'Cek Skor A–F & Buat Outreach'}
+          ${icon('bolt')} ${ctx.scanningHeaders ? 'Memindai Pasif...' : 'Cek Header Pasif (Berizin)'}
         </button>
       </form>
       ${
@@ -216,12 +216,12 @@ function renderLiveHeaderScannerWidget() {
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
               <div>
                 <div class="mono" style="font-size:13px;font-weight:700;color:var(--soc-emerald);">${escapeHtml(r.hostname)} (HTTP ${r.httpStatus})</div>
-                <div style="font-size:11.5px;color:var(--soc-muted);">${r.missingCount} dari 6 header keamanan utama belum aktif</div>
+                <div style="font-size:11.5px;color:var(--soc-muted);">${r.assessable === false ? escapeHtml(r.assessmentReason || 'Tidak dapat dinilai') : `${r.missingCount} dari 6 header keamanan utama belum aktif`}</div>
               </div>
-              <span class="pill-tag soc mono" style="font-size:16px;font-weight:800;">Skor ${escapeHtml(r.grade)} (${r.score}/100)</span>
+              <span class="pill-tag soc mono" style="font-size:14px;font-weight:800;">${r.assessable === false ? 'Tidak dapat dinilai' : `Skor ${escapeHtml(r.grade)} (${r.score}/100)`}</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
-              ${r.checks
+              ${(r.checks || [])
                 .map(
                   (c) => `
                 <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 7px;border-radius:6px;background:rgba(255,255,255,0.03);">
@@ -237,14 +237,12 @@ function renderLiveHeaderScannerWidget() {
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
-                <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Draf Outreach Personal Arif (Siap Kirim WA/Email)</span>
+                <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Laporan &amp; Hardening Berizin (Fajar)</span>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-sage btn-sm" data-save-to-crm>${icon('send')} Simpan ke CRM</button>
                   <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>${icon('check')} Unduh Laporan Audit PDF</button>
-                  <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.outreachDraft)}">${icon('copy')} Salin Outreach</button>
                 </div>
               </div>
-              <div style="font-size:12px;color:var(--soc-muted);line-height:1.5;">${escapeHtml(r.outreachDraft)}</div>
+              <div style="font-size:12px;color:var(--soc-muted);line-height:1.5;">Scope Guard aktif di sisi server. Hanya host In-Scope program aktif atau berizin tertulis pemilik yang dapat diinspeksi.</div>
             </div>
 
             <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
@@ -1075,6 +1073,24 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.hasAttribute('data-toggle-add-permission')) {
+    ctx.socShowAddPermission = !ctx.socShowAddPermission;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.deleteSocPermission) {
+    try {
+      const res = await api(`/api/soc/permissions/${encodeURIComponent(target.dataset.deleteSocPermission)}`, { method: 'DELETE' });
+      ctx.bugBountyWorkspace = res.workspace;
+      showToast('Catatan izin tertulis dihapus.', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   if (target.dataset.toggleInlineEdit) {
     const id = target.dataset.toggleInlineEdit;
     ctx.inlineEditItemId = ctx.inlineEditItemId === id ? null : id;
@@ -1627,6 +1643,30 @@ document.addEventListener('submit', async (ev) => {
     return;
   }
 
+  const addPermForm = ev.target.closest('[data-add-soc-permission-form]');
+  if (addPermForm) {
+    ev.preventDefault();
+    const fd = new FormData(addPermForm);
+    try {
+      const res = await api('/api/soc/permissions', {
+        method: 'POST',
+        body: JSON.stringify({
+          domain: fd.get('domain'),
+          ownerName: fd.get('ownerName'),
+          grantedDate: fd.get('grantedDate'),
+          evidenceRef: fd.get('evidenceRef')
+        })
+      });
+      ctx.bugBountyWorkspace = res.workspace;
+      addPermForm.reset();
+      showToast(`Izin tertulis untuk ${res.permission.domain} tersimpan!`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const socInspectForm = ev.target.closest('[data-soc-inspect-form]');
   if (socInspectForm) {
     ev.preventDefault();
@@ -1638,11 +1678,14 @@ document.addEventListener('submit', async (ev) => {
       const programId = ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id || null;
       const res = await api('/api/soc/passive-inspect', {
         method: 'POST',
-        body: JSON.stringify({ domain, programId, enforceScope: ctx.socEnforceScope })
+        body: JSON.stringify({ domain, programId })
       });
       ctx.socInspectResult = res.report;
       ctx.scanResult = res.report;
-      showToast(`Audit Pasif ${res.report.hostname} selesai: Skor ${res.report.grade} (${res.report.score}/100) • CSP ${res.report.cspAudit?.grade}`, 'success');
+      const msg = res.report.assessable === false
+        ? `Audit Pasif ${res.report.hostname}: Tidak dapat dinilai (${res.report.httpStatus})`
+        : `Audit Pasif ${res.report.hostname} selesai: Skor ${res.report.grade} (${res.report.score}/100)`;
+      showToast(msg, res.report.assessable === false ? 'default' : 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -1660,9 +1703,13 @@ document.addEventListener('submit', async (ev) => {
     ctx.scanningHeaders = true;
     renderCurrentView();
     try {
-      const res = await api('/api/tools/check-headers', { method: 'POST', body: JSON.stringify({ domain }) });
+      const programId = ctx.socSelectedProgramId || ctx.bugBountyWorkspace?.programs?.[0]?.id || null;
+      const res = await api('/api/tools/check-headers', { method: 'POST', body: JSON.stringify({ domain, programId }) });
       ctx.scanResult = res.report;
-      showToast(`Header scan selesai: ${res.report.hostname} → Skor ${res.report.grade} (${res.report.score}/100)`, 'success');
+      const msg = res.report.assessable === false
+        ? `Header check ${res.report.hostname}: Tidak dapat dinilai (${res.report.httpStatus})`
+        : `Header scan selesai: ${res.report.hostname} → Skor ${res.report.grade} (${res.report.score}/100)`;
+      showToast(msg, res.report.assessable === false ? 'default' : 'success');
     } catch (err) {
       showToast(err.message, 'error');
     } finally {
@@ -1847,6 +1894,35 @@ function connectWebSocket() {
 setInterval(() => {
   updateTopTelemetry();
 }, 1200);
+
+// One-shot client storage cleanup (removes any legacy real-domain sample entries like webdev.dana.id)
+(function runClientStorageCleanupOnce() {
+  try {
+    const blocked = ['webdev.dana.id', 'dana.id'];
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      if (!store) continue;
+      const keys = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k !== null) keys.push(k);
+      }
+      for (const k of keys) {
+        const v = String(store.getItem(k) || '').toLowerCase();
+        if (blocked.some((b) => k.toLowerCase().includes(b) || v.includes(b))) {
+          store.removeItem(k);
+        }
+      }
+    }
+    if (typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function') {
+      indexedDB.databases().then((dbs) => {
+        for (const db of dbs || []) {
+          const nm = String(db?.name || '').toLowerCase();
+          if (blocked.some((b) => nm.includes(b))) indexedDB.deleteDatabase(db.name);
+        }
+      }).catch(() => {});
+    }
+  } catch {}
+})();
 
 api('/api/bootstrap')
   .then((data) => {

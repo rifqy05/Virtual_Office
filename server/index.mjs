@@ -22,12 +22,19 @@ import { buildReadyPackForItem } from './exportPackager.mjs';
 import {
   loadBugBountyWorkspace,
   upsertProgram,
+  addAuthorizedPermission,
+  deleteAuthorizedPermission,
   toggleChecklistItem,
   checkScopeCompliance,
   calculateCvss31,
   runPassiveBugBountyInspect,
+  readSocAuditLog,
   generateSecurityAuditPdf
 } from './bugBountyToolkit.mjs';
+import { runRealDomainCleanupMigration } from './migrations/cleanupRealDomains.mjs';
+
+// One-shot startup migration: purge any legacy leaked real domains (e.g. webdev.dana.id) from sample/audit stores
+runRealDomainCleanupMigration();
 
 const PORT = Number(process.env.HQ_PORT || 4173);
 const HOST = '127.0.0.1';
@@ -593,33 +600,37 @@ app.post('/api/items/:id/export-production', (req, res) => {
   res.json({ ok: true, item, exported });
 });
 
-// Live Working Micro-Tool (Kirana + Fajar + Arif): Anti-SSRF Passive Security Header Checker
+// Guarded Passive Security Header Checker (Server-Side Scope Guard ALWAYS ON + Anti-SSRF + Audit Log)
 app.post('/api/tools/check-headers', async (req, res) => {
   const target = req.body?.url || req.body?.domain || '';
+  const programId = req.body?.programId || null;
   workers.setEmployeeWorking('fajar', {
-    taskLabel: `Scan header: ${String(target).slice(0, 22)}`,
+    taskLabel: `Passive Header Check: ${String(target).slice(0, 22)}`,
     toolName: 'header-checker',
     source: 'worker',
     autoIdleMs: 12000
   });
-  workers.setEmployeeWorking('arif', {
-    taskLabel: 'Menyusun outreach personal dari skor',
-    toolName: 'outreach-builder',
-    source: 'worker',
-    autoIdleMs: 12000
-  });
   try {
-    const report = await scanPublicSecurityHeaders(target);
+    const report = await runPassiveBugBountyInspect(target, {
+      programId,
+      endpoint: '/api/tools/check-headers',
+      skipDnsTxt: true
+    });
+    const summaryLabel = report.assessable
+      ? `Skor ${report.grade} (${report.score}/100)`
+      : `Tidak dapat dinilai (${report.httpStatus})`;
     store.addActivity({
       source: 'tool',
       employeeId: 'fajar',
-      title: `Header Check ${report.hostname}: Skor ${report.grade} (${report.score}/100)`,
-      detail: `${report.missingCount} header kurang. Skrip outreach personal Arif otomatis siap disalin.`
+      title: `Header Check ${report.hostname}: ${summaryLabel}`,
+      detail: `Scope: ${report.scopeCheck?.status || 'AUTHORIZED'} • ${report.assessable ? `${report.missingCount} header belum aktif.` : report.assessmentReason}`
     });
+    workers.setEmployeeIdle('fajar');
     broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
     res.json({ ok: true, report });
   } catch (err) {
-    res.status(400).json({ ok: false, error: err.message });
+    workers.setEmployeeIdle('fajar');
+    res.status(err.statusCode || 400).json({ ok: false, error: err.message, code: err.code || 'GUARDRAIL_BLOCKED' });
   }
 });
 
@@ -817,10 +828,35 @@ app.post('/api/soc/checklist/:id', (req, res) => {
 
 app.post('/api/soc/scope-check', (req, res) => {
   const ws = loadBugBountyWorkspace();
-  const program = ws.programs.find((p) => p.id === req.body?.programId) || null;
+  const program = ws.programs.find((p) => p.id === req.body?.programId) || ws.programs[0] || null;
   const raw = String(req.body?.domain || '').trim();
   const hostname = raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase();
-  res.json({ ok: true, hostname, result: checkScopeCompliance(hostname, program) });
+  res.json({ ok: true, hostname, result: checkScopeCompliance(hostname, program, ws.authorizedPermissions) });
+});
+
+app.post('/api/soc/permissions', (req, res) => {
+  try {
+    const out = addAuthorizedPermission(req.body || {});
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/soc/permissions/:id', (req, res) => {
+  try {
+    const out = deleteAuthorizedPermission(req.params.id);
+    broadcast({ type: 'soc_workspace_sync', payload: out.workspace });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/soc/audit-log', (req, res) => {
+  const limit = Number(req.query?.limit || 50);
+  res.json({ ok: true, entries: readSocAuditLog(limit) });
 });
 
 app.post('/api/soc/cvss', (req, res) => {
@@ -830,7 +866,7 @@ app.post('/api/soc/cvss', (req, res) => {
 app.post('/api/soc/passive-inspect', async (req, res) => {
   const target = req.body?.url || req.body?.domain || '';
   const programId = req.body?.programId || null;
-  const enforceScope = Boolean(req.body?.enforceScope);
+  // NOTE: Scope Guard is ALWAYS enforced server-side; any client enforceScope flag is ignored!
   workers.setEmployeeWorking('fajar', {
     taskLabel: `Passive SOC Audit: ${String(target).slice(0, 20)}`,
     toolName: 'passive-soc-inspector',
@@ -844,12 +880,13 @@ app.post('/api/soc/passive-inspect', async (req, res) => {
     autoIdleMs: 14000
   });
   try {
-    const report = await runPassiveBugBountyInspect(target, { programId, enforceScope });
+    const report = await runPassiveBugBountyInspect(target, { programId, endpoint: '/api/soc/passive-inspect' });
+    const titleScore = report.assessable ? `${report.grade} (${report.score}/100)` : `Tidak dapat dinilai (${report.httpStatus})`;
     store.addActivity({
       source: 'soc',
       employeeId: 'fajar',
-      title: `Passive Bug Bounty Audit ${report.hostname}: ${report.grade} (${report.score}/100)`,
-      detail: `Scope: ${report.scopeCheck.status} • CSP: ${report.cspAudit.grade} • DMARC: ${report.dnsHygiene.dmarcPolicy}`
+      title: `Passive SOC Audit ${report.hostname}: ${titleScore}`,
+      detail: `Scope: ${report.scopeCheck.status} • CSP: ${report.cspAudit.grade}${report.dnsHygiene ? ` • DMARC: ${report.dnsHygiene.dmarcPolicy}` : ''}`
     });
     workers.setEmployeeIdle('fajar');
     workers.setEmployeeIdle('dimas');
@@ -858,7 +895,7 @@ app.post('/api/soc/passive-inspect', async (req, res) => {
   } catch (err) {
     workers.setEmployeeIdle('fajar');
     workers.setEmployeeIdle('dimas');
-    res.status(400).json({ ok: false, error: err.message });
+    res.status(err.statusCode || 400).json({ ok: false, error: err.message, code: err.code || 'GUARDRAIL_BLOCKED' });
   }
 });
 

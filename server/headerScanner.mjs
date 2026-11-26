@@ -1,44 +1,18 @@
-import dns from 'node:dns/promises';
-import net from 'node:net';
+import { safePassiveGet } from './safeHttpClient.mjs';
 
-// Strict SSRF protection: reject private, loopback, link-local, and cloud metadata IPs
-function isPrivateOrBlockedIp(ip) {
-  if (!ip) return true;
-  if (net.isIPv4(ip)) {
-    const p = ip.split('.').map(Number);
-    if (p[0] === 10) return true;
-    if (p[0] === 127) return true;
-    if (p[0] === 0) return true;
-    if (p[0] === 169 && p[1] === 254) return true; // link-local / cloud metadata
-    if (p[0] === 172 && p[1] >= 16 && p[1] <= 31) return true;
-    if (p[0] === 192 && p[1] === 168) return true;
-    if (p[0] === 100 && p[1] >= 64 && p[1] <= 127) return true; // CGNAT
-    if (p[0] >= 224) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const low = ip.toLowerCase();
-    if (low === '::1' || low === '::' || low.startsWith('fc') || low.startsWith('fd') || low.startsWith('fe80') || low.startsWith('::ffff:127.') || low.startsWith('::ffff:10.') || low.startsWith('::ffff:192.168.') || low.startsWith('::ffff:169.254.')) {
-      return true;
-    }
-    return false;
-  }
-  return true;
-}
-
-const REQUIRED_HEADERS = [
+export const REQUIRED_HEADERS = [
   {
     key: 'strict-transport-security',
     label: 'Strict-Transport-Security (HSTS)',
     weight: 20,
-    risk: 'Koneksi pengunjung berisiko di-downgrade ke HTTP di Wi-Fi publik.',
+    risk: 'Koneksi pengunjung berisiko di-downgrade ke HTTP di jaringan tidak tepercaya.',
     fix: 'Strict-Transport-Security: max-age=31536000; includeSubDomains'
   },
   {
     key: 'content-security-policy',
     label: 'Content-Security-Policy (CSP)',
     weight: 25,
-    risk: 'Permukaan serangan XSS & injeksi skrip pihak ketiga jauh lebih luas.',
+    risk: 'Permukaan serangan XSS dan injeksi skrip pihak ketiga jauh lebih luas.',
     fix: "Content-Security-Policy: default-src 'self'; object-src 'none'; frame-ancestors 'self'"
   },
   {
@@ -59,7 +33,7 @@ const REQUIRED_HEADERS = [
     key: 'referrer-policy',
     label: 'Referrer-Policy',
     weight: 15,
-    risk: 'URL sensitif/parameter query dapat bocor ke situs eksternal.',
+    risk: 'URL sensitif atau parameter query dapat bocor ke situs eksternal.',
     fix: 'Referrer-Policy: strict-origin-when-cross-origin'
   },
   {
@@ -71,7 +45,7 @@ const REQUIRED_HEADERS = [
   }
 ];
 
-function computeGrade(score) {
+export function computeGrade(score) {
   if (score >= 90) return 'A';
   if (score >= 75) return 'B';
   if (score >= 55) return 'C';
@@ -79,57 +53,56 @@ function computeGrade(score) {
   return 'F';
 }
 
-export async function scanPublicSecurityHeaders(rawInput) {
-  const cleaned = String(rawInput || '').trim();
-  if (!cleaned) throw new Error('Masukkan domain atau URL HTTPS yang ingin diperiksa.');
-  const withProto = /^https?:\/\//i.test(cleaned) ? cleaned : `https://${cleaned}`;
+function getHeaderStr(headers, key) {
+  const val = headers?.[key.toLowerCase()];
+  if (Array.isArray(val)) return val.join(', ');
+  return val ? String(val) : null;
+}
 
-  let parsed;
-  try {
-    parsed = new URL(withProto);
-  } catch {
-    throw new Error('Format URL tidak valid. Contoh: example.com atau https://example.com');
+/**
+ * Evaluates a completed passive HTTP response (already fetched through safePassiveGet).
+ * Returns "tidak dapat dinilai" (assessable: false, grade: null, score: null) on 403/429/WAF/challenge!
+ */
+export function evaluatePassiveHeadersResponse(httpResult) {
+  const {
+    initialUrl,
+    finalUrl,
+    hostname,
+    isHttps,
+    statusCode,
+    headers,
+    resolvedIps,
+    redirectChain,
+    scopeCheck,
+    waf
+  } = httpResult;
+
+  if (waf?.blocked) {
+    return {
+      target: initialUrl,
+      hostname,
+      finalUrl,
+      httpStatus: statusCode,
+      isHttps,
+      resolvedIps,
+      redirectChain,
+      scopeCheck,
+      assessable: false,
+      assessmentStatus: 'tidak dapat dinilai',
+      assessmentReason: waf.reason,
+      score: null,
+      grade: null,
+      exposedServer: getHeaderStr(headers, 'server'),
+      checks: [],
+      missingCount: null,
+      nginxSnippet: '# Respons diblokir WAF / 403 / 429 / Challenge — header aplikasi tidak dapat dinilai secara valid.',
+      scannedAt: new Date().toISOString()
+    };
   }
 
-  if (!['https:', 'http:'].includes(parsed.protocol)) {
-    throw new Error('Hanya skema http/https publik yang diizinkan.');
-  }
-
-  const hostname = parsed.hostname.toLowerCase();
-  if (hostname === 'localhost' || hostname.endsWith('.local') || hostname.endsWith('.internal')) {
-    throw new Error('Diblokir oleh proteksi anti-SSRF: host lokal/internal tidak boleh dipindai.');
-  }
-
-  // Resolve DNS and block private/loopback/metadata IPs before making any HTTP request
-  const addresses = await dns.lookup(hostname, { all: true }).catch(() => {
-    throw new Error(`Domain "${hostname}" tidak ditemukan (DNS gagal).`);
-  });
-  if (!addresses.length || addresses.some((a) => isPrivateOrBlockedIp(a.address))) {
-    throw new Error('Diblokir oleh proteksi anti-SSRF: IP tujuan termasuk jaringan privat/internal.');
-  }
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
-  let response;
-  try {
-    response = await fetch(parsed.toString(), {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'AI-Studio-HQ-Passive-Header-Checker/1.0 (Authorized White-Hat Audit)'
-      }
-    });
-  } catch (err) {
-    clearTimeout(timeout);
-    throw new Error(`Gagal menghubungi ${hostname}: ${err.message}`);
-  }
-  clearTimeout(timeout);
-
-  // Inspect only public HTTP response headers (strictly non-intrusive passive read)
   let score = 0;
   const checks = REQUIRED_HEADERS.map((h) => {
-    const val = response.headers.get(h.key);
+    const val = getHeaderStr(headers, h.key);
     const present = Boolean(val && val.trim());
     if (present) score += h.weight;
     return {
@@ -143,38 +116,55 @@ export async function scanPublicSecurityHeaders(rawInput) {
     };
   });
 
-  const exposedServer = response.headers.get('x-powered-by') || response.headers.get('server') || null;
+  const exposedServer = getHeaderStr(headers, 'x-powered-by') || getHeaderStr(headers, 'server') || null;
   if (exposedServer && /\d/.test(exposedServer)) {
     score = Math.max(0, score - 5);
   }
 
   const grade = computeGrade(score);
   const missing = checks.filter((c) => !c.present);
-  const missingNames = missing.slice(0, 3).map((m) => m.key.toUpperCase()).join(', ');
-
-  // Auto-generate personalized ethical outreach message for Arif (Client Hunter)
-  const outreachDraft =
-    missing.length > 0
-      ? `Halo Kak, saya Rifqy (mahasiswa Informatika fokus keamanan web). Kemarin sempat membuka ${hostname} dan melihat konfigurasi HTTP security header-nya mendapat skor ${grade} (${score}/100) karena ${missingNames} belum aktif sehingga rentan clickjacking/peringatan browser. Saya sudah siapkan ringkasan 1 halaman gratis berisi penjelasan singkat & potongan perbaikannya (pengerjaan hardening penuh hanya 3 hari kerja tanpa downtime). Boleh saya kirimkan ringkasannya ke sini?`
-      : `Halo Kak, saya Rifqy — saya lihat konfigurasi HTTP security header ${hostname} sudah sangat rapi (Skor ${grade}, ${score}/100). Kalau tim sedang mencari bantuan audit OWASP berkala atau otomatisasi monitoring keamanan, senang sekali bisa berdiskusi singkat.`;
-
-  const nginxSnippet = missing
-    .map((m) => `add_header ${m.fix} always;`)
-    .join('\n');
+  const nginxSnippet = missing.map((m) => `add_header ${m.fix} always;`).join('\n');
 
   return {
-    target: parsed.toString(),
+    target: initialUrl,
     hostname,
-    finalUrl: response.url,
-    httpStatus: response.status,
-    isHttps: response.url.startsWith('https://'),
+    finalUrl,
+    httpStatus: statusCode,
+    isHttps,
+    resolvedIps,
+    redirectChain,
+    scopeCheck,
+    assessable: true,
+    assessmentStatus: 'dinilai',
+    assessmentReason: null,
     score,
     grade,
     exposedServer,
     checks,
     missingCount: missing.length,
-    nginxSnippet: nginxSnippet || '# Semua 6 security header utama sudah aktif!',
-    outreachDraft,
+    nginxSnippet: nginxSnippet || '# Semua 6 security header utama sudah aktif.',
     scannedAt: new Date().toISOString()
+  };
+}
+
+/**
+ * Passive HTTP security header check routed strictly through safePassiveGet.
+ * Caller MUST supply a server-side scopeValidator (no unscoped requests allowed).
+ */
+export async function scanPublicSecurityHeaders(
+  rawInput,
+  { scopeValidator, lookupFn = null, transportFn = null, maxRedirects, maxBytes, timeoutMs } = {}
+) {
+  const httpResult = await safePassiveGet(rawInput, {
+    scopeValidator,
+    lookupFn,
+    transportFn,
+    maxRedirects,
+    maxBytes,
+    timeoutMs
+  });
+  return {
+    report: evaluatePassiveHeadersResponse(httpResult),
+    httpResult
   };
 }
