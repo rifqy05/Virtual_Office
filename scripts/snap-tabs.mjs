@@ -29,7 +29,8 @@ try {
     const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
     for (const tab of tabsArg) {
       await page.goto(`${BASE}/?tab=${tab}`, { waitUntil: 'networkidle' });
-      await page.waitForTimeout(800);
+      await page.waitForFunction((t) => document.body.dataset.division === t, tab, { timeout: 10000 });
+      await page.waitForTimeout(900);
       const outPath = path.join(outDir, `${tab}-${vp.name}.png`);
       await page.screenshot({ path: outPath });
       const fontInfo = await page.evaluate(() => ({

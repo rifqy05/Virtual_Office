@@ -600,6 +600,7 @@ function renderRingkasanTab() {
 }
 
 function renderCurrentView() {
+  document.documentElement.dataset.division = ctx.tab;
   document.body.dataset.division = ctx.tab;
   mainEl.dataset.division = ctx.tab;
   document.querySelectorAll('.nav-tab').forEach((btn) => {

@@ -680,6 +680,16 @@ class HQStore {
     return item;
   }
 
+  deleteItem(id) {
+    const before = this.state.items.length;
+    this.state.items = this.state.items.filter((i) => i.id !== id);
+    if (this.state.items.length !== before) {
+      this._save();
+      return true;
+    }
+    return false;
+  }
+
   addActivity(entry) {
     const record = {
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

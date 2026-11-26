@@ -914,6 +914,13 @@ app.delete('/api/ledger/leads/:id', (req, res) => {
   } catch (err) { res.status(400).json({ ok: false, error: err.message }); }
 });
 
+app.delete('/api/items/:id', (req, res) => {
+  const removed = store.deleteItem(req.params.id);
+  if (!removed) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan' });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, id: req.params.id });
+});
+
 // === 1-CLICK READY-TO-UPLOAD / READY-TO-SELL ZIP EXPORT PACK ===
 app.get('/api/export/pack/:id', async (req, res) => {
   const item = store.getItem(req.params.id);
