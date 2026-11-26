@@ -3310,3 +3310,137 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 body.showcase-clean .topbar {
   opacity: 0.92;
 }
+
+
+/* === 3D Keyframe Drop/Upload Bar, Inline Quick Editor, & Mini CRM Workspace === */
+.kf-uploader-bar {
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kf-thumb-strip {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kf-thumb-item {
+  position: relative;
+  width: 68px;
+  aspect-ratio: 9 / 16;
+  border-radius: 9px;
+  overflow: hidden;
+  border: 1.5px solid var(--border-oak);
+  background: #0B1219;
+}
+.kf-thumb-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.kf-thumb-tag {
+  position: absolute;
+  left: 4px;
+  bottom: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #FFF;
+  background: rgba(9, 13, 18, 0.78);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.kf-thumb-del {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 0;
+  background: rgba(220, 38, 38, 0.9);
+  color: #FFF;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.inline-editor-card {
+  background: #FFFBF5;
+  border: 1.5px solid rgba(196, 85, 45, 0.35);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.inline-slides-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+.inline-slide-box {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-oak);
+  border-radius: 10px;
+  padding: 9px;
+}
+
+.crm-workspace {
+  padding: 16px 18px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.crm-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+}
+.crm-kpi {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-oak);
+  border-radius: 11px;
+  padding: 10px 13px;
+}
+.crm-kpi-k {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.crm-kpi-v {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--ink-primary);
+  margin-top: 3px;
+}
+.crm-add-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  padding: 11px;
+  border-radius: 11px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-oak);
+  align-items: center;
+}
+.crm-prod-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+}
+.crm-prod-card {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-oak);
+  border-radius: 11px;
+  padding: 11px 13px;
+}

@@ -10,7 +10,8 @@ import { renderCarouselForItem } from './carouselRenderer.mjs';
 import { AutopilotManager, exportAnimationProductionPack } from './autopilot.mjs';
 import { scanPublicSecurityHeaders } from './headerScanner.mjs';
 import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
-import { OPUSCAR_LIB, getOpuscarCatalog, getOpuscarStyleSpec, renderOpuscarFilmForItem } from './opuscarEngine.mjs';
+import { OPUSCAR_LIB, getOpuscarCatalog, getOpuscarStyleSpec, renderOpuscarFilmForItem, listItemCinemaKeyframes } from './opuscarEngine.mjs';
+import { getCrmSummary, addCrmLead, updateCrmLead, deleteCrmLead, updateDigitalProduct } from './crmStore.mjs';
 import { resourceGuard } from './resourceGuard.mjs';
 import { PersistentJobQueue } from './jobQueue.mjs';
 import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
@@ -32,7 +33,7 @@ const PORT = Number(process.env.HQ_PORT || 4173);
 const HOST = '127.0.0.1';
 
 const app = express();
-app.use(express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '25mb' }));
 
 // Static assets & rendered 1080x1350 carousel PNGs (all on Drive D:; no-store for renders/videos so browser always shows newest output!)
 app.use('/renders', express.static(path.join(APP_ROOT, 'public', 'renders'), {
@@ -178,6 +179,7 @@ wss.on('connection', (ws) => {
         knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
         officeLayout: loadOfficeLayout(),
         bugBountyWorkspace: loadBugBountyWorkspace(),
+        crm: getCrmSummary(),
         telemetry: getSystemTelemetry()
       }
     })
@@ -204,6 +206,7 @@ app.get('/api/bootstrap', (_req, res) => {
     knowledgeCount: jobQueue.queryKnowledge({ limit: 200 }).length,
     officeLayout: loadOfficeLayout(),
     bugBountyWorkspace: loadBugBountyWorkspace(),
+    crm: getCrmSummary(),
     telemetry: getSystemTelemetry()
   });
 });
@@ -615,6 +618,142 @@ app.post('/api/tools/check-headers', async (req, res) => {
     });
     broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
     res.json({ ok: true, report });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// === 3D KEYFRAME UPLOAD / MANAGEMENT (BEBAS KUOTA — DROP GAMBAR 3D DARI WHISK/IMAGEFX/GEMINI!) ===
+app.get('/api/items/:id/keyframes', (req, res) => {
+  res.json({ ok: true, keyframes: listItemCinemaKeyframes(req.params.id) });
+});
+
+app.post('/api/items/:id/keyframes', async (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan' });
+  const files = Array.isArray(req.body?.files) ? req.body.files : [];
+  if (!files.length) return res.status(400).json({ ok: false, error: 'Pilih minimal 1 gambar PNG/JPG/WEBP.' });
+  const fsMod = await import('node:fs');
+  const safeId = String(item.id).replace(/[^a-z0-9-_]/gi, '');
+  const dir = path.join(APP_ROOT, 'public', 'assets', 'cinema', safeId);
+  fsMod.mkdirSync(dir, { recursive: true });
+  const existing = fsMod.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f));
+  let idx = existing.length + 1;
+  const saved = [];
+  for (const f of files.slice(0, 6)) {
+    const m = String(f.dataUrl || '').match(/^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$/i);
+    if (!m) continue;
+    const ext = m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase();
+    const buf = Buffer.from(m[2].replace(/\s+/g, ''), 'base64');
+    if (buf.length > 15 * 1024 * 1024) continue;
+    const fname = `scene-${String(idx++).padStart(2, '0')}-${Date.now().toString(36)}.${ext}`;
+    fsMod.writeFileSync(path.join(dir, fname), buf);
+    saved.push(fname);
+  }
+  if (!saved.length) return res.status(400).json({ ok: false, error: 'Format gambar tidak valid (gunakan PNG/JPG/WEBP < 15 MB).' });
+  const keyframes = listItemCinemaKeyframes(item.id);
+  store.addActivity({
+    source: 'video',
+    employeeId: 'tiara',
+    title: `${saved.length} Keyframe 3D Diorama diunggah untuk ${item.title.slice(0, 34)}`,
+    detail: `Tersimpan di ${dir} — siap render gaya Hybrid 3D Cutaway (hardcore-info)!`
+  });
+  broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+  res.json({ ok: true, saved, keyframes });
+});
+
+app.delete('/api/items/:id/keyframes/:filename', async (req, res) => {
+  const fsMod = await import('node:fs');
+  const safeId = String(req.params.id || '').replace(/[^a-z0-9-_]/gi, '');
+  const safeFile = path.basename(String(req.params.filename || ''));
+  const targetPath = path.join(APP_ROOT, 'public', 'assets', 'cinema', safeId, safeFile);
+  if (fsMod.existsSync(targetPath)) fsMod.unlinkSync(targetPath);
+  res.json({ ok: true, keyframes: listItemCinemaKeyframes(safeId) });
+});
+
+// === INLINE QUICK EDITOR FOR TITLE, HOOK/BODY/CTA, 7 SLIDES & CAPTIONS ===
+app.patch('/api/items/:id/content', (req, res) => {
+  const item = store.getItem(req.params.id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Item tidak ditemukan' });
+  const body = req.body || {};
+  const patch = {};
+  if (typeof body.title === 'string' && body.title.trim()) patch.title = body.title.trim();
+  if (body.script && typeof body.script === 'object') {
+    patch.script = { ...(item.script || {}) };
+    if (typeof body.script.hook === 'string') patch.script.hook = body.script.hook.trim();
+    if (typeof body.script.body === 'string') patch.script.body = body.script.body.trim();
+    if (typeof body.script.cta === 'string') patch.script.cta = body.script.cta.trim();
+    if (Array.isArray(body.script.slides)) {
+      patch.script.slides = body.script.slides.map((sl, i) => ({
+        tag: String(sl.tag || item.script?.slides?.[i]?.tag || `POIN 0${i + 1}`).trim(),
+        headline: String(sl.headline || '').trim(),
+        body: String(sl.body || '').trim()
+      }));
+    }
+  }
+  if (body.captions && typeof body.captions === 'object') {
+    patch.captions = { ...(item.captions || {}) };
+    if (typeof body.captions.igTiktok === 'string') patch.captions.igTiktok = body.captions.igTiktok.trim();
+    if (typeof body.captions.xThread === 'string') patch.captions.xThread = body.captions.xThread.trim();
+  }
+  const updated = store.updateItem(item.id, patch);
+  store.addActivity({
+    source: 'approval',
+    employeeId: item.ownerId || 'bima',
+    title: `Naskah diperbarui cepat (Inline Editor): ${updated.title.slice(0, 38)}`,
+    detail: 'Siap langsung Render Ulang carousel/video sesuai revisi kamu.'
+  });
+  broadcast({ type: 'state_sync', payload: store.getState() });
+  res.json({ ok: true, item: updated });
+});
+
+// === MINI CRM PIPELINE KLIEN (ARIF) & PRODUK DIGITAL (AYU) ===
+app.get('/api/crm', (_req, res) => {
+  res.json({ ok: true, crm: getCrmSummary() });
+});
+
+app.post('/api/crm/leads', (req, res) => {
+  try {
+    const out = addCrmLead(req.body || {});
+    store.addActivity({
+      source: 'business',
+      employeeId: 'arif',
+      title: `${out.updated ? 'Prospek diperbarui' : 'Prospek baru disimpan'} di CRM: ${out.lead.company}`,
+      detail: `${out.lead.domain} • Skor ${out.lead.grade} (${out.lead.score}/100) • Est. Rp${out.lead.valueIdr.toLocaleString('id-ID')}`
+    });
+    broadcast({ type: 'crm_sync', payload: out.crm });
+    broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/crm/leads/:id', (req, res) => {
+  try {
+    const out = updateCrmLead(req.params.id, req.body || {});
+    broadcast({ type: 'crm_sync', payload: out.crm });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/crm/leads/:id', (req, res) => {
+  try {
+    const out = deleteCrmLead(req.params.id);
+    broadcast({ type: 'crm_sync', payload: out.crm });
+    res.json({ ok: true, ...out });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.patch('/api/crm/products/:id', (req, res) => {
+  try {
+    const out = updateDigitalProduct(req.params.id, req.body || {});
+    broadcast({ type: 'crm_sync', payload: out.crm });
+    res.json({ ok: true, ...out });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }

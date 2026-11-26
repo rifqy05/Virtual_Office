@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn, execFileSync } from 'node:child_process';
+import ffmpegStaticPath from 'ffmpeg-static';
 import { APP_ROOT } from './catalog.mjs';
 
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
@@ -205,7 +206,7 @@ function extractVideoCoverPng(mp4Path) {
   const outPng = path.join(TEMP_ROOT, `cover-${Date.now()}-${Math.floor(Math.random() * 999)}.png`);
   try {
     execFileSync(
-      'ffmpeg',
+      ffmpegStaticPath || 'ffmpeg',
       ['-y', '-ss', '2.4', '-i', mp4Path, '-vframes', '1', '-q:v', '2', outPng],
       { stdio: 'ignore', timeout: 15000 }
     );

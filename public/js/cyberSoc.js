@@ -231,6 +231,9 @@ export function renderBugBountyWorkbench(ctx) {
               <div style="font-size:11.5px;color:var(--soc-muted);margin-top:2px;">Skor Header: <strong>${escapeHtml(r.grade)} (${r.score}/100)</strong> • ${r.missingCount} dari 6 header utama belum aktif • Diinspeksi pasif ${new Date(r.scannedAt).toLocaleTimeString('id-ID')}</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sage btn-sm" data-save-to-crm title="Simpan hasil audit pasif ini ke tabel Mini CRM Pipeline Klien Arif di tab Cuan &amp; Bisnis">
+                ${icon('send')} Simpan ke Pipeline Arif (CRM)
+              </button>
               <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>
                 ${icon('check')} ${ctx.socExportingPdf ? 'Mencetak PDF...' : 'Unduh Laporan Audit PDF (CyberByte ID)'}
               </button>

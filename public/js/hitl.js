@@ -176,6 +176,39 @@ function renderOpuscarStudioPanel(item, ctx) {
         ${featuredCards}
       </div>
 
+      <!-- 3D Cutaway Keyframe Drop / Upload Bar (Bebas Kuota — Whisk / ImageFX / Gemini Web -> Hybrid Chinampa Mode!) -->
+      <div class="kf-uploader-bar">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <div style="font-size:12px;font-weight:800;color:var(--ink-primary);">Keyframe 3D Diorama Cutaway (${(ctx?.itemKeyframesMap?.[item.id] || []).length} gambar aktif — Bebas Kuota!)</div>
+            <div style="font-size:11.5px;color:var(--ink-secondary);">Upload 1–4 gambar 9:16 dari <strong>Google Whisk / ImageFX / Gemini Web</strong> → klik <strong>Render Film Opuscar (hardcore-info)</strong> agar otomatis jadi video Hybrid 3D sekelas Chinampa!</div>
+          </div>
+          <label class="btn btn-sage btn-sm" style="cursor:pointer;">
+            ${icon('layers')} ${ctx?.uploadingKeyframesId === item.id ? 'Mengunggah...' : '+ Upload / Drop Gambar 3D'}
+            <input type="file" accept="image/png,image/jpeg,image/webp" multiple data-upload-keyframes="${item.id}" style="display:none;" />
+          </label>
+        </div>
+        ${
+          (ctx?.itemKeyframesMap?.[item.id] || []).length
+            ? `
+          <div class="kf-thumb-strip">
+            ${(ctx.itemKeyframesMap[item.id] || [])
+              .map(
+                (kf, idx) => `
+              <div class="kf-thumb-item">
+                <img src="${kf.url}" alt="Keyframe 0${idx + 1}" />
+                <span class="mono kf-thumb-tag">KF 0${idx + 1}</span>
+                <button type="button" class="kf-thumb-del" data-delete-keyframe="${item.id}" data-kf-file="${escapeHtml(kf.filename)}" title="Hapus keyframe">×</button>
+              </div>
+            `
+              )
+              .join('')}
+          </div>
+        `
+            : ''
+        }
+      </div>
+
       <div class="opuscar-picker-row">
         <div style="flex:1;min-width:240px;">
           <label class="field-label" style="margin-bottom:4px;">Jelajahi Seluruh ${op.count || 99} Style Lemo-Opuscar (15 Kategori)</label>
@@ -773,9 +806,14 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
         </div>
 
         <div class="action-bar">
-          <button type="button" class="btn btn-primary" data-render-carousel="${activeItem.id}" ${isRendering ? 'disabled' : ''}>
-            ${icon('layers')} ${isRendering ? 'Merender 7 Slide PNG (Chrome Headless)...' : 'Approve & lanjut ke carousel'}
-          </button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <button type="button" class="btn btn-primary" data-render-carousel="${activeItem.id}" ${isRendering ? 'disabled' : ''}>
+              ${icon('layers')} ${isRendering ? 'Merender 7 Slide PNG (Chrome Headless)...' : 'Approve & lanjut ke carousel'}
+            </button>
+            <button type="button" class="btn ${ctx.inlineEditItemId === activeItem.id ? 'btn-sage' : 'btn-secondary'}" data-toggle-inline-edit="${activeItem.id}">
+              ${icon('sparkles')} ${ctx.inlineEditItemId === activeItem.id ? 'Tutup Editor Cepat' : 'Edit Teks & Slide Cepat'}
+            </button>
+          </div>
 
           <div class="inline-schedule">
             <input type="date" class="input mono" id="sched-date-${activeItem.id}" value="${escapeHtml(activeItem.scheduledDate || '')}" aria-label="Tanggal tayang" />
@@ -785,6 +823,86 @@ export function renderHitlWorkspace(ctx, { category, title, subtitle, showCalend
             </button>
           </div>
         </div>
+
+        ${
+          ctx.inlineEditItemId === activeItem.id
+            ? `
+          <form class="inline-editor-card" data-inline-edit-form="${activeItem.id}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <h3 class="panel-title" style="margin:0;">Editor Cepat Inline (Human-in-the-Loop 5 Detik)</h3>
+                <div style="font-size:11.5px;color:var(--ink-secondary);">Ubah langsung judul, hook, naskah slide, atau caption lalu simpan &amp; render ulang tanpa menunggu agen dari nol.</div>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="submit" class="btn btn-secondary btn-sm" data-edit-mode="save">Simpan Teks</button>
+                ${
+                  activeItem.category === 'sosmed' || slides.length
+                    ? `<button type="submit" class="btn btn-primary btn-sm" data-edit-mode="save-render">Simpan &amp; Render Ulang 7 Slide PNG</button>`
+                    : ''
+                }
+              </div>
+            </div>
+
+            <div>
+              <label class="field-label">Judul Konten</label>
+              <input name="title" class="input" value="${escapeHtml(activeItem.title)}" required />
+            </div>
+
+            <div class="script-grid">
+              <div>
+                <label class="field-label">Hook Pembuka (0–3 Detik)</label>
+                <textarea name="hook" class="textarea" style="min-height:66px;">${escapeHtml(activeItem.script?.hook || '')}</textarea>
+              </div>
+              <div>
+                <label class="field-label">Inti Pesan &amp; Bukti</label>
+                <textarea name="body" class="textarea" style="min-height:66px;">${escapeHtml(activeItem.script?.body || '')}</textarea>
+              </div>
+              <div>
+                <label class="field-label">CTA &amp; Jembatan Monetisasi</label>
+                <textarea name="cta" class="textarea" style="min-height:66px;">${escapeHtml(activeItem.script?.cta || '')}</textarea>
+              </div>
+            </div>
+
+            ${
+              (activeItem.script?.slides || []).length
+                ? `
+              <div>
+                <label class="field-label" style="margin-bottom:6px;">Edit Langsung Teks Slide 01 – 0${activeItem.script.slides.length} (Carousel 1080×1350)</label>
+                <div class="inline-slides-grid">
+                  ${activeItem.script.slides
+                    .map(
+                      (sl, idx) => `
+                    <div class="inline-slide-box">
+                      <div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">
+                        <span class="mono" style="font-size:10.5px;font-weight:800;color:var(--accent-terracotta);">0${idx + 1}</span>
+                        <input name="slide_tag_${idx}" class="input" style="height:26px;font-size:11px;padding:2px 7px;" value="${escapeHtml(sl.tag || '')}" placeholder="Tag slide" />
+                      </div>
+                      <input name="slide_head_${idx}" class="input" style="height:30px;font-size:12px;font-weight:700;margin-bottom:5px;" value="${escapeHtml(sl.headline || '')}" placeholder="Headline slide" />
+                      <textarea name="slide_body_${idx}" class="textarea" style="min-height:54px;font-size:11.5px;">${escapeHtml(sl.body || '')}</textarea>
+                    </div>
+                  `
+                    )
+                    .join('')}
+                </div>
+              </div>
+            `
+                : ''
+            }
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <label class="field-label">Caption IG / TikTok / Reels</label>
+                <textarea name="captionIg" class="textarea" style="min-height:78px;font-size:12px;">${escapeHtml(activeItem.captions?.igTiktok || '')}</textarea>
+              </div>
+              <div>
+                <label class="field-label">Versi Thread X</label>
+                <textarea name="captionX" class="textarea" style="min-height:78px;font-size:12px;">${escapeHtml(activeItem.captions?.xThread || '')}</textarea>
+              </div>
+            </div>
+          </form>
+        `
+            : ''
+        }
 
         ${
           activeItem.script

@@ -4,6 +4,7 @@ import { officeEngine } from './officeEngine.js';
 import { renderHitlWorkspace } from './hitl.js';
 import { cgiStudio3d } from './cgiStudio3d.js';
 import { renderBugBountyWorkbench, computeCvss31Local } from './cyberSoc.js';
+import { renderCrmWorkspace } from './crmPanel.js';
 
 const ctx = {
   tab: 'ringkasan',
@@ -44,6 +45,11 @@ const ctx = {
   socExportingPdf: false,
   socCvss: { AV: 'N', AC: 'L', PR: 'N', UI: 'R', S: 'U', C: 'L', I: 'L', A: 'N' },
   socReportDraft: { title: '', impact: '', steps: '' },
+  crm: { leads: [], digitalProducts: [], metrics: { totalLeads: 0, activeCount: 0, wonCount: 0, pipelineIdr: 0, wonIdr: 0 } },
+  crmShowAddLead: false,
+  itemKeyframesMap: {},
+  uploadingKeyframesId: null,
+  inlineEditItemId: null,
   showVideoSafeZone: false,
   showcaseMode: false,
   lightbox: { itemId: null, index: 0 }
@@ -233,6 +239,7 @@ function renderLiveHeaderScannerWidget() {
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
                 <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Draf Outreach Personal Arif (Siap Kirim WA/Email)</span>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button type="button" class="btn btn-sage btn-sm" data-save-to-crm>${icon('send')} Simpan ke CRM</button>
                   <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>${icon('check')} Unduh Laporan Audit PDF</button>
                   <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.outreachDraft)}">${icon('copy')} Salin Outreach</button>
                 </div>
@@ -569,6 +576,7 @@ function renderCurrentView() {
       });
   } else if (ctx.tab === 'cuan') {
     mainEl.innerHTML =
+      renderCrmWorkspace(ctx) +
       renderLiveHeaderScannerWidget() +
       renderHitlWorkspace(ctx, {
         category: 'cuan',
@@ -595,7 +603,20 @@ function renderCurrentView() {
     const activeAnim = filtered.find((i) => i.id === ctx.selectedItemId) || filtered[0] || animItems[0];
     const initShot = Number(params.get('shot') || 0);
     const modeOverride = params.get('vmode') || null;
-    if (activeAnim) cgiStudio3d.mount(animaticMount, activeAnim, initShot, modeOverride);
+    if (activeAnim) {
+      cgiStudio3d.mount(animaticMount, activeAnim, initShot, modeOverride);
+      if (ctx.itemKeyframesMap[activeAnim.id] === undefined) {
+        ctx.itemKeyframesMap[activeAnim.id] = [];
+        api(`/api/items/${encodeURIComponent(activeAnim.id)}/keyframes`)
+          .then((r) => {
+            if (r.ok) {
+              ctx.itemKeyframesMap[activeAnim.id] = r.keyframes || [];
+              if (!isUserTyping() && ctx.tab === 'animasi') renderCurrentView();
+            }
+          })
+          .catch(() => {});
+      }
+    }
   } else {
     cgiStudio3d.destroyRenderer();
   }
@@ -1054,6 +1075,88 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.dataset.toggleInlineEdit) {
+    const id = target.dataset.toggleInlineEdit;
+    ctx.inlineEditItemId = ctx.inlineEditItemId === id ? null : id;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.deleteKeyframe) {
+    const id = target.dataset.deleteKeyframe;
+    const fname = target.dataset.kfFile;
+    try {
+      const res = await api(`/api/items/${encodeURIComponent(id)}/keyframes/${encodeURIComponent(fname)}`, { method: 'DELETE' });
+      ctx.itemKeyframesMap[id] = res.keyframes || [];
+      showToast('Keyframe 3D dihapus.', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-save-to-crm')) {
+    const report = ctx.socInspectResult || ctx.scanResult;
+    if (!report) {
+      showToast('Jalankan Audit Pasif dulu pada domain prospek sebelum menyimpan ke CRM.', 'error');
+      return;
+    }
+    const missingStr = (report.checks || []).filter((c) => !c.present).map((c) => c.key.toUpperCase()).slice(0, 4).join(', ');
+    try {
+      const res = await api('/api/crm/leads', {
+        method: 'POST',
+        body: JSON.stringify({
+          company: report.hostname,
+          domain: report.hostname,
+          grade: report.grade,
+          score: report.score,
+          missingHeaders: missingStr || 'Review Hardening',
+          outreachDraft: report.outreachDraft || ''
+        })
+      });
+      ctx.crm = res.crm;
+      showToast(`Prospek "${report.hostname}" disimpan ke Pipeline CRM Arif di tab Cuan & Bisnis!`, 'success');
+      if (ctx.tab === 'cuan') renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-toggle-add-crm-lead')) {
+    ctx.crmShowAddLead = !ctx.crmShowAddLead;
+    renderCurrentView();
+    return;
+  }
+
+  if (target.dataset.crmDelete) {
+    try {
+      const res = await api(`/api/crm/leads/${encodeURIComponent(target.dataset.crmDelete)}`, { method: 'DELETE' });
+      ctx.crm = res.crm;
+      showToast('Prospek dihapus dari pipeline.', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.dataset.crmAddSale) {
+    try {
+      const res = await api(`/api/crm/products/${encodeURIComponent(target.dataset.crmAddSale)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ salesCount: Number(target.dataset.crmNextSales || 1) })
+      });
+      ctx.crm = res.crm;
+      showToast('Penjualan produk digital dicatat! Omzet diperbarui.', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   if (target.dataset.cvssKey && target.dataset.cvssVal) {
     ctx.socCvss = { ...ctx.socCvss, [target.dataset.cvssKey]: target.dataset.cvssVal };
     renderCurrentView();
@@ -1330,6 +1433,52 @@ document.addEventListener('click', async (ev) => {
 });
 
 document.addEventListener('change', async (ev) => {
+  const kfInput = ev.target.closest('[data-upload-keyframes]');
+  if (kfInput && kfInput.files?.length) {
+    const id = kfInput.dataset.uploadKeyframes;
+    ctx.uploadingKeyframesId = id;
+    renderCurrentView();
+    try {
+      const readDataUrl = (file) =>
+        new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve({ name: file.name, dataUrl: String(fr.result || '') });
+          fr.onerror = reject;
+          fr.readAsDataURL(file);
+        });
+      const files = await Promise.all([...kfInput.files].slice(0, 6).map(readDataUrl));
+      const res = await api(`/api/items/${encodeURIComponent(id)}/keyframes`, {
+        method: 'POST',
+        body: JSON.stringify({ files })
+      });
+      ctx.itemKeyframesMap[id] = res.keyframes || [];
+      ctx.selectedOpuscarStyle = 'hardcore-info';
+      showToast(`${res.saved.length} Keyframe 3D terunggah! Style otomatis diarahkan ke hardcore-info — tinggal klik Render Film Opuscar!`, 'success');
+    } catch (err) {
+      showToast(`Gagal unggah keyframe: ${err.message}`, 'error');
+    } finally {
+      ctx.uploadingKeyframesId = null;
+      renderCurrentView();
+    }
+    return;
+  }
+
+  const crmStageSel = ev.target.closest('[data-crm-stage]');
+  if (crmStageSel) {
+    try {
+      const res = await api(`/api/crm/leads/${encodeURIComponent(crmStageSel.dataset.crmStage)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ stage: crmStageSel.value })
+      });
+      ctx.crm = res.crm;
+      showToast('Tahap pipeline klien diperbarui!', 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const progSel = ev.target.closest('[data-select-soc-program]');
   if (progSel) {
     ctx.socSelectedProgramId = progSel.value;
@@ -1374,6 +1523,84 @@ document.addEventListener('change', async (ev) => {
 });
 
 document.addEventListener('submit', async (ev) => {
+  const inlineForm = ev.target.closest('[data-inline-edit-form]');
+  if (inlineForm) {
+    ev.preventDefault();
+    const id = inlineForm.dataset.inlineEditForm;
+    const item = ctx.state.items.find((i) => i.id === id);
+    const fd = new FormData(inlineForm);
+    const submitterMode = ev.submitter?.dataset?.editMode || 'save';
+    const slides = (item?.script?.slides || []).map((sl, idx) => ({
+      tag: String(fd.get(`slide_tag_${idx}`) ?? sl.tag ?? ''),
+      headline: String(fd.get(`slide_head_${idx}`) ?? sl.headline ?? ''),
+      body: String(fd.get(`slide_body_${idx}`) ?? sl.body ?? '')
+    }));
+    const payload = {
+      title: String(fd.get('title') || item?.title || ''),
+      script: {
+        hook: String(fd.get('hook') || ''),
+        body: String(fd.get('body') || ''),
+        cta: String(fd.get('cta') || ''),
+        ...(slides.length ? { slides } : {})
+      },
+      captions: {
+        igTiktok: String(fd.get('captionIg') || ''),
+        xThread: String(fd.get('captionX') || '')
+      }
+    };
+    try {
+      const res = await api(`/api/items/${encodeURIComponent(id)}/content`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload)
+      });
+      const idx = ctx.state.items.findIndex((i) => i.id === id);
+      if (idx >= 0) ctx.state.items[idx] = res.item;
+      ctx.inlineEditItemId = null;
+      if (submitterMode === 'save-render') {
+        ctx.renderingItemId = id;
+        renderCurrentView();
+        showToast('Teks disimpan! Merender ulang 7 slide PNG terbaru via Chrome headless...');
+        const r2 = await api(`/api/items/${encodeURIComponent(id)}/render-carousel`, { method: 'POST', body: '{}' });
+        if (idx >= 0) ctx.state.items[idx] = r2.item;
+        ctx.renderingItemId = null;
+        showToast(`7 slide PNG terbaru selesai dirender! Skor QC Salsa: ${r2.manifest.designCritique.score}/100`, 'success');
+      } else {
+        showToast('Perubahan naskah, slide & caption tersimpan!', 'success');
+      }
+      renderCurrentView();
+    } catch (err) {
+      ctx.renderingItemId = null;
+      showToast(err.message, 'error');
+      renderCurrentView();
+    }
+    return;
+  }
+
+  const crmLeadForm = ev.target.closest('[data-add-crm-lead-form]');
+  if (crmLeadForm) {
+    ev.preventDefault();
+    const fd = new FormData(crmLeadForm);
+    try {
+      const res = await api('/api/crm/leads', {
+        method: 'POST',
+        body: JSON.stringify({
+          company: fd.get('company'),
+          domain: fd.get('domain'),
+          contact: fd.get('contact'),
+          packageName: fd.get('packageName'),
+          valueIdr: Number(fd.get('valueIdr') || 1250000)
+        })
+      });
+      ctx.crm = res.crm;
+      ctx.crmShowAddLead = false;
+      showToast(`Prospek "${res.lead.company}" masuk pipeline Arif!`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   const addProgForm = ev.target.closest('[data-add-soc-program-form]');
   if (addProgForm) {
     ev.preventDefault();
@@ -1540,6 +1767,7 @@ function connectWebSocket() {
         knowledgeCount: msg.payload.knowledgeCount ?? ctx.knowledgeCount,
         bugBountyWorkspace: msg.payload.bugBountyWorkspace || ctx.bugBountyWorkspace,
         socSelectedProgramId: ctx.socSelectedProgramId || msg.payload.bugBountyWorkspace?.programs?.[0]?.id || null,
+        crm: msg.payload.crm || ctx.crm,
         telemetry: msg.payload.telemetry,
         officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
       });
@@ -1547,6 +1775,9 @@ function connectWebSocket() {
       officeEngine.initActors(ctx.employees, ctx.employeeStates, ctx.studioCat);
       officeEngine.syncBackendJobs(ctx.jobSummary);
       renderCurrentViewSafe();
+    } else if (msg.type === 'crm_sync') {
+      ctx.crm = msg.payload;
+      if (ctx.tab === 'cuan') renderCurrentViewSafe();
     } else if (msg.type === 'soc_workspace_sync') {
       ctx.bugBountyWorkspace = msg.payload;
       if (ctx.tab === 'cyber') renderCurrentViewSafe();
@@ -1637,6 +1868,7 @@ api('/api/bootstrap')
       knowledgeCount: data.knowledgeCount ?? ctx.knowledgeCount,
       bugBountyWorkspace: data.bugBountyWorkspace || ctx.bugBountyWorkspace,
       socSelectedProgramId: ctx.socSelectedProgramId || data.bugBountyWorkspace?.programs?.[0]?.id || null,
+      crm: data.crm || ctx.crm,
       telemetry: data.telemetry,
       officeMode: params.get('mode') || data.state?.officeMode || 'siang'
     });

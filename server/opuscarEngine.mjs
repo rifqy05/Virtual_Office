@@ -225,6 +225,21 @@ const MIME = {
 
 const CINEMA_ASSETS_ROOT = path.join(APP_ROOT, 'public', 'assets', 'cinema');
 
+export function listItemCinemaKeyframes(itemId) {
+  const safeId = String(itemId || '').replace(/[^a-z0-9-_]/gi, '');
+  if (!safeId) return [];
+  const dir = path.join(CINEMA_ASSETS_ROOT, safeId);
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((f) => ({
+      filename: f,
+      url: `/assets/cinema/${encodeURIComponent(safeId)}/${encodeURIComponent(f)}?v=${Math.floor(fs.statSync(path.join(dir, f)).mtimeMs)}`
+    }));
+}
+
 function discoverCinemaKeyframes(itemId) {
   if (!itemId) return [];
   const dir = path.join(CINEMA_ASSETS_ROOT, String(itemId));
@@ -746,10 +761,17 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
     ];
     scaleStops = ['4.000 m • ABYSSAL', '15 cm • ORGAN CAHAYA', '2 nm • LUCIFERIN', '470 nm • FOTON'];
     sceneSpecs = scenes.map((sc, i) => ({
-      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'biolum-abyss' : i === 1 ? 'biolum-molecule' : i === 2 ? 'biolum-compare' : 'biolum-finale'),
-      kfIndex: i,
+      mode: keyframes.length > 0 ? 'keyframe' : (i === 0 ? 'biolum-abyss' : i === 1 ? 'biolum-molecule' : i === 2 ? 'biolum-compare' : 'biolum-finale'),
+      kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
+      zoomFrom: [1.02, 1.12, 1.18, 1.14][i % 4],
+      zoomTo:   [1.12, 1.24, 1.08, 1.02][i % 4],
+      panXFrom: [0.0, -0.02, 0.02, -0.01][i % 4],
+      panXTo:   [0.01, 0.02, -0.015, 0.0][i % 4],
+      panYFrom: [0.0, -0.04, 0.06, 0.01][i % 4],
+      panYTo:   [-0.02, -0.07, 0.02, 0.0][i % 4],
       transition: i === 1 ? 'cutaway-wipe' : 'fade',
       particles: i === 1 ? 'crystal-spark' : 'water-glint',
+      warmGlow: i === scenes.length - 1,
       showStatCard: i === 2,
       showSourceBadge: i === scenes.length - 1,
       callouts: i === 0
@@ -782,16 +804,27 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
     ];
     scaleStops = ['45 m • LAUT AEGEA', '34 cm • KOTAK KAYU', '5 mm • RODA GIGI', '19 THN • ORBIT'];
     sceneSpecs = scenes.map((sc, i) => ({
-      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'anti-wreck' : i === 1 ? 'anti-gears' : i === 2 ? 'anti-eclipse' : 'anti-gears'),
-      kfIndex: i,
+      mode: keyframes.length > 0 ? 'keyframe' : (i === 0 ? 'anti-wreck' : i === 1 ? 'anti-gears' : i === 2 ? 'anti-eclipse' : 'anti-gears'),
+      kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
+      zoomFrom: [1.03, 1.14, 1.20, 1.14][i % 4],
+      zoomTo:   [1.13, 1.26, 1.09, 1.02][i % 4],
+      panXFrom: [-0.01, -0.02, 0.02, 0.0][i % 4],
+      panXTo:   [0.01, 0.02, -0.015, 0.0][i % 4],
+      panYFrom: [0.02, -0.02, 0.05, 0.0][i % 4],
+      panYTo:   [-0.01, -0.05, 0.01, 0.0][i % 4],
       transition: i === 1 ? 'cutaway-wipe' : 'fade',
       particles: i === 0 ? 'water-glint' : 'sun-motes',
+      warmGlow: i === scenes.length - 1,
       showStatCard: i === 2,
       showSourceBadge: i === scenes.length - 1,
-      callouts: i === 1
+      callouts: i === 0
         ? [
-            { x: 0.50, y: 0.46, side: 'left', fig: 'GEAR b1', title: '223 GIGI SIKLUS SAROS', sub: 'Rasio astronomi presisi tinggi', accent: '#F59E0B', delay: 0.14 },
-            { x: 0.34, y: 0.58, side: 'right', fig: 'EPISIKEL', title: 'PIN-AND-SLOT BULAN', sub: 'Meniru orbit elips Kepler', accent: '#34D399', delay: 0.34 }
+            { x: 0.50, y: 0.62, side: 'left', fig: '100 SM', title: 'BANGKAI LAUT AEGEA', sub: 'Ditemukan di kedalaman 45 meter', accent: '#38BDF8', delay: 0.16 }
+          ]
+        : i === 1
+        ? [
+            { x: 0.50, y: 0.45, side: 'left', fig: 'GEAR b1', title: '223 GIGI SIKLUS SAROS', sub: 'Rasio astronomi presisi tinggi', accent: '#F59E0B', delay: 0.14 },
+            { x: 0.34, y: 0.56, side: 'right', fig: 'EPISIKEL', title: 'PIN-AND-SLOT BULAN', sub: 'Meniru orbit elips Kepler', accent: '#34D399', delay: 0.34 }
           ]
         : []
     }));
@@ -813,16 +846,27 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
     ];
     scaleStops = ['40 m • KANOPI', '3 m • AKAR INDUK', '50 µm • HIFA JAMUR', '30% • KARBON'];
     sceneSpecs = scenes.map((sc, i) => ({
-      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'wood-canopy' : i === 1 ? 'wood-hyphae' : i === 2 ? 'wood-exchange' : 'wood-hyphae'),
-      kfIndex: i,
+      mode: keyframes.length > 0 ? 'keyframe' : (i === 0 ? 'wood-canopy' : i === 1 ? 'wood-hyphae' : i === 2 ? 'wood-exchange' : 'wood-hyphae'),
+      kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
+      zoomFrom: [1.02, 1.12, 1.18, 1.14][i % 4],
+      zoomTo:   [1.12, 1.24, 1.08, 1.01][i % 4],
+      panXFrom: [-0.01, -0.02, 0.02, 0.0][i % 4],
+      panXTo:   [0.01, 0.015, -0.015, 0.0][i % 4],
+      panYFrom: [-0.04, 0.04, 0.06, 0.0][i % 4],
+      panYTo:   [-0.01, 0.07, 0.02, 0.0][i % 4],
       transition: i === 1 ? 'cutaway-wipe' : 'fade',
       particles: 'sun-motes',
+      warmGlow: i === scenes.length - 1,
       showStatCard: i === 2,
       showSourceBadge: i === scenes.length - 1,
-      callouts: i === 1
+      callouts: i === 0
         ? [
-            { x: 0.35, y: 0.56, side: 'right', fig: 'HIFA', title: 'SERAT MIKORIZA EMAS', sub: 'Menyambungkan akar antarpohon', accent: '#FBBF24', delay: 0.14 },
-            { x: 0.65, y: 0.45, side: 'left', fig: 'SIMBIOSIS', title: 'TRANSFER NUTRISI', sub: 'Pohon induk bantu bibit teduh', accent: '#34D399', delay: 0.34 }
+            { x: 0.48, y: 0.36, side: 'left', fig: 'KANOPI', title: 'POHON INDUK HUTAN', sub: 'Fotosintesis memasok gula karbon', accent: '#34D399', delay: 0.16 }
+          ]
+        : i === 1
+        ? [
+            { x: 0.35, y: 0.58, side: 'right', fig: 'HIFA', title: 'SERAT MIKORIZA EMAS', sub: 'Menyambungkan akar antarpohon', accent: '#FBBF24', delay: 0.14 },
+            { x: 0.65, y: 0.50, side: 'left', fig: 'SIMBIOSIS', title: 'TRANSFER NUTRISI', sub: 'Pohon induk bantu bibit teduh', accent: '#34D399', delay: 0.34 }
           ]
         : []
     }));
@@ -844,16 +888,27 @@ function buildStoryBlueprint(item, timeline, styleSlug, spec) {
     ];
     scaleStops = ['30 km • LERENG', '80 m • SUMUR IBU', '2 m • TEROWONGAN', '0 WATT • GRAVITASI'];
     sceneSpecs = scenes.map((sc, i) => ({
-      mode: keyframes.length > i ? 'keyframe' : (i === 0 ? 'qanat-desert' : i === 1 ? 'qanat-cutaway' : i === 2 ? 'qanat-evap' : 'qanat-cutaway'),
-      kfIndex: i,
+      mode: keyframes.length > 0 ? 'keyframe' : (i === 0 ? 'qanat-desert' : i === 1 ? 'qanat-cutaway' : i === 2 ? 'qanat-evap' : 'qanat-cutaway'),
+      kfIndex: keyframes.length > 0 ? (i % keyframes.length) : 0,
+      zoomFrom: [1.02, 1.13, 1.18, 1.14][i % 4],
+      zoomTo:   [1.12, 1.24, 1.08, 1.01][i % 4],
+      panXFrom: [0.02, -0.03, 0.02, 0.0][i % 4],
+      panXTo:   [-0.01, 0.02, -0.02, 0.0][i % 4],
+      panYFrom: [-0.03, 0.03, 0.05, 0.0][i % 4],
+      panYTo:   [0.0, 0.06, 0.01, 0.0][i % 4],
       transition: i === 1 ? 'cutaway-wipe' : 'fade',
       particles: i === 1 ? 'water-glint' : 'sun-motes',
+      warmGlow: i === scenes.length - 1,
       showStatCard: i === 2,
       showSourceBadge: i === scenes.length - 1,
-      callouts: i === 1
+      callouts: i === 0
         ? [
-            { x: 0.25, y: 0.44, side: 'right', fig: 'AKUIFER', title: 'SUMUR IBU (MOTHER WELL)', sub: 'Menyadap air dingin di kaki gunung', accent: '#38BDF8', delay: 0.14 },
-            { x: 0.66, y: 0.56, side: 'left', fig: '0.1% SLOPE', title: 'KEMIRINGAN GRAVITASI', sub: 'Mengalir mulus tanpa mengikis dinding', accent: '#F59E0B', delay: 0.34 }
+            { x: 0.62, y: 0.38, side: 'left', fig: 'OASIS', title: 'DESA GURUN PERSIA', sub: 'Tetap subur tanpa hujan berbulan-bulan', accent: '#F59E0B', delay: 0.16 }
+          ]
+        : i === 1
+        ? [
+            { x: 0.25, y: 0.50, side: 'right', fig: 'AKUIFER', title: 'SUMUR IBU (MOTHER WELL)', sub: 'Menyadap air dingin di kaki gunung', accent: '#38BDF8', delay: 0.14 },
+            { x: 0.66, y: 0.60, side: 'left', fig: '0.1% SLOPE', title: 'KEMIRINGAN GRAVITASI', sub: 'Mengalir mulus tanpa pompa listrik', accent: '#F59E0B', delay: 0.34 }
           ]
         : []
     }));
