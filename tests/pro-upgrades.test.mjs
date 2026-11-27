@@ -162,4 +162,7 @@ test('Skill registry discovers all newly added pro skills across Animasi, Sosmed
   assert.ok(slugs.includes('bug-bounty-evidence-gate'), 'Missing bug-bounty-evidence-gate skill');
   assert.ok(slugs.includes('red-owasp-evidence-review'), 'Missing red-owasp-evidence-review skill');
   assert.ok(slugs.includes('blue-backend-security-hardening'), 'Missing blue-backend-security-hardening skill');
+  assert.ok(slugs.includes('blue-triage-validation-gate'), 'Missing blue-triage-validation-gate skill');
+  assert.ok(slugs.includes('blue-evidence-hygiene-pii-redaction'), 'Missing blue-evidence-hygiene-pii-redaction skill');
+  assert.ok(slugs.includes('red-vrt-report-calibration'), 'Missing red-vrt-report-calibration skill');
 });

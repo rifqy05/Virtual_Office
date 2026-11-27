@@ -7,7 +7,7 @@ import { listCuratedSkills, loadSkillContent, classifySecurityOperation } from '
 test('Gate 3 Lazy Skill Registry loads all curated MIT skills cleanly from Drive D:', () => {
   const reg = listCuratedSkills();
   assert.equal(reg.opuscarInstalled, true);
-  assert.equal(reg.totalCuratedSkills, 34);
+  assert.equal(reg.totalCuratedSkills, 37);
 
   const resGroup = reg.groups.find((g) => g.domain === 'research');
   const socGroup = reg.groups.find((g) => g.domain === 'social');
@@ -16,13 +16,13 @@ test('Gate 3 Lazy Skill Registry loads all curated MIT skills cleanly from Drive
 
   assert.equal(resGroup.count, 5);
   assert.equal(socGroup.count, 7);
-  assert.equal(secGroup.count, 13);
+  assert.equal(secGroup.count, 16);
   assert.equal(animGroup.count, 9);
   assert.equal(animGroup.skills.filter((s) => s.assignedEmployee === 'tiara').length, 9);
 
   // Verify Blue Team -> Fajar and Red Team / AppSec -> Dimas
-  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'fajar').length, 7);
-  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'dimas').length, 6);
+  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'fajar').length, 9);
+  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'dimas').length, 7);
 
   // Verify NOTICE.md and LICENSE exist in every curated directory
   for (const g of reg.groups) {
