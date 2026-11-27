@@ -6,6 +6,56 @@ import { renderOpuscarFilmForItem } from './opuscarEngine.mjs';
 import { exportAnimationProductionPack } from './autopilot.mjs';
 import { runRakaThreeStageResearch } from './researchPipeline.mjs';
 import { computeTopicHash } from './creativeBrief.mjs';
+import { repurposeAnimasiToSosmed } from './sosmedStudio.mjs';
+import { renderCarouselForItem } from './carouselRenderer.mjs';
+import { buildReadyPackForItem } from './exportPackager.mjs';
+import { upsertAttribution } from './ledgerStore.mjs';
+
+export const READY_UPLOAD_ROOT = path.join(HQ_ROOT, 'siap-upload');
+
+export async function exportItemToReadyUploadDir(item) {
+  if (!item) return null;
+  const today = new Date().toISOString().slice(0, 10);
+  const dayDir = path.join(READY_UPLOAD_ROOT, today);
+  fs.mkdirSync(dayDir, { recursive: true });
+  const pack = await buildReadyPackForItem(item);
+  const outPath = path.join(dayDir, pack.filename);
+  fs.writeFileSync(outPath, pack.buffer);
+  return {
+    dayDir,
+    filePath: outPath,
+    filename: pack.filename,
+    sizeKB: Math.round(pack.buffer.length / 1024),
+    fileCount: pack.fileCount
+  };
+}
+
+export function listReadyUploadPacks(limit = 20) {
+  if (!fs.existsSync(READY_UPLOAD_ROOT)) return [];
+  const results = [];
+  const days = fs
+    .readdirSync(READY_UPLOAD_ROOT)
+    .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort()
+    .reverse();
+  for (const day of days) {
+    const dir = path.join(READY_UPLOAD_ROOT, day);
+    const files = fs.readdirSync(dir).filter((f) => f.endsWith('.zip')).sort().reverse();
+    for (const f of files) {
+      const fp = path.join(dir, f);
+      const st = fs.statSync(fp);
+      results.push({
+        date: day,
+        filename: f,
+        filePath: fp,
+        sizeMB: Number((st.size / 1024 / 1024).toFixed(2)),
+        updatedAt: st.mtime.toISOString()
+      });
+      if (results.length >= limit) return results;
+    }
+  }
+  return results;
+}
 
 const ASPECT_DIMENSIONS = {
   '9:16': { width: 1080, height: 1920 },
@@ -232,6 +282,7 @@ export function registerProductionHandlers({ jobQueue, workers, broadcast, store
             itemId,
             styleSlug: brief.visual_style,
             aspectRatio: brief.aspect_ratio,
+            targetDurationSec: Number(p.targetDurationSec || 60),
             voice: brief.voiceover?.voice || 'id-ID-ArdiNeural',
             fps: p.fps || 24
           }
@@ -295,7 +346,15 @@ export function registerProductionHandlers({ jobQueue, workers, broadcast, store
 
   // === HANDLER 2: ANIMATION AI PRODUCTION (Tiara -> opuscarEngine.mjs -> Salsa Video QC -> Auto-Handoff Bima) ===
   jobQueue.registerHandler('animation.produce', async (job, { setStage, setValidating }) => {
-    const { briefId, itemId, styleSlug = 'iso-infographic', aspectRatio = '9:16', voice = 'id-ID-ArdiNeural', fps = 24 } = job.payload || {};
+    const {
+      briefId,
+      itemId,
+      styleSlug = 'iso-infographic',
+      aspectRatio = '9:16',
+      targetDurationSec = 60,
+      voice = 'id-ID-ArdiNeural',
+      fps = 24
+    } = job.payload || {};
     const briefRec = briefId ? jobQueue.getCreativeBrief(briefId) : null;
     const item = storeInst.getItem(itemId);
     if (!item && !briefRec) {
@@ -312,21 +371,22 @@ export function registerProductionHandlers({ jobQueue, workers, broadcast, store
     };
 
     workers.setEmployeeWorking('tiara', {
-      taskLabel: `Render Opuscar (${styleSlug} ${aspectRatio})`,
+      taskLabel: `Render Opuscar ${targetDurationSec}s (${styleSlug})`,
       toolName: 'lemo-opuscar',
       source: 'worker',
       workerId: job.job_id,
-      autoIdleMs: 240_000
+      autoIdleMs: 360_000
     });
 
     try {
       setStage('Storyboard & Script Validation', `Tiara memuat Creative Brief ${briefId || targetItem.id}`);
-      setStage('Deterministic Rendering + Audio (-14 LUFS)', `Merender ${dims.width}×${dims.height} @ ${fps}fps (${styleSlug})`);
+      setStage('Deterministic Rendering + Audio (-14 LUFS)', `Merender ${dims.width}×${dims.height} @ ${fps}fps target ${targetDurationSec}s (${styleSlug})`);
 
       const renderFn = animationRenderer || renderOpuscarFilmForItem;
       const rendered = await renderFn(targetItem, {
         styleSlug,
         voice,
+        targetDurationSec,
         fps,
         width: dims.width,
         height: dims.height
@@ -463,69 +523,77 @@ export function registerProductionHandlers({ jobQueue, workers, broadcast, store
           scheduledTime: socialPkg.proposedSlot.time
         });
 
-        // Cross-Division Handoff: Bima ALSO prepares a companion 7-Slide Sosmed Carousel in tab "Sosmed" (status: butuh-lu, ZERO auto-publish!)
+        // Cross-Division 95% Auto Pipeline:
+        // 1) Repurpose real MP4 frames -> Visual Sosmed Carousel + 3 Hook A/B/C + Multi-platform copy
+        // 2) Render 7 PNG 1080x1350 + automated Design Critic (when running with real Chrome)
+        // 3) Auto-register UTM attribution in Tab Cuan
+        // 4) Auto-export ready-to-upload .ZIP packs into D:\ai-studio-hq\siap-upload\YYYY-MM-DD\
+        // 5) Halt cleanly in status: 'butuh-lu' (ZERO auto-publish!)
         const companionId = `socmed-from-${item.id}`;
-        if (item.category === 'animasi' && !storeInst.getItem(companionId)) {
-          const scenes = item.animationPack?.scenes || [];
-          const slides = [
-            {
-              tag: `${socialPkg.brandId === 'cyberbyte' ? 'CYBERBYTE' : 'AI CRAFT'} • CAROUSEL`,
-              headline: item.title.slice(0, 68),
-              body: briefObj.hook || item.summary,
-              highlight: 'Geser 7 slide untuk ringkasan visual + fakta primer'
-            },
-            ...scenes.slice(0, 4).map((sc, si) => ({
-              tag: `POIN 0${si + 1} • ${sc.time || 'RINGKAS'}`,
-              headline: String(sc.shot || item.title).slice(0, 64),
-              body: sc.vo || sc.shot,
-              highlight: `Diambil dari episode 9:16 • ${(item.sources?.[0]?.title || 'Sumber Terverifikasi').slice(0, 38)}`
-            })),
-            {
-              tag: 'INTISARI UTAMA',
-              headline: 'Kenapa Fakta Ini Penting Untuk Diingat?',
-              body: item.script?.body || item.summary,
-              highlight: `Skor Riset Nadia: ${item.viralScore || 90}/100`
-            },
-            {
-              tag: 'SIMPAN & TONTON VIDEO',
-              headline: 'Tonton Versi Animasi 9:16 Lengkapnya!',
-              body: item.script?.cta || `Follow ${socialPkg.brandId === 'cyberbyte' ? '@cyberbyte.id' : '@aicraft.studio'} buat fakta visual & animasi edukasi berikutnya.`,
-              highlight: `Simpan carousel ini • Link video di Bio`
-            }
-          ].slice(0, 7);
+        let companionItem = storeInst.getItem(companionId);
+        if (item.category === 'animasi' && !companionItem) {
+          setStage('Repurpose Video -> Carousel & Hook A/B/C', 'Bima mengekstrak 4 frame video & menyusun 3 opsi Hook...');
+          const seriesChoice = socialPkg.brandId === 'cyberbyte' ? 'lab-notes-tech' : 'editorial-magazine';
+          companionItem = repurposeAnimasiToSosmed(item, { series: seriesChoice, format: 'carousel-7' });
+          companionItem.id = companionId;
+          companionItem.sourceAnimId = item.id;
+          companionItem.fromAutopilot = true;
+          companionItem.status = 'butuh-lu';
 
-          storeInst.getState().items.unshift({
-            id: companionId,
-            sourceAnimId: item.id,
-            title: `[Carousel] ${item.title}`,
-            category: 'sosmed',
-            divisionId: 'divisi-content-growth',
-            ownerId: 'bima',
-            brandId: socialPkg.brandId,
-            platform: 'Instagram + TikTok + X',
-            format: 'Carousel 7 Slide (1080×1350)',
-            status: 'butuh-lu',
-            priority: 'P1',
-            fromAutopilot: true,
-            topicArea: item.topicArea,
-            sources: item.sources || [],
-            scheduledDate: socialPkg.proposedSlot.date,
-            scheduledTime: socialPkg.proposedSlot.time,
-            summary: item.summary,
-            script: {
-              hook: briefObj.hook || item.script?.hook || item.title,
-              body: item.script?.body || item.summary,
-              cta: item.script?.cta || 'Simpan carousel ini & bagikan ke teman kamu!',
-              slides
-            },
-            captions: {
-              igTiktok: socialPkg.captions.igTiktok,
-              xThread: socialPkg.captions.xThread
-            },
-            carousel: { rendered: false, renderedAt: null, slides: [], designCritique: null },
-            revisions: []
-          });
-          storeInst._save();
+          // Auto-render 7 PNG slides if Chrome is available and not running mocked unit test
+          if (!animationRenderer) {
+            try {
+              setStage('Auto-Render 7 PNG + Audit Kritikus Desain', 'Merender 7 slide PNG 1080x1350 + validasi kontras & overflow...');
+              const manifest = await renderCarouselForItem(companionItem, { series: seriesChoice, format: 'carousel-7' });
+              companionItem.carousel = {
+                rendered: true,
+                renderedAt: manifest.renderedAt,
+                outputDir: manifest.outputDir || null,
+                series: manifest.series,
+                seriesName: manifest.seriesName || manifest.series,
+                format: manifest.format,
+                threadPosts: manifest.threadPosts || companionItem.carousel?.threadPosts || [],
+                slides: manifest.slides,
+                designCritique: manifest.designCritique
+              };
+            } catch {
+              // Keep draft cleanly in butuh-lu even if Chrome was busy
+            }
+          }
+
+          if (typeof storeInst.upsertItem === 'function') {
+            storeInst.upsertItem(companionItem);
+          } else {
+            storeInst.getState().items.unshift(companionItem);
+            storeInst._save();
+          }
+        }
+
+        // Auto-register UTM links in Tab Cuan Ledger & export ready .ZIP packs into D:\ai-studio-hq\siap-upload\YYYY-MM-DD\
+        if (!animationRenderer) {
+          try {
+            upsertAttribution({
+              itemId: item.id,
+              title: item.title,
+              brandId: item.brandId || 'aicraft',
+              category: 'animasi'
+            });
+            if (companionItem) {
+              upsertAttribution({
+                itemId: companionItem.id,
+                title: companionItem.title,
+                brandId: companionItem.brandId || 'aicraft',
+                category: 'sosmed'
+              });
+            }
+            setStage('Ekspor Paket .ZIP Harian', 'Menyimpan paket video & carousel ke D:\\ai-studio-hq\\siap-upload\\...');
+            const videoZip = await exportItemToReadyUploadDir(item);
+            const carouselZip = companionItem ? await exportItemToReadyUploadDir(companionItem) : null;
+            if (videoZip) storeInst.updateItem(item.id, { readyPackExport: videoZip });
+            if (carouselZip && companionItem) storeInst.updateItem(companionItem.id, { readyPackExport: carouselZip });
+          } catch {
+            // Non-fatal: items remain cleanly in butuh-lu
+          }
         }
       }
 

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFile, spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import { APP_ROOT, HQ_ROOT, TEMP_ROOT } from './catalog.mjs';
-import { generateMotionFilmHtml } from './motionEngine.mjs';
+import { generateMotionFilmHtml, expandScenesForTargetDuration } from './motionEngine.mjs';
 import { PRIORITY_STYLE_PRESETS, resolveMotionPreset } from './motionPresets.mjs';
 import { runVideoQa } from '../scripts/qa-video.mjs';
 
@@ -36,7 +36,7 @@ function runExec(cmd, args, opts = {}) {
       cmd,
       args,
       {
-        timeout: opts.timeout || 240000,
+        timeout: opts.timeout || 540000,
         env: { ...process.env, TEMP: TEMP_ROOT, TMP: TEMP_ROOT, PYTHONPATH: 'D:\\python-libs' },
         maxBuffer: 16 * 1024 * 1024
       },
@@ -2605,12 +2605,14 @@ function writeTreatmentAndCredits(filmDir, bp, spec) {
   fs.writeFileSync(path.join(filmDir, 'CREDITS.md'), credits, 'utf8');
 }
 
-// === 7. Full End-to-End Opuscar Production Pipeline for Any HQ Item (Fase 3 Motion Engine + Anti-Cheat QA) ===
-export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infographic', voice = 'id-ID-ArdiNeural', fps = 24, width = 1080, height = 1920 } = {}) {
-  const scenes = item?.animationPack?.scenes || [];
-  if (!scenes.length) throw new Error('Item ini belum memiliki daftar scene/VO untuk dirender.');
+// === 7. Full End-to-End Opuscar Production Pipeline for Any HQ Item (Fase 3 Motion Engine + 30s/60s + Anti-Cheat QA) ===
+export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infographic', voice = 'id-ID-ArdiNeural', targetDurationSec = 30, fps = 24, width = 1080, height = 1920 } = {}) {
+  const rawScenes = item?.animationPack?.scenes || [];
+  if (!rawScenes.length) throw new Error('Item ini belum memiliki daftar scene/VO untuk dirender.');
+  const safeTargetDur = Number(targetDurationSec) >= 50 ? 60 : 30;
+  const scenes = expandScenesForTargetDuration(item, safeTargetDur);
 
-  // RAM safety guard before heavy Chrome + FFmpeg render (machine has 12 GB RAM, check >= 1 GB free!)
+  // RAM safety guard before heavy Chrome + FFmpeg render (machine has 12 GB RAM, check >= 900 MB free!)
   const freeRamMB = Math.round(os.freemem() / (1024 * 1024));
   if (freeRamMB < 900) {
     throw new Error(`RAM bebas terlalu rendah (${freeRamMB} MB < 900 MB). Tutup proses lain dulu sebelum render 1080x1920.`);
@@ -2618,7 +2620,8 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
 
   const safeSlug = String(styleSlug || 'iso-infographic').replace(/[^a-z0-9-_]/gi, '');
   const preset = resolveMotionPreset(safeSlug);
-  const filmSlug = `${item.id}-${safeSlug}`;
+  const durTag = safeTargetDur >= 50 ? '-60s' : '';
+  const filmSlug = `${item.id}-${safeSlug}${durTag}`;
   const filmDir = path.join(FILMS_ROOT, filmSlug);
   const outWorkDir = path.join(filmDir, 'out');
   fs.mkdirSync(outWorkDir, { recursive: true });
@@ -2772,6 +2775,7 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
     filePath: finalMp4,
     resolution: `${width}×${height} (9:16 • ${fps}fps Deterministik)`,
     sizeMB: Number((stat.size / 1024 / 1024).toFixed(2)),
+    targetDurationSec: safeTargetDur,
     durationSec: Number(cap.dur.toFixed(2)),
     totalFrames: cap.totalFrames,
     foleyEvents: cap.events.length,

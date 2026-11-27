@@ -4,18 +4,21 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listCuratedSkills, loadSkillContent, classifySecurityOperation } from '../server/skillRegistry.mjs';
 
-test('Gate 3 Lazy Skill Registry loads all 21 curated MIT skills cleanly from Drive D:', () => {
+test('Gate 3 Lazy Skill Registry loads all 29 curated MIT skills cleanly from Drive D:', () => {
   const reg = listCuratedSkills();
   assert.equal(reg.opuscarInstalled, true);
-  assert.equal(reg.totalCuratedSkills, 21);
+  assert.equal(reg.totalCuratedSkills, 29);
 
   const resGroup = reg.groups.find((g) => g.domain === 'research');
   const socGroup = reg.groups.find((g) => g.domain === 'social');
   const secGroup = reg.groups.find((g) => g.domain === 'security');
+  const animGroup = reg.groups.find((g) => g.domain === 'animation');
 
   assert.equal(resGroup.count, 5);
   assert.equal(socGroup.count, 6);
   assert.equal(secGroup.count, 10);
+  assert.equal(animGroup.count, 8);
+  assert.equal(animGroup.skills.filter((s) => s.assignedEmployee === 'tiara').length, 8);
 
   // Verify Blue Team -> Fajar and Red Team / AppSec -> Dimas
   assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'fajar').length, 5);

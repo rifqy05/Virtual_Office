@@ -15,7 +15,7 @@ import {
   buildMultiPlatformCopy,
   generateHookOptions
 } from './sosmedStudio.mjs';
-import { AutopilotManager, exportAnimationProductionPack } from './autopilot.mjs';
+import { AutopilotManager, exportAnimationProductionPack, exportWeeklyReviewMarkdown } from './autopilot.mjs';
 import { scanPublicSecurityHeaders } from './headerScanner.mjs';
 import { generateVoiceoverPack, renderAiCinemaMp4, muxCgiWebmWithAudio } from './videoStudio.mjs';
 import { OPUSCAR_LIB, getOpuscarCatalog, getOpuscarStyleSpec, renderOpuscarFilmForItem, listItemCinemaKeyframes } from './opuscarEngine.mjs';
@@ -39,7 +39,12 @@ import { resourceGuard } from './resourceGuard.mjs';
 import { PersistentJobQueue } from './jobQueue.mjs';
 import { CONTENT_PILLARS, validateCreativeBrief } from './creativeBrief.mjs';
 import { evaluateContentIntelligence, DEFAULT_SCORING_CONFIG } from './contentIntelligence.mjs';
-import { registerProductionHandlers } from './productionOrchestrator.mjs';
+import {
+  registerProductionHandlers,
+  exportItemToReadyUploadDir,
+  listReadyUploadPacks,
+  READY_UPLOAD_ROOT
+} from './productionOrchestrator.mjs';
 import { listCuratedSkills, loadSkillContent, classifySecurityOperation } from './skillRegistry.mjs';
 import { buildReadyPackForItem } from './exportPackager.mjs';
 import {
@@ -227,6 +232,7 @@ wss.on('connection', (ws) => {
         socAuditLog: readSocAuditLog(25),
         crm: getCrmSummary(),
         ledger: getLedgerSummary(),
+        readyUploadPacks: listReadyUploadPacks(12),
         telemetry: getSystemTelemetry()
       }
     })
@@ -388,11 +394,12 @@ app.post('/api/pipeline/run', (req, res) => {
     const pillar = req.body?.pillar || null;
     const visualStyle = req.body?.visualStyle || null;
     const aspectRatio = req.body?.aspectRatio || '9:16';
+    const targetDurationSec = Number(req.body?.targetDurationSec || autopilot.targetDurationSec || 60) >= 50 ? 60 : 30;
     const autoRender = req.body?.autoRender !== false;
     const hourKey = new Date().toISOString().slice(0, 13);
     const idemp = customTopic
-      ? `research:custom:${customTopic.toLowerCase().slice(0, 40)}:${hourKey}`
-      : `research:auto:${pillar || 'any'}:${hourKey}:${req.body?.forceNonce || '0'}`;
+      ? `research:custom:${customTopic.toLowerCase().slice(0, 40)}:${hourKey}:${targetDurationSec}`
+      : `research:auto:${pillar || 'any'}:${hourKey}:${targetDurationSec}:${req.body?.forceNonce || '0'}`;
 
     const enq = jobQueue.enqueueJob({
       idempotencyKey: idemp,
@@ -400,12 +407,12 @@ app.post('/api/pipeline/run', (req, res) => {
       resourceClass: 'light',
       departmentId: 'hq-strategy',
       employeeId: 'raka',
-      stage: 'Queued for Stage 1 Scout',
+      stage: `Queued for Stage 1 Scout (${targetDurationSec}s)`,
       description: customTopic
-        ? `Pipeline Riset → Produksi: "${customTopic}"`
-        : `Pipeline Riset Otomatis (${pillar || '10 Pilar Pengetahuan'})`,
+        ? `Pipeline Riset → Produksi (${targetDurationSec}d): "${customTopic}"`
+        : `Pipeline Riset Otomatis (${targetDurationSec}d • ${pillar || '10 Pilar Pengetahuan'})`,
       priority: 80,
-      payload: { customTopic, pillar, visualStyle, aspectRatio, autoRender }
+      payload: { customTopic, pillar, visualStyle, aspectRatio, targetDurationSec, autoRender }
     });
     jobQueue.tick().catch(() => {});
     res.json({ ok: true, ...enq });
@@ -708,12 +715,30 @@ app.post('/api/items/:id/render-carousel', async (req, res) => {
   }
 });
 
-// Approve & jadwalin tayang
-app.post('/api/items/:id/schedule', (req, res) => {
+// Approve & jadwalin tayang (+ auto-UTM to Tab Cuan + auto-export ready .ZIP to D:\ai-studio-hq\siap-upload\)
+app.post('/api/items/:id/schedule', async (req, res) => {
   const result = store.scheduleItem(req.params.id, req.body || {});
   if (!result) return res.status(404).json({ error: 'Item tidak ditemukan' });
+  let readyPack = null;
+  let ledgerSummary = null;
+  try {
+    const attrOut = upsertAttribution({
+      itemId: result.item.id,
+      title: result.item.title,
+      brandId: result.item.brandId || 'aicraft',
+      category: result.item.category || 'sosmed'
+    });
+    ledgerSummary = attrOut.summary;
+    broadcast({ type: 'ledger_sync', payload: ledgerSummary });
+  } catch {}
+  try {
+    if (result.item.opuscarFilm?.videoUrl || result.item.carousel?.slides?.length) {
+      readyPack = await exportItemToReadyUploadDir(result.item);
+      if (readyPack) store.updateItem(result.item.id, { readyPackExport: readyPack });
+    }
+  } catch {}
   broadcast({ type: 'state_sync', payload: store.getState() });
-  res.json({ ok: true, ...result });
+  res.json({ ok: true, ...result, readyPack, ledger: ledgerSummary });
 });
 
 // Minta Revisi → automatically writes into division RULES_MEMORY.md on Drive D:
@@ -768,11 +793,41 @@ app.get('/api/autopilot/status', (_req, res) => {
 });
 
 app.post('/api/autopilot/config', (req, res) => {
-  const status = autopilot.configure({
-    enabled: req.body?.enabled,
-    intervalMinutes: req.body?.intervalMinutes !== undefined ? Number(req.body.intervalMinutes) : undefined
-  });
+  const status = autopilot.configure(req.body || {});
   res.json({ ok: true, autopilot: status });
+});
+
+app.post('/api/autopilot/daily-now', (req, res) => {
+  const out = autopilot.enqueueFullDailyPackage({
+    customTopic: String(req.body?.customTopic || req.body?.topic || '').trim(),
+    targetDurationSec: req.body?.targetDurationSec,
+    bypassQuota: true
+  });
+  res.status(out.ok ? 200 : 400).json(out);
+});
+
+app.get('/api/automation/ready-packs', (_req, res) => {
+  res.json({
+    ok: true,
+    rootDir: READY_UPLOAD_ROOT,
+    packs: listReadyUploadPacks(24)
+  });
+});
+
+app.post('/api/ledger/weekly-review/export', (_req, res) => {
+  try {
+    const exported = exportWeeklyReviewMarkdown();
+    store.addActivity({
+      source: 'business',
+      employeeId: 'ayu',
+      title: `Review Mingguan Cuan diekspor (${exported.stamp})`,
+      detail: exported.filePath
+    });
+    broadcast({ type: 'activity_sync', payload: store.getState().activityLog.slice(0, 25) });
+    res.json({ ok: true, ...exported });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
 });
 
 app.post('/api/autopilot/run', async (req, res) => {
@@ -1190,12 +1245,45 @@ app.post('/api/soc/findings/:id/report', (req, res) => {
   res.json({ ok: true, platform, markdown });
 });
 
-app.post('/api/soc/findings/:id/to-content', (req, res) => {
+app.post('/api/soc/findings/:id/to-content', async (req, res) => {
   const ws = loadNotebookWorkspace();
   const finding = (ws.findings || []).find((f) => f.id === req.params.id);
   if (!finding) return res.status(404).json({ ok: false, error: 'Temuan tidak ditemukan.' });
   const program = (ws.programs || []).find((p) => p.id === finding.programId) || null;
   const draft = buildSanitizedSosmedDraftFromFinding(finding, program);
+  // Enrich with 3 Hook A/B/C variations, LinkedIn copy & UTM link cleanly
+  draft.hookOptions = generateHookOptions({ title: draft.title, summary: draft.summary, brandId: 'cyberbyte' });
+  draft.selectedHookIndex = 0;
+  const multi = buildMultiPlatformCopy({
+    itemId: draft.id,
+    title: draft.title,
+    hook: draft.script?.hook || draft.title,
+    body: draft.script?.body || draft.summary,
+    cta: draft.script?.cta || '',
+    slides: draft.script?.slides || [],
+    brandId: 'cyberbyte'
+  });
+  draft.utmUrl = multi.utmUrl;
+  draft.captions = { ...(draft.captions || {}), linkedin: multi.linkedin };
+  draft.carousel = { ...(draft.carousel || {}), threadPosts: multi.threadPosts };
+
+  if (req.body?.autoRender === true) {
+    try {
+      const manifest = await renderCarouselForItem(draft, { series: 'lab-notes-tech', format: 'carousel-7' });
+      draft.carousel = {
+        rendered: true,
+        renderedAt: manifest.renderedAt,
+        outputDir: manifest.outputDir || null,
+        series: manifest.series,
+        seriesName: manifest.seriesName,
+        format: manifest.format,
+        threadPosts: manifest.threadPosts,
+        slides: manifest.slides,
+        designCritique: manifest.designCritique
+      };
+    } catch {}
+  }
+
   const saved = store.upsertItem(draft);
   store.addActivity({
     source: 'soc',
@@ -1498,22 +1586,23 @@ app.post('/api/items/:id/render-opuscar', async (req, res) => {
   if (!item) return res.status(404).json({ error: 'Item tidak ditemukan' });
   const styleSlug = String(req.body?.styleSlug || 'iso-infographic').replace(/[^a-z0-9-_]/gi, '');
   const voice = req.body?.voice || 'id-ID-ArdiNeural';
+  const targetDurationSec = Number(req.body?.targetDurationSec || 30) >= 50 ? 60 : 30;
 
   workers.setEmployeeWorking('tiara', {
-    taskLabel: `Opuscar render (${styleSlug}) frame-by-frame...`,
+    taskLabel: `Opuscar ${targetDurationSec}d (${styleSlug})...`,
     toolName: 'lemo-opuscar',
     source: 'worker',
-    autoIdleMs: 120000
+    autoIdleMs: targetDurationSec >= 50 ? 300000 : 120000
   });
   workers.setEmployeeWorking('salsa', {
-    taskLabel: 'Audit LUFS -14 & Safe-Zone Opuscar (QC)',
+    taskLabel: 'Audit LUFS -14 & Motion QA',
     toolName: 'qc-opuscar',
     source: 'worker',
-    autoIdleMs: 120000
+    autoIdleMs: targetDurationSec >= 50 ? 300000 : 120000
   });
 
   try {
-    const rendered = await renderOpuscarFilmForItem(item, { styleSlug, voice, fps: 24 });
+    const rendered = await renderOpuscarFilmForItem(item, { styleSlug, voice, targetDurationSec, fps: 24 });
     const history = Array.isArray(item.renderHistory) ? item.renderHistory.slice(0, 7) : [];
     history.unshift({
       styleSlug: rendered.styleSlug,

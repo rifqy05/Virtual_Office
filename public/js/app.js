@@ -66,6 +66,7 @@ const ctx = {
   sosmedSwipeIdx: 0,
   sosmedComposing: false,
   repurposingAnimId: null,
+  readyUploadPacks: [],
   showcaseMode: false,
   lightbox: { itemId: null, index: 0 }
 };
@@ -299,35 +300,70 @@ function renderLiveHeaderScannerWidget() {
 
 function renderAutopilotBar() {
   const ap = ctx.autopilot || {};
+  const packs = ctx.readyUploadPacks || [];
+  const dur = Number(ap.targetDurationSec || 60) >= 50 ? 60 : 30;
+  const quota = Number(ap.dailyQuota || 1);
+  const doneToday = Number(ap.completedToday || 0);
+  const cap = Number(ap.maxQueueCap || 6);
+  const sched = ap.scheduleHour || '08:00';
   return `
-    <section class="autopilot-bar">
-      <div class="autopilot-info">
+    <section class="autopilot-bar daily-auto-panel">
+      <div class="autopilot-info" style="flex:1;min-width:260px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="panel-title">Autopilot Riset Pengetahuan → Animasi AI → Sosmed</span>
-          <span class="pill-tag ${ap.running ? 'terracotta' : ap.enabled ? 'sage' : ''}">
-            ${ap.running ? 'Sedang Meriset...' : ap.enabled ? `Otomatis tiap ${ap.intervalMinutes || 60} mnt` : 'Jadwal Nonaktif'}
+          <span class="panel-title">Otomatisasi 95%: Riset -> Video ${dur}d -> Carousel 7 PNG -> siap-upload</span>
+          <span class="pill-tag ${ap.running ? 'terracotta' : ap.enabled ? 'sage' : ''} mono">
+            ${ap.running ? 'Sedang Jalan...' : `Kuota ${doneToday}/${quota} hari ini`}
           </span>
+          <span class="pill-tag mono" title="Status guard RAM dan batas antrean Butuh Lu">${escapeHtml(ap.guardStatus || 'SIAP JALAN')}</span>
         </div>
-        <div style="font-size:12px;color:var(--ink-secondary);">${escapeHtml(ap.lastSummary || 'Raka meriset pengetahuan umum unik (sains, sejarah, ekologi, budaya : tidak harus cyber), Tiara & Bima mengolah draf, lalu masuk antrean Butuh Lu menunggu persetujuan kamu.')}</div>
+        <div style="font-size:12px;color:var(--ink-secondary);margin-top:3px;">${escapeHtml(ap.lastSummary || 'Setiap paket harian otomatis menghasilkan MP4 lulus QA, Carousel 7 slide bermedia frame asli, 3 Hook A/B/C, link UTM Tab Cuan, dan .ZIP ke D:\\ai-studio-hq\\siap-upload\\ lalu berhenti rapi di Butuh Lu.')}</div>
+        ${
+          packs.length
+            ? `<div class="mono" style="font-size:11px;color:var(--div-muted);margin-top:5px;">Folder siap-upload: <strong>${packs.length} paket .ZIP</strong> terbaru (${escapeHtml(packs[0].date)} • ${escapeHtml(packs[0].filename)})</div>`
+            : `<div class="mono" style="font-size:11px;color:var(--div-muted);margin-top:5px;">Target folder ekspor otomatis: D:\\ai-studio-hq\\siap-upload\\YYYY-MM-DD\\</div>`
+        }
       </div>
 
-      <div class="autopilot-controls">
-        <input
-          type="text"
-          id="autopilot-topic-input"
-          class="input"
-          style="width:230px;height:34px;font-size:12px;"
-          placeholder="Topik bebas (mis. Qanat Persia / HSTS)..."
-        />
-        <button type="button" class="btn btn-primary btn-sm" data-run-full-pipeline title="Jalankan Pipeline Nyata Gate 2: Scout → Analyst → Strategist → Nadia Score → Tiara Render MP4 → Salsa QC → Bima Approval">
-          ${icon('bolt')} Pipeline Penuh (Riset → Video → Approval)
-        </button>
-        <button type="button" class="btn btn-secondary btn-sm" data-run-autopilot="smart" ${ap.running ? 'disabled' : ''}>
-          ${icon('sparkles')} ${ap.running ? 'Memproses...' : 'Usul Cepat'}
-        </button>
-        <button type="button" class="btn ${ap.enabled ? 'btn-sage' : 'btn-ghost'} btn-sm" data-toggle-autopilot>
-          ${ap.enabled ? 'Auto 60m: ON' : 'Auto 60m: OFF'}
-        </button>
+      <div class="autopilot-controls" style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;">
+          <input
+            type="text"
+            id="autopilot-topic-input"
+            class="input"
+            style="width:210px;height:34px;font-size:12px;"
+            placeholder="Topik opsional (kosong = riset otomatis)..."
+          />
+          <select id="autopilot-dur-select" class="select" style="width:auto;height:34px;font-size:12px;" aria-label="Durasi video otomatis">
+            <option value="60" ${dur === 60 ? 'selected' : ''}>Durasi: 60d (1 Menit)</option>
+            <option value="30" ${dur === 30 ? 'selected' : ''}>Durasi: 30d (Cepat)</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" data-run-daily-now title="Jalankan 1 paket penuh: Riset -> Video -> QA -> Repurpose Carousel -> 7 PNG -> UTM -> .ZIP siap-upload">
+            ${icon('bolt')} Jalankan 1 Paket Lengkap
+          </button>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end;font-size:11.5px;">
+          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;">
+            Kuota/hr:
+            <select id="ap-quota-sel" class="select" style="width:54px;height:28px;font-size:11.5px;padding:0 6px;">
+              ${[1, 2, 3].map((n) => `<option value="${n}" ${quota === n ? 'selected' : ''}>${n}</option>`).join('')}
+            </select>
+          </label>
+          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;">
+            Jam:
+            <input type="time" id="ap-hour-inp" class="input mono" style="width:94px;height:28px;font-size:11.5px;padding:0 6px;" value="${escapeHtml(sched)}" />
+          </label>
+          <label class="mono" style="display:inline-flex;align-items:center;gap:4px;">
+            Cap antrean:
+            <select id="ap-cap-sel" class="select" style="width:58px;height:28px;font-size:11.5px;padding:0 6px;">
+              ${[4, 6, 10, 15].map((n) => `<option value="${n}" ${cap === n ? 'selected' : ''}>${n}</option>`).join('')}
+            </select>
+          </label>
+          <button type="button" class="btn btn-secondary btn-sm" data-save-daily-autopilot>Simpan Jadwal</button>
+          <button type="button" class="btn ${ap.enabled ? 'btn-sage' : 'btn-ghost'} btn-sm" data-toggle-autopilot>
+            ${ap.enabled ? 'Jadwal Harian: ON' : 'Jadwal Harian: OFF'}
+          </button>
+        </div>
       </div>
     </section>
   `;
@@ -872,6 +908,53 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (target.hasAttribute('data-run-daily-now')) {
+    const topic = document.getElementById('autopilot-topic-input')?.value?.trim() || '';
+    const dur = Number(document.getElementById('autopilot-dur-select')?.value || 60);
+    showToast(`Menjalankan 1 Paket Lengkap (${dur}d): Riset -> Video -> QA -> Carousel 7 PNG -> siap-upload...`);
+    try {
+      const res = await api('/api/autopilot/daily-now', {
+        method: 'POST',
+        body: JSON.stringify({ topic, targetDurationSec: dur })
+      });
+      if (res.status) ctx.autopilot = res.status;
+      showToast(`Paket Lengkap ${dur}d masuk SQLite Job Queue! Pantau progres live di tabel Observability & Kantor.`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-save-daily-autopilot')) {
+    const dailyQuota = Number(document.getElementById('ap-quota-sel')?.value || 1);
+    const scheduleHour = document.getElementById('ap-hour-inp')?.value || '08:00';
+    const maxQueueCap = Number(document.getElementById('ap-cap-sel')?.value || 6);
+    const targetDurationSec = Number(document.getElementById('autopilot-dur-select')?.value || 60);
+    try {
+      const res = await api('/api/autopilot/config', {
+        method: 'POST',
+        body: JSON.stringify({ dailyQuota, scheduleHour, maxQueueCap, targetDurationSec })
+      });
+      ctx.autopilot = res.autopilot;
+      showToast(`Jadwal Harian tersimpan (${dailyQuota} paket/hari, ${targetDurationSec}d, jam ${scheduleHour} WIB).`, 'success');
+      renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-export-weekly-review')) {
+    try {
+      const res = await api('/api/ledger/weekly-review/export', { method: 'POST', body: '{}' });
+      showToast(`Review Mingguan (${res.stamp}) diekspor ke ${res.filePath}`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
   if (target.hasAttribute('data-run-full-pipeline')) {
     const topic = document.getElementById('autopilot-topic-input')?.value?.trim() || '';
     showToast('Memasukkan Pipeline Penuh ke SQLite Job Queue (Scout → Analyst → Nadia Score → Tiara Render → Salsa QC → Bima Approval)...');
@@ -1035,18 +1118,19 @@ document.addEventListener('click', async (ev) => {
   if (target.dataset.renderOpuscar) {
     const id = target.dataset.renderOpuscar;
     const voice = document.getElementById(`vo-voice-${id}`)?.value || 'id-ID-ArdiNeural';
+    const targetDurationSec = Number(document.getElementById(`opuscar-dur-${id}`)?.value || 60);
     const styleSlug = ctx.selectedOpuscarStyle || 'iso-infographic';
     ctx.renderingOpuscarId = id;
     renderCurrentView();
-    showToast(`Lemo-Opuscar merender ${styleSlug} frame-by-frame deterministik + foley + mastering −14 LUFS (±35–60 detik)...`);
+    showToast(`Merender ${styleSlug} (${targetDurationSec}d) frame-by-frame deterministik + foley + -14 LUFS (${targetDurationSec >= 50 ? '±2-3 menit' : '±45 detik'})...`);
     try {
       const res = await api(`/api/items/${id}/render-opuscar`, {
         method: 'POST',
-        body: JSON.stringify({ styleSlug, voice })
+        body: JSON.stringify({ styleSlug, voice, targetDurationSec })
       });
       const idx = ctx.state.items.findIndex((i) => i.id === id);
       if (idx >= 0) ctx.state.items[idx] = res.item;
-      showToast(`Film Opuscar (${styleSlug}) selesai! ${res.rendered.sizeMB} MB • ${res.rendered.loudness.integratedLUFS} LUFS.`, 'success');
+      showToast(`Film ${res.rendered.durationSec}d (${styleSlug}) selesai! ${res.rendered.sizeMB} MB • ${res.rendered.loudness.integratedLUFS} LUFS.`, 'success');
     } catch (err) {
       showToast(`Gagal render Opuscar: ${err.message}`, 'error');
     } finally {
@@ -2544,6 +2628,7 @@ function connectWebSocket() {
         socSelectedProgramId: ctx.socSelectedProgramId || msg.payload.bugBountyWorkspace?.programs?.[0]?.id || null,
         crm: msg.payload.crm || ctx.crm,
         ledger: msg.payload.ledger || ctx.ledger,
+        readyUploadPacks: msg.payload.readyUploadPacks || ctx.readyUploadPacks,
         telemetry: msg.payload.telemetry,
         officeMode: params.get('mode') || msg.payload.state?.officeMode || 'siang'
       });
@@ -2679,6 +2764,7 @@ api('/api/bootstrap')
       socSelectedProgramId: ctx.socSelectedProgramId || data.bugBountyWorkspace?.programs?.[0]?.id || null,
       crm: data.crm || ctx.crm,
       ledger: data.ledger || ctx.ledger,
+      readyUploadPacks: data.readyUploadPacks || ctx.readyUploadPacks,
       telemetry: data.telemetry,
       officeMode: params.get('mode') || data.state?.officeMode || 'siang'
     });

@@ -1,9 +1,49 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { HQ_ROOT, TEMP_ROOT } from './catalog.mjs';
+import { APP_ROOT, HQ_ROOT, TEMP_ROOT } from './catalog.mjs';
 import { store } from './store.mjs';
 import { composeSosmedItem } from './sosmedStudio.mjs';
+import { getLedgerSummary } from './ledgerStore.mjs';
+
+const AUTOPILOT_CFG_FILE = path.join(APP_ROOT, 'data', 'autopilot-config.json');
+
+export function exportWeeklyReviewMarkdown() {
+  const summary = getLedgerSummary();
+  const rev = summary.weeklyReview || {};
+  const now = new Date();
+  const weekNum = Math.ceil((((now - new Date(now.getFullYear(), 0, 1)) / 86400000) + new Date(now.getFullYear(), 0, 1).getDay() + 1) / 7);
+  const stamp = `${now.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
+  const outDir = path.join(HQ_ROOT, 'divisi-produk-digital', 'weekly-reviews');
+  fs.mkdirSync(outDir, { recursive: true });
+  const filePath = path.join(outDir, `weekly-review-${stamp}.md`);
+
+  const md = [
+    `# Review Mingguan AI Studio HQ (${stamp})`,
+    '',
+    `- **Dibuat otomatis:** ${now.toISOString()}`,
+    `- **Pemasukan:** Rp ${Number(summary.metrics?.totalIncomeIdr || 0).toLocaleString('id-ID')}`,
+    `- **Pengeluaran:** Rp ${Number(summary.metrics?.totalExpenseIdr || 0).toLocaleString('id-ID')}`,
+    `- **Saldo Bersih:** Rp ${Number(summary.metrics?.netBalanceIdr || 0).toLocaleString('id-ID')}`,
+    `- **Target Bulanan:** ${summary.metrics?.targetPct || 0}% dari Rp ${Number(summary.metrics?.monthlyTargetIdr || 0).toLocaleString('id-ID')}`,
+    '',
+    '## Ringkasan',
+    rev.summary || 'Belum ada transaksi tercatat minggu ini.',
+    '',
+    '## Yang Bekerja Paling Baik',
+    ...(rev.topWorking || rev.working || []).map((w) => `- **${w.title}**: ${w.reason || w.detail || ''}`),
+    '',
+    '## Yang Perlu Dievaluasi',
+    ...(rev.underperforming || rev.needsEval || []).map((w) => `- **${w.title}**: ${w.reason || w.detail || ''}`),
+    '',
+    '## Aksi Konkret Minggu Depan',
+    ...(rev.nextActions || rev.nextWeekActions || []).map((a, i) => `${i + 1}. ${a}`)
+  ].join('\n');
+
+  fs.writeFileSync(filePath, md, 'utf8');
+  return { filePath, stamp, summary: rev.summary };
+}
 
 // Verified general-knowledge storytelling bank (NON-CYBER: science, ecology, history, engineering, culture)
 // Structured on the proven 5-beat viral 9:16 explainer formula (like the Mina Padi reference video)
@@ -423,21 +463,111 @@ export class AutopilotManager {
     this.workers = workerManager;
     this.broadcast = broadcast;
     this.jobQueue = jobQueue;
-    this.enabled = true;
-    this.intervalMinutes = 60;
     this.timer = null;
     this.running = false;
     this.lastRunAt = null;
     this.nextRunAt = null;
-    this.lastSummary = 'Siap menjalankan siklus riset 60 menit (Scout → Analyst → Strategist → Scoring → Animasi → Approval).';
     this.runCount = 0;
+
+    const saved = this._loadConfig();
+    this.enabled = saved.enabled;
+    this.dailyQuota = saved.dailyQuota;
+    this.maxQueueCap = saved.maxQueueCap;
+    this.scheduleHour = saved.scheduleHour;
+    this.targetDurationSec = saved.targetDurationSec;
+    this.minRamMB = saved.minRamMB;
+    this.completedToday = saved.completedToday;
+    this.lastRunDate = saved.lastRunDate;
+    this.lastWeeklyExport = saved.lastWeeklyExport;
+    this.intervalMinutes = 15; // Lightweight scheduler check every 15m (only triggers when daily quota & guards pass!)
+    this.lastSummary = `Autopilot Harian aktif (kuota ${this.dailyQuota} paket/hari, durasi ${this.targetDurationSec}d, jeda jika antrean >= ${this.maxQueueCap} atau RAM < ${this.minRamMB} MB).`;
 
     this._scheduleNext();
   }
 
+  _todayStr() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  _loadConfig() {
+    const defaults = {
+      enabled: true,
+      dailyQuota: 1,
+      maxQueueCap: 6,
+      scheduleHour: '08:00',
+      targetDurationSec: 60,
+      minRamMB: 1100,
+      completedToday: 0,
+      lastRunDate: '',
+      lastWeeklyExport: ''
+    };
+    try {
+      if (fs.existsSync(AUTOPILOT_CFG_FILE)) {
+        const parsed = JSON.parse(fs.readFileSync(AUTOPILOT_CFG_FILE, 'utf8'));
+        return { ...defaults, ...parsed };
+      }
+    } catch {}
+    return defaults;
+  }
+
+  _saveConfig() {
+    try {
+      fs.mkdirSync(path.dirname(AUTOPILOT_CFG_FILE), { recursive: true });
+      const data = {
+        enabled: this.enabled,
+        dailyQuota: this.dailyQuota,
+        maxQueueCap: this.maxQueueCap,
+        scheduleHour: this.scheduleHour,
+        targetDurationSec: this.targetDurationSec,
+        minRamMB: this.minRamMB,
+        completedToday: this.completedToday,
+        lastRunDate: this.lastRunDate,
+        lastWeeklyExport: this.lastWeeklyExport
+      };
+      fs.writeFileSync(AUTOPILOT_CFG_FILE, JSON.stringify(data, null, 2), 'utf8');
+    } catch {}
+  }
+
+  _syncDayCounter() {
+    const today = this._todayStr();
+    if (this.lastRunDate !== today) {
+      this.completedToday = 0;
+      this.lastRunDate = today;
+    }
+  }
+
+  evaluateAutoGuards() {
+    this._syncDayCounter();
+    const pendingQueue = (store.getState().items || []).filter((i) => i.status === 'butuh-lu').length;
+    const freeRamMB = Math.round(os.freemem() / (1024 * 1024));
+    const reasons = [];
+    if (!this.enabled) reasons.push('Jadwal harian nonaktif');
+    if (this.completedToday >= this.dailyQuota) reasons.push(`Kuota hari ini terpenuhi (${this.completedToday}/${this.dailyQuota})`);
+    if (pendingQueue >= this.maxQueueCap) reasons.push(`Antrean Butuh Lu penuh (${pendingQueue}/${this.maxQueueCap})`);
+    if (freeRamMB < this.minRamMB) reasons.push(`RAM bebas rendah (${freeRamMB} MB < ${this.minRamMB} MB)`);
+    return {
+      canRun: reasons.length === 0,
+      pendingQueue,
+      freeRamMB,
+      reasons
+    };
+  }
+
   getStatus() {
+    const guards = this.evaluateAutoGuards();
     return {
       enabled: this.enabled,
+      mode: 'daily-quota',
+      dailyQuota: this.dailyQuota,
+      completedToday: this.completedToday,
+      maxQueueCap: this.maxQueueCap,
+      scheduleHour: this.scheduleHour,
+      targetDurationSec: this.targetDurationSec,
+      minRamMB: this.minRamMB,
+      pendingQueue: guards.pendingQueue,
+      guardStatus: guards.canRun ? 'SIAP JALAN' : guards.reasons[0],
+      readyUploadDir: path.join(HQ_ROOT, 'siap-upload'),
       intervalMinutes: this.intervalMinutes,
       running: this.running,
       lastRunAt: this.lastRunAt,
@@ -447,14 +577,71 @@ export class AutopilotManager {
     };
   }
 
-  configure({ enabled, intervalMinutes }) {
-    if (typeof enabled === 'boolean') this.enabled = enabled;
-    if (typeof intervalMinutes === 'number' && intervalMinutes >= 5 && intervalMinutes <= 720) {
-      this.intervalMinutes = intervalMinutes;
+  configure(patch = {}) {
+    if (typeof patch.enabled === 'boolean') this.enabled = patch.enabled;
+    if (patch.dailyQuota !== undefined) {
+      const q = Number(patch.dailyQuota);
+      if (q >= 1 && q <= 5) this.dailyQuota = Math.round(q);
     }
+    if (patch.maxQueueCap !== undefined) {
+      const c = Number(patch.maxQueueCap);
+      if (c >= 2 && c <= 20) this.maxQueueCap = Math.round(c);
+    }
+    if (typeof patch.scheduleHour === 'string' && /^\d{2}:\d{2}$/.test(patch.scheduleHour.trim())) {
+      this.scheduleHour = patch.scheduleHour.trim();
+    }
+    if (patch.targetDurationSec !== undefined) {
+      this.targetDurationSec = Number(patch.targetDurationSec) >= 50 ? 60 : 30;
+    }
+    if (patch.minRamMB !== undefined) {
+      const r = Number(patch.minRamMB);
+      if (r >= 900 && r <= 4096) this.minRamMB = Math.round(r);
+    }
+    this._saveConfig();
     this._scheduleNext();
+    this.lastSummary = `Konfigurasi Harian disimpan: ${this.dailyQuota} paket/hari (${this.targetDurationSec}d), jam ${this.scheduleHour} WIB, batas antrean ${this.maxQueueCap}.`;
     this.broadcast({ type: 'autopilot_status', payload: this.getStatus() });
     return this.getStatus();
+  }
+
+  enqueueFullDailyPackage({ customTopic = '', targetDurationSec = null, bypassQuota = false } = {}) {
+    this._syncDayCounter();
+    const dur = Number(targetDurationSec || this.targetDurationSec) >= 50 ? 60 : 30;
+    if (!this.jobQueue) {
+      return { ok: false, error: 'PersistentJobQueue belum aktif.' };
+    }
+    const today = this._todayStr();
+    const slotNo = this.completedToday + 1;
+    const idemp = customTopic
+      ? `daily:custom:${customTopic.toLowerCase().slice(0, 32)}:${Date.now().toString(36)}`
+      : `daily:${today}:slot-${slotNo}${bypassQuota ? `-${Date.now().toString(36)}` : ''}`;
+
+    const enq = this.jobQueue.enqueueJob({
+      idempotencyKey: idemp,
+      jobType: 'research.pipeline',
+      resourceClass: 'light',
+      departmentId: 'hq-strategy',
+      employeeId: 'raka',
+      stage: `Daily Auto Package (${dur}s)`,
+      description: customTopic
+        ? `Paket Lengkap ${dur}d: "${customTopic}" -> Video + Carousel + ZIP`
+        : `Paket Harian #${slotNo} (${dur}d): Riset -> Video -> Carousel -> siap-upload`,
+      priority: 82,
+      payload: {
+        customTopic,
+        autoRender: true,
+        targetDurationSec: dur
+      }
+    });
+    this.completedToday++;
+    this.lastRunDate = today;
+    this.lastRunAt = new Date().toISOString();
+    this.runCount++;
+    this.lastSummary = `Paket Harian #${slotNo} (${dur}d) masuk antrean: Riset -> Video -> QA -> Carousel 7 PNG -> siap-upload.`;
+    this._saveConfig();
+    this.jobQueue.tick().catch(() => {});
+    this.broadcast({ type: 'autopilot_status', payload: this.getStatus() });
+    return { ok: true, ...enq, status: this.getStatus() };
   }
 
   _scheduleNext() {
@@ -466,35 +653,38 @@ export class AutopilotManager {
       this.nextRunAt = null;
       return;
     }
-    const ms = this.intervalMinutes * 60 * 1000;
-    this.nextRunAt = new Date(Date.now() + ms).toISOString();
+    const checkMs = 15 * 60 * 1000;
+    this.nextRunAt = new Date(Date.now() + checkMs).toISOString();
     this.timer = setInterval(() => {
-      if (!this.running) {
-        if (this.jobQueue) {
-          const hourKey = new Date().toISOString().slice(0, 13);
+      if (this.running) return;
+      const now = new Date();
+      // Auto-export rule-based Weekly Review every Monday morning
+      if (now.getDay() === 1) {
+        const weekKey = this._todayStr();
+        if (this.lastWeeklyExport !== weekKey) {
           try {
-            this.jobQueue.enqueueJob({
-              idempotencyKey: `autopilot:60m:${hourKey}`,
-              jobType: 'research.pipeline',
-              resourceClass: 'light',
-              departmentId: 'hq-strategy',
-              employeeId: 'raka',
-              stage: 'Scheduled 60m Research Scout',
-              description: `Autopilot 60 Menit — Riset 10 Pilar Pengetahuan (${hourKey})`,
-              priority: 65,
-              payload: { autoRender: true }
-            });
-            this.lastRunAt = new Date().toISOString();
-            this.runCount++;
-            this.nextRunAt = new Date(Date.now() + ms).toISOString();
-            this.lastSummary = 'Siklus Autopilot 60 menit dimasukkan ke Persistent Job Queue (Scout → Analyst → Strategist).';
-            this.broadcast({ type: 'autopilot_status', payload: this.getStatus() });
+            exportWeeklyReviewMarkdown();
+            this.lastWeeklyExport = weekKey;
+            this._saveConfig();
           } catch {}
-        } else {
-          this.runCycle({ mode: 'smart' }).catch(() => {});
         }
       }
-    }, ms);
+
+      const [schedH, schedM] = String(this.scheduleHour || '08:00').split(':').map(Number);
+      const afterScheduledTime = now.getHours() > schedH || (now.getHours() === schedH && now.getMinutes() >= (schedM || 0));
+      if (!afterScheduledTime) return;
+
+      const guards = this.evaluateAutoGuards();
+      if (!guards.canRun) {
+        this.lastSummary = `Autopilot jeda otomatis: ${guards.reasons.join(' • ')}`;
+        this.broadcast({ type: 'autopilot_status', payload: this.getStatus() });
+        return;
+      }
+
+      try {
+        this.enqueueFullDailyPackage({ targetDurationSec: this.targetDurationSec });
+      } catch {}
+    }, checkMs);
   }
 
   async runCycle({ mode = 'smart', customTopic = '' } = {}) {

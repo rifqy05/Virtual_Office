@@ -373,6 +373,10 @@ export function renderCrmWorkspace(ctx) {
       `
           : `
         <!-- Rule-Based Weekly Review (Deterministic, ZERO LLM) -->
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="font-size:12px;color:var(--div-muted);">Review mingguan deterministik dari Buku Kas &amp; UTM nyata. Otomatis tersimpan tiap Senin pagi ke Drive D:.</div>
+          <button type="button" class="btn btn-secondary btn-sm" data-export-weekly-review>Ekspor Review Mingguan (.MD)</button>
+        </div>
         <div class="ledger-review-grid">
           <div class="ledger-box">
             <div class="ledger-box-title">Top 3 Paling Bekerja</div>

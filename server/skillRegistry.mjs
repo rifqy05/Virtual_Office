@@ -29,6 +29,14 @@ const SKILL_GROUPS = [
     divisionId: 'divisi-cyber-security',
     label: 'Cyber SOC Blue & Red/AppSec (UnitOneAI MIT)',
     sourceRepo: 'https://github.com/UnitOneAI/SecuritySkills'
+  },
+  {
+    domain: 'animation',
+    folder: 'animation-realism-selected',
+    ownerEmployee: 'tiara',
+    divisionId: 'divisi-animasi-ai',
+    label: '3D PBR Realism, Lighting & Cinematic Camera (MIT)',
+    sourceRepo: 'https://github.com/CloudAI-X/threejs-skills'
   }
 ];
 

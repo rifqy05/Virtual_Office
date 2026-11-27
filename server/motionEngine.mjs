@@ -17,7 +17,97 @@
 import { PRIORITY_STYLE_PRESETS, resolveMotionPreset, clampCaptionSixWords } from './motionPresets.mjs';
 
 /**
+ * Expands short 20-25s voiceover scenes into a natural 4-act Indonesian storytelling arc (~150-165 words, ~55-65s)
+ * when targetDurationSec >= 50 (e.g. 60s TikTok/Shorts format). Keeps original scenes for 30s mode or already-long scripts.
+ */
+export function expandScenesForTargetDuration(item, targetDurationSec = 30) {
+  const baseScenes = Array.isArray(item?.animationPack?.scenes) ? item.animationPack.scenes : [];
+  const target = Number(targetDurationSec || 30);
+  const currentWords = baseScenes
+    .map((s) => String(s.vo || ''))
+    .join(' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+
+  if (target < 50 || currentWords >= 142) {
+    return baseScenes;
+  }
+
+  const domain = detectMechanismDomain(item);
+  const longScripts = {
+    bioluminescence: [
+      { no: '01', time: '00:00-00:08', shot: 'Ikan anglerfish di laut gelap 4.000 meter', vo: 'Di kedalaman empat ribu meter tanpa setetes pun cahaya matahari, lebih dari tujuh puluh persen makhluk laut dalam menyalakan lampunya sendiri.' },
+      { no: '02', time: '00:08-00:16', shot: 'Perbandingan bohlam panas vs cahaya dingin', vo: 'Lampu pijar biasa membuang sembilan puluh persen energinya jadi panas terbuang. Kalau ikan laut memakai cara itu, tubuhnya pasti sudah matang.' },
+      { no: '03', time: '00:16-00:25', shot: 'Zoom makro masuk ke organ fotopor', vo: 'Rahasianya tersembunyi di dalam organ mikroskopis bernama fotopor. Di sini tersimpan dua bahan utama: molekul luciferin dan enzim luciferase.' },
+      { no: '04', time: '00:25-00:34', shot: 'Luciferin dijepit enzim luciferase', vo: 'Saat sinyal saraf dikirim, enzim luciferase langsung menjepit molekul luciferin pada sudut yang presisi dan membuka ruang bagi molekul oksigen.' },
+      { no: '05', time: '00:34-00:43', shot: 'Oksigen bereaksi memancarkan foton biru', vo: 'Begitu oksigen masuk, reaksi oksidasi terjadi dalam sepersekian detik. Energi kimia berubah langsung menjadi foton cahaya biru empat ratus tujuh puluh nanometer.' },
+      { no: '06', time: '00:43-00:52', shot: 'Grafik efisiensi 98 persen cahaya dingin', vo: 'Efisiensi reaksi bioluminesensi ini mencapai sembilan puluh delapan persen. Nyaris nol panas keluar, membuat warna birunya menembus air paling jauh.' },
+      { no: '07', time: '00:52-01:00', shot: 'Aplikasi bio-lighting dan loop laut dalam', vo: 'Kini ilmuwan meniru reaksi dingin ini untuk pelacak sel medis dan penerangan kota hemat energi. Semua bermula dari mekanisme kecil di gelapnya samudra.' }
+    ],
+    antikythera: [
+      { no: '01', time: '00:00-00:08', shot: 'Penemuan bangkai kapal Yunani 1901', vo: 'Tahun seribu sembilan ratus satu, penyelam spons di lepas pantai Yunani mengangkat bongkahan perunggu berkarat yang mengubah sejarah teknologi dunia.' },
+      { no: '02', time: '00:08-00:16', shot: 'Pemindaian X-ray lapisan dalam', vo: 'Awalnya dikira patung rusak biasa. Tapi setelah dipindai sinar X, terlihat lebih dari tiga puluh roda gigi perunggu yang saling mengunci rapat.' },
+      { no: '03', time: '00:16-00:25', shot: 'Engkol tangan memutar roda kalender utama', vo: 'Alat ini adalah Mekanisme Antikythera dari abad kedua sebelum Masehi. Satu putaran engkol tangan menggerakkan roda kalender tiga ratus enam puluh lima hari.' },
+      { no: '04', time: '00:25-00:34', shot: 'Rasio gigi 223 dan 19 saling mengait', vo: 'Di lapisan tengah, rasio roda gigi dua ratus dua puluh tiga banding sembilan belas menerjemahkan putaran matahari dan fase bulan dengan presisi matematis.' },
+      { no: '05', time: '00:34-00:43', shot: 'Mekanisme pin dan slot orbit elips bulan', vo: 'Bagian paling jenius ada pada pin eksentrik dalam celah geser. Mekanisme ini mempercepat dan memperlambat jarum untuk meniru orbit elips bulan.' },
+      { no: '06', time: '00:43-00:52', shot: 'Prediksi gerhana siklus Saros 223 bulan', vo: 'Dengan memutar engkol ke tanggal masa depan, operator bisa memprediksi gerhana matahari, posisi planet, bahkan jadwal Olimpiade kuno secara akurat.' },
+      { no: '07', time: '00:52-01:00', shot: 'Perbandingan 1.400 tahun lebih awal', vo: 'Teknologi roda gigi serumit ini baru muncul kembali di Eropa seribu empat ratus tahun kemudian. Satu bukti luar biasa kecerdasan rekayasa zaman kuno.' }
+    ],
+    'cyber-protocol': [
+      { no: '01', time: '00:00-00:08', shot: 'Celah 0,1 detik saat buka web di Wi-Fi publik', vo: 'Password dua puluh karakter dan verifikasi dua langkah tetap bisa ditembus dalam nol koma satu detik saat kamu membuka website lewat Wi-Fi publik.' },
+      { no: '02', time: '00:08-00:16', shot: 'Request pertama masih lewat HTTP polos', vo: 'Banyak orang mengira ikon gembok HTTPS otomatis aman sejak awal. Padahal saat kamu mengetik alamat domain, permintaan pertama browser sering keluar lewat HTTP biasa.' },
+      { no: '03', time: '00:16-00:25', shot: 'Penyerang mencegat paket di jalur router', vo: 'Di jeda singkat sebelum server mengalihkan ke HTTPS, penyerang di jaringan yang sama bisa mencegat lalu lintas dan menjalankan serangan SSL downgrade.' },
+      { no: '04', time: '00:25-00:34', shot: 'Session cookie disalin penyerang', vo: 'Begitu koneksi dipaksa tetap terbuka atau cookie sesi lupa diberi tanda HttpOnly dan Secure, token login aktif kamu langsung terbaca tanpa perlu tahu password.' },
+      { no: '05', time: '00:34-00:43', shot: 'Memasang 1 baris header HSTS di server', vo: 'Solusinya terukur dan sangat rapi: pasang satu baris header Strict Transport Security dengan durasi satu tahun penuh di konfigurasi server kamu.' },
+      { no: '06', time: '00:43-00:52', shot: 'Browser otomatis memaksa jalur TLS', vo: 'Setelah browser mencatat header HSTS itu, setiap permintaan berikutnya otomatis diubah menjadi HTTPS dari dalam browser bahkan sebelum paket keluar ke jaringan.' },
+      { no: '07', time: '00:52-01:00', shot: 'Kombinasi HSTS dan HttpOnly menutup celah', vo: 'Gabungkan HSTS dengan flag cookie HttpOnly, Secure, dan SameSite. Satu konfigurasi disiplin sudah menutup celah pembajakan sesi yang paling sering dipakai di lapangan.' }
+    ],
+    qanat: [
+      { no: '01', time: '00:00-00:08', shot: 'Gurun kering Persia dengan oasis hijau subur', vo: 'Di tengah gurun Persia yang panasnya menembus lima puluh derajat, desa kuno bisa mengalirkan air dingin sepanjang tahun tanpa satu pun pompa listrik.' },
+      { no: '02', time: '00:08-00:16', shot: 'Penguapan kanal terbuka vs saluran bawah tanah', vo: 'Kalau air dialirkan lewat parit terbuka di permukaan pasir, lebih dari separuhnya langsung menguap habis sebelum sempat mencapai kebun warga.' },
+      { no: '03', time: '00:16-00:25', shot: 'Sumur induk menggali akuifer kaki gunung', vo: 'Insinyur Persia tiga ribu tahun lalu menggali sumur induk di kaki pegunungan sampai menyentuh lapisan akuifer tempat air hujan tersimpan alami.' },
+      { no: '04', time: '00:25-00:34', shot: 'Terowongan miring landai mengandalkan gravitasi', vo: 'Dari dasar sumur induk, mereka memahat terowongan bawah tanah dengan kemiringan sangat landai. Gravitasi menarik air mengalir stabil sejauh puluhan kilometer.' },
+      { no: '05', time: '00:34-00:43', shot: 'Deretan sumur ventilasi vertikal di gurun', vo: 'Setiap beberapa puluh meter dibuat poros vertikal ke permukaan. Lubang ini mengeluarkan tanah galian, menjaga sirkulasi udara, dan mempermudah perawatan terowongan.' },
+      { no: '06', time: '00:43-00:52', shot: '95 persen air tiba utuh di oasis desa', vo: 'Karena terlindung batuan dingin di bawah tanah, sembilan puluh lima persen volume air tiba utuh di oasis tanpa menguras cadangan air tanah berlebihan.' },
+      { no: '07', time: '00:52-01:00', shot: 'Warisan 3.000 tahun yang masih mengalir', vo: 'Sistem bernama Qanat ini masih aktif mengairi ribuan hektar kebun di Iran hingga hari ini. Contoh rekayasa hidrolik hemat energi yang bertahan tiga milenium.' }
+    ],
+    chinampa: [
+      { no: '01', time: '00:00-00:08', shot: 'Kebun terapung subur di danau dangkal Aztec', vo: 'Di atas danau dangkal Meksiko abad keempat belas, peradaban Aztec membangun pulau kebun buatan yang mampu panen sampai tujuh kali dalam satu tahun.' },
+      { no: '02', time: '00:08-00:16', shot: 'Keterbatasan lahan rawa tanpa tanah kering', vo: 'Saat penduduk kota Tenochtitlan melonjak hingga ratusan ribu jiwa, mereka kekurangan lahan kering. Solusinya adalah memanfaatkan danau itu sendiri sebagai mesin pertanian.' },
+      { no: '03', time: '00:16-00:25', shot: 'Anyaman kayu dan pancang membatasi petak danau', vo: 'Petani menancapkan tiang kayu mengelilingi petak danau dangkal, lalu menganyam dinding ranting rapat sebelum menumpuk lapisan rumput air dan lumpur dasar danau.' },
+      { no: '04', time: '00:25-00:34', shot: 'Pohon willow ditanam mengunci tepian pulau', vo: 'Di seluruh pinggiran petak, mereka menanam pohon willow lokal. Akar pohon yang tumbuh rapat langsung mengikat anyaman kayu menjadi dinding penahan erosi alami.' },
+      { no: '05', time: '00:34-00:43', shot: 'Air kanal merembes membawa nutrisi organik', vo: 'Kanal air di sekeliling kebun bekerja sebagai irigasi kapiler otomatis. Air kaya unsur hara merembes dari bawah sehingga tanaman tak pernah kekeringan.' },
+      { no: '06', time: '00:43-00:52', shot: 'Perbandingan 7x panen vs 2x lahan biasa', vo: 'Lumpur danau yang dikeruk rutin menjadi pupuk organik gratis. Hasilnya, satu kebun Chinampa bisa panen tiga hingga tujuh kali setahun dibanding dua kali di lahan biasa.' },
+      { no: '07', time: '00:52-01:00', shot: 'Ekosistem hidup Xochimilco hari ini', vo: 'Sampai hari ini, jaringan kanal Chinampa di Xochimilco masih dipakai petani modern sekaligus jadi habitat amfibi langka. Bukti teknologi ekologi bisa bertahan berabad-abad.' }
+    ]
+  };
+
+  if (longScripts[domain]) return longScripts[domain];
+
+  // Adaptive 4-act expansion for any newly researched autopilot topic
+  const title = String(item?.title || 'Mekanisme Unik').replace(/[?!]+$/g, '');
+  const hook = String(item?.script?.hook || baseScenes[0]?.vo || `Fakta mengejutkan di balik ${title} jarang disadari banyak orang.`).trim();
+  const body = String(item?.script?.body || item?.summary || 'Sistem ini bekerja lewat urutan mekanisme fisik yang saling mengunci secara presisi.').trim();
+  const midVo1 = baseScenes[1]?.vo || `Pada tahap pertama, pemicu utama mengubah keseimbangan kondisi awal sehingga energi mulai mengalir ke inti sistem.`;
+  const midVo2 = baseScenes[2]?.vo || `Di tahap kedua, struktur internal mengarahkan reaksi secara terukur tanpa membuang energi ke luar jalur.`;
+  const midVo3 = baseScenes[3]?.vo || `Hasilnya langsung terlihat nyata di lapangan: efisiensi meningkat tajam dan sistem tetap stabil meski kondisi lingkungan berubah ekstrem.`;
+  const cta = String(item?.script?.cta || 'Simpan penjelasan ini dan tulis mekanisme sains atau teknologi berikutnya yang ingin dibedah di komentar.').trim();
+
+  return [
+    { no: '01', time: '00:00-00:09', shot: `Hook pembuka ${title}`, vo: hook },
+    { no: '02', time: '00:09-00:18', shot: 'Konteks masalah umum', vo: `Kebanyakan orang hanya melihat hasilnya dari luar, padahal ada rancangan terukur di balik ${title.toLowerCase()} yang bekerja diam-diam.` },
+    { no: '03', time: '00:18-00:27', shot: 'Mekanisme tahap pertama', vo: midVo1 },
+    { no: '04', time: '00:27-00:36', shot: 'Mekanisme tahap inti', vo: body.length > 40 ? body : midVo2 },
+    { no: '05', time: '00:36-00:45', shot: 'Dampak dan hasil langsung', vo: midVo3 },
+    { no: '06', time: '00:45-00:53', shot: 'Perbandingan bukti data', vo: `Saat dibandingkan dengan pendekatan standar, mekanisme ini jauh lebih hemat sumber daya dan terbukti bertahan dalam jangka panjang.` },
+    { no: '07', time: '00:53-01:00', shot: 'Penutup dan ajakan simpan', vo: cta }
+  ];
+}
+
+/**
  * Slices VO timeline into brisk 2.5-3.8s visual beats accelerating toward the finale.
+ * Supports both 25-30s short films (7-9 beats) and 60s 4-act films (18-22 beats).
  */
 export function buildRhythmicBeats(timeline, preset, stageHeadlines = []) {
   const totalDur = Math.max(8, Number(timeline?.totalDuration || 22));
@@ -31,7 +121,6 @@ export function buildRhythmicBeats(timeline, preset, stageHeadlines = []) {
   let idx = 0;
   while (cursor < totalDur - 0.1) {
     const progress = cursor / totalDur;
-    // Accelerate cut pacing smoothly from targetMax down to targetMin toward the ending
     let dur = targetMax - progress * (targetMax - targetMin);
     const remaining = totalDur - cursor;
     if (remaining <= targetMax + 0.5) {
@@ -42,21 +131,23 @@ export function buildRhythmicBeats(timeline, preset, stageHeadlines = []) {
     const start = Number(cursor.toFixed(3));
     const end = Number(Math.min(totalDur, cursor + dur).toFixed(3));
     const mid = (start + end) * 0.5;
-    // Find overlapping VO scene for headline fallback
     const voMatch = voScenes.find((s) => mid >= s.start && mid <= (s.slotEnd || s.end + 0.5)) || voScenes[Math.min(idx, Math.max(0, voScenes.length - 1))];
-    const rawCaption = stageHeadlines[Math.min(idx, Math.max(0, stageHeadlines.length - 1))] || voMatch?.shot || voMatch?.vo || `MEKANISME 0${idx + 1}`;
+    const captionFromList = stageHeadlines.length ? stageHeadlines[idx % stageHeadlines.length] : null;
+    const rawCaption = idx < stageHeadlines.length ? stageHeadlines[idx] : (voMatch?.shot || captionFromList || voMatch?.vo || `MEKANISME ${String(idx + 1).padStart(2, '0')}`);
+    const act = progress < 0.16 ? 1 : progress < 0.36 ? 2 : progress < 0.78 ? 3 : 4;
     beats.push({
       beatIdx: idx,
+      act,
       start,
       end,
       dur: Number((end - start).toFixed(3)),
       phase: idx === 0 ? 'hook' : (end >= totalDur - 0.2 ? 'finale' : 'mechanism'),
-      caption: clampCaptionSixWords(rawCaption, `TAHAP 0${idx + 1}`),
+      caption: clampCaptionSixWords(rawCaption, `TAHAP ${String(idx + 1).padStart(2, '0')}`),
       transition: idx === 0 ? 'none' : preset.transition
     });
     cursor = end;
     idx++;
-    if (idx > 14) break;
+    if (idx >= 28) break;
   }
   return beats;
 }
@@ -608,6 +699,14 @@ function drawGear(c, cx, cy, rOut, rIn, teeth, angle, fillCol, strokeCol) {
   c.restore();
 }
 
+// Maps any beat count (7 beats for 23s OR 19-22 beats for 60s) cleanly onto 7 narrative visual stages (0..6)
+function normalizedStage6(idx) {
+  const total = Math.max(1, CFG.beats.length);
+  if (idx <= 0) return 0;
+  if (idx >= total - 1) return 6;
+  return Math.max(1, Math.min(5, Math.floor((idx / (total - 1)) * 6)));
+}
+
 // === 3. FIVE BESPOKE MECHANISM CHOREOGRAPHIES ===
 
 // 3A. FLAT-SPACE-EXPLAINER: Bioluminescence (Luciferin + Luciferase + O2 -> 470nm Photon!)
@@ -616,10 +715,10 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
   c.save();
   applyCameraLayer(c, cam, 1.0);
 
-  const bIdx = beat.beatIdx;
+  const bIdx = normalizedStage6(beat.beatIdx);
 
   // Stage 0 & 1 & Finale: Abyssal Anglerfish gliding + swinging esca lantern + radial light pulse
-  if (bIdx === 0 || bIdx === 1 || bIdx >= CFG.beats.length - 1) {
+  if (bIdx === 0 || bIdx === 1 || bIdx >= 6) {
     const swimX = W * 0.5 + Math.sin(t * 1.45) * 165;
     const swimY = H * 0.48 + Math.cos(t * 1.9) * 85;
     const tailWag = Math.sin(t * 7.5) * 34;
@@ -902,10 +1001,10 @@ function drawAntikytheraMechanism(c, t, beat, u, cam) {
 
   const cx = W * 0.5;
   const cy = H * 0.47;
-  const bIdx = beat.beatIdx;
+  const bIdx = normalizedStage6(beat.beatIdx);
   const omega = t * 1.65;
 
-  if (bIdx === 0 || bIdx >= CFG.beats.length - 1) {
+  if (bIdx === 0 || bIdx >= 6) {
     // Full-frame coupled 5-gear bronze train + reciprocating connecting rod
     drawGear(c, cx - 125, cy - 85, 245, 208, 22, omega, P.accent, P.ink);
     drawGear(c, cx + 225, cy - 235, 168, 136, 16, -omega * (22 / 16) + 0.22, P.secondary, P.ink);
@@ -1039,8 +1138,8 @@ function drawCyberProtocolMechanism(c, t, beat, u, cam) {
   c.save();
   applyCameraLayer(c, cam, 1.0);
 
-  const bIdx = beat.beatIdx;
-  const protectedMode = bIdx >= Math.max(3, CFG.beats.length - 3);
+  const bIdx = normalizedStage6(beat.beatIdx);
+  const protectedMode = bIdx >= 4;
   const busY = H * 0.45;
   const leftX = 185, rightX = W - 185, midX = W * 0.5;
 
@@ -1198,9 +1297,9 @@ function drawQanatIsoMechanism(c, t, beat, u, cam) {
   c.save();
   applyCameraLayer(c, cam, 1.0);
 
-  const bIdx = beat.beatIdx;
+  const bIdx = normalizedStage6(beat.beatIdx);
 
-  if (bIdx === 4) {
+  if (bIdx === 4 || bIdx === 5) {
     // Evaporation Comparison: Surface Canal (20%) vs Underground Qanat (95%)
     const sp = springVal(u * beat.dur, 200, 17);
     const by = 1120;
@@ -1498,11 +1597,14 @@ function drawEditorialChrome(c, t, beat, u) {
   c.fillStyle = P.accent;
   c.fillRect(72, 188, (W - 210) * clamp(t / DUR, 0, 1), 6);
 
-  // Beat index micro-label
+  // Beat index micro-label (zero-padded cleanly for 18-22 beat 60s films)
   c.fillStyle = P.accent;
   c.font = '600 24px ' + F.mono;
   c.textAlign = 'left';
-  c.fillText('0' + (beat.beatIdx + 1) + ' / 0' + CFG.beats.length + '  ' + CFG.preset.slug.toUpperCase(), 72, 232);
+  const curStr = String(beat.beatIdx + 1).padStart(2, '0');
+  const totStr = String(CFG.beats.length).padStart(2, '0');
+  const actTag = beat.act ? ('  BABAK 0' + beat.act) : '';
+  c.fillText(curStr + ' / ' + totStr + actTag, 72, 232);
 
   // Kinetic word-by-word spring pop headline (strictly <= 6 words, left-aligned asymmetric editorial!)
   c.font = '700 58px ' + F.display;
@@ -1617,6 +1719,16 @@ function renderSingleTime(targetCtx, t) {
   } else {
     drawDomainStage(targetCtx, t, beat, u, cam);
   }
+
+  // Subtle physical optical framing & studio lighting gradient (cinematic-camera + blender-lighting-lookdev:
+  // restrained tonal depth, zero neon/cyberpunk glow, keeps hero mechanism crisp in focus)
+  targetCtx.save();
+  const rimGrad = targetCtx.createRadialGradient(W * 0.5, H * 0.47, W * 0.28, W * 0.5, H * 0.47, H * 0.62);
+  rimGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  rimGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
+  targetCtx.fillStyle = rimGrad;
+  targetCtx.fillRect(0, 0, W, H);
+  targetCtx.restore();
 
   drawEditorialChrome(targetCtx, t, beat, u);
 }

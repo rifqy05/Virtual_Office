@@ -51,6 +51,10 @@
 - [x] **Upgrade Divisi Sosmed v2 (`server/sosmedStudio.mjs`, `server/carouselRenderer.mjs`, `public/js/sosmedStudio.js`)**: Selesai & 37/37 unit test + `npm run verify` hijau penuh.
   - 3 arsitektur cover berbeda struktur (nol ruang kosong di tengah, nol label teknis internal di PNG), dukungan media foto/frame video nyata per slide, grafik proporsi SVG, before/after side-by-side, serta Kritikus Desain memblokir `INTERNAL_LABEL_LEAK`.
   - Content Studio di Tab Sosmed: form Buat Brief Baru + 3 variasi Hook A/B/C, Repurpose 1-klik dari MP4 Animasi AI (ekstrak 4 frame asli via FFmpeg), riset topik via Bima CLI, editor arketipe & media per slide, preview Grid / Swipe IG 4:5 / Crop 1:1 / Kartu Thread X, copy multi-platform (IG, X, LinkedIn), tombol Link UTM Tab Cuan, dan ekspor `.ZIP` siap kirim ke HP.
+- [x] **Upgrade Video 60 Detik + Otomatisasi 95% + 8 Skill Realisme GitHub MIT (`tests/automation-60s.test.mjs`)**: Selesai & 40/40 unit test + `npm run verify` hijau penuh.
+  - Mode durasi 60 detik (1 menit): 4 babak (~150-165 kata VO), 18-24 beat dinamis, bukti render nyata Bioluminesensi `58.74s` (`1.410 frame`, `20.87 MB`, `-13.9 LUFS`, QA Motion **82.2/100**, **90%** jendela bergerak, **6.32/16** sel koheren).
+  - Otomatisasi 95%: Daily Quota Scheduler + Queue Cap + RAM Guard + folder harian `D:\ai-studio-hq\siap-upload\YYYY-MM-DD\` + auto-UTM & auto-ZIP saat Approve & Jadwalin + auto-ekspor Review Mingguan Cuan.
+  - 8 skill animasi & realisme MIT GitHub terpasang untuk Tiara di `D:\ai-studio-hq\skills\animation-realism-selected\` (`threejs-lighting`, `threejs-materials`, `threejs-postprocessing`, `threejs-animation`, `cinematic-camera`, `blender-realistic-style`, `blender-camera-cinematography`, `blender-lighting-lookdev`).
 
 ## Keputusan Aktif
 Lihat rincian di `docs/DECISIONS.md` (ADR-001 s.d. ADR-004).

@@ -256,9 +256,9 @@ function renderOpuscarStudioPanel(item, ctx) {
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
           <div>
             <h3 class="panel-title" style="margin:0;">5 Preset Motion Engine Prioritas</h3>
-            <div style="font-size:12px;color:var(--div-muted);margin-top:2px;">Setiap preset punya aturan kamera, easing, transisi, dan palet 5 warna sendiri. Hanya preset Hybrid 3D Cutaway yang memakai plate gambar 3 layer.</div>
+            <div style="font-size:12px;color:var(--div-muted);margin-top:2px;">Setiap preset punya aturan kamera, easing, transisi, dan palet 5 warna sendiri. Skill GitHub MIT aktif untuk Tiara: Three.js PBR/Lighting, Cinematic Camera, dan Blender Lookdev.</div>
           </div>
-          <span class="mono" style="font-size:11px;color:var(--div-muted);">Estimasi RAM: ~420 MB • 24 fps Deterministik</span>
+          <span class="mono" style="font-size:11px;color:var(--div-muted);">RAM ~450-550 MB • 24 fps • 30d / 60d (1 Menit)</span>
         </div>
 
         <div class="opuscar-featured-grid preset-5-grid">
@@ -266,10 +266,17 @@ function renderOpuscarStudioPanel(item, ctx) {
         </div>
 
         <div class="opuscar-picker-row">
-          <div style="flex:1;min-width:220px;">
+          <div style="flex:1;min-width:210px;">
             <label class="field-label" style="margin-bottom:4px;">Atau pilih dari ${op.count || 99} katalog gaya Lemo-Opuscar</label>
             <select class="select" data-opuscar-select aria-label="Pilih gaya animasi">
               ${optionsHtml}
+            </select>
+          </div>
+          <div style="min-width:195px;">
+            <label class="field-label" style="margin-bottom:4px;">Target Durasi Video</label>
+            <select class="select" id="opuscar-dur-${item.id}" aria-label="Pilih durasi video">
+              <option value="60" ${(film?.targetDurationSec ?? 60) >= 50 ? 'selected' : ''}>1 Menit (~55-65d • 4 Babak)</option>
+              <option value="30" ${(film?.targetDurationSec ?? 60) < 50 ? 'selected' : ''}>Cepat (~23-30d • Ringkas)</option>
             </select>
           </div>
           <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
