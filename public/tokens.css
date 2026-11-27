@@ -442,6 +442,35 @@ body {
   color: var(--div-accent-ink);
 }
 
+/* Crisp unmistakable active navigation tab on light editorial/ledger divisions */
+.nav-tab.active {
+  background: var(--div-surface);
+  color: var(--div-ink);
+  border: 1px solid var(--div-border);
+  box-shadow: 0 2px 5px rgba(24, 21, 18, 0.08);
+}
+[data-division="sosmed"] .nav-tab.active,
+[data-division="cuan"] .nav-tab.active {
+  background: var(--div-accent);
+  color: var(--div-accent-ink);
+  border-color: var(--div-accent);
+}
+[data-division="sosmed"] .nav-tab.active .nav-badge,
+[data-division="cuan"] .nav-tab.active .nav-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--div-accent-ink);
+}
+.cvss-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.cvss-btn {
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 /* Sosmed Editorial Magazine Hairlines */
 [data-division="sosmed"] .detail-header {
   border-bottom: 2px solid var(--div-ink);

@@ -277,22 +277,88 @@ def format_srt_time(sec):
     return f"{h:02d}:{m:02d}:{s:02d},{rem:03d}"
 
 
+def align_punctuation_to_words(clean_text, raw_words):
+    """Attach punctuation & sentence-end flags from source Indonesian text onto edge-tts word timings."""
+    src_tokens = [tok for tok in clean_text.split() if tok]
+    if not raw_words:
+        return []
+    aligned = []
+    src_idx = 0
+    for i, w in enumerate(raw_words):
+        raw_tok = str(w.get("word") or "").strip()
+        disp = raw_tok
+        sent_end = False
+        clause_end = False
+        norm_w = "".join(ch for ch in raw_tok.lower() if ch.isalnum())
+        # Look ahead a few tokens in source text to attach original punctuation (., ?, !, ,)
+        matched = None
+        for look in range(src_idx, min(len(src_tokens), src_idx + 4)):
+            cand = src_tokens[look]
+            norm_c = "".join(ch for ch in cand.lower() if ch.isalnum())
+            if norm_w and norm_c and (norm_c == norm_w or norm_c.startswith(norm_w) or norm_w.startswith(norm_c)):
+                matched = cand
+                src_idx = look + 1
+                break
+        if matched:
+            disp = matched
+        if disp.endswith((".", "!", "?", ":")):
+            sent_end = True
+        elif disp.endswith((",", ";")):
+            clause_end = True
+        if i == len(raw_words) - 1:
+            sent_end = True
+        aligned.append({
+            "word": disp,
+            "start": w["start"],
+            "end": w["end"],
+            "sentenceEnd": sent_end,
+            "clauseEnd": clause_end,
+        })
+    return aligned
+
+
+def build_sentence_aware_chunks(words, max_words=4):
+    """Group timed words into clean subtitle cues that NEVER merge words across sentence boundaries."""
+    chunks = []
+    cur = []
+    for w in words or []:
+        cur.append(w)
+        should_break = (
+            bool(w.get("sentenceEnd"))
+            or len(cur) >= max_words
+            or (bool(w.get("clauseEnd")) and len(cur) >= 3)
+        )
+        if should_break:
+            t0 = cur[0]["start"]
+            t1 = max(t0 + 0.45, cur[-1]["end"] + 0.10)
+            chunks.append({
+                "start": round(t0, 3),
+                "end": round(t1, 3),
+                "text": " ".join(x["word"] for x in cur),
+            })
+            cur = []
+    if cur:
+        t0 = cur[0]["start"]
+        t1 = max(t0 + 0.45, cur[-1]["end"] + 0.10)
+        chunks.append({
+            "start": round(t0, 3),
+            "end": round(t1, 3),
+            "text": " ".join(x["word"] for x in cur),
+        })
+    return chunks
+
+
 def write_srt(scenes, out_srt):
     lines = []
     idx = 1
     for sc in scenes:
-        words = sc.get("words") or []
-        if not words:
+        chunks = sc.get("subtitleChunks") or build_sentence_aware_chunks(sc.get("words") or [], max_words=4)
+        if not chunks:
             lines.append(f"{idx}\n{format_srt_time(sc['start'])} --> {format_srt_time(sc['end'])}\n{sc['vo']}\n")
             idx += 1
             continue
-        # Group into crisp 4-5 word subtitle cues
-        for i in range(0, len(words), 4):
-            chunk = words[i : i + 4]
-            t0 = chunk[0]["start"]
-            t1 = max(t0 + 0.5, chunk[-1]["end"] + 0.12)
-            txt = " ".join(w["word"] for w in chunk)
-            lines.append(f"{idx}\n{format_srt_time(t0)} --> {format_srt_time(t1)}\n{txt}\n")
+        for ch in chunks:
+            lines.append(f"{idx}\n{format_srt_time(ch['start'])} --> {format_srt_time(ch['end'])}\n{ch['text']}\n")
             idx += 1
     with open(out_srt, "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
@@ -343,16 +409,20 @@ async def synth_vo_scenes(scenes, voice, rate, out_dir):
             for k, tok in enumerate(toks):
                 words.append({"word": tok, "start": round(k * step, 3), "end": round((k + 1) * step, 3)})
 
+        aligned_words = align_punctuation_to_words(clean_text, words)
         shifted = []
-        for w in words:
+        for w in aligned_words:
             sw = {
                 "word": w["word"],
                 "start": round(cursor + w["start"], 3),
                 "end": round(cursor + w["end"], 3),
+                "sentenceEnd": bool(w.get("sentenceEnd")),
+                "clauseEnd": bool(w.get("clauseEnd")),
                 "sceneIdx": idx,
             }
             shifted.append(sw)
             all_words.append(sw)
+        scene_chunks = build_sentence_aware_chunks(shifted, max_words=4)
 
         # Strategic dramatic breath/silence before climax scenes (DIRECTOR.md §6: >= 2 real silences!)
         gap_after = 0.45 if idx in (1, max(1, len(scenes) - 2)) else 0.28
@@ -368,6 +438,7 @@ async def synth_vo_scenes(scenes, voice, rate, out_dir):
             "vo": clean_text,
             "shot": sc.get("shot") or "",
             "words": shifted,
+            "subtitleChunks": scene_chunks,
         })
         cursor += actual_dur + gap_after
 
@@ -384,12 +455,16 @@ async def mode_vo(spec_path, out_dir):
     scenes = spec.get("scenes") or []
 
     t_scenes, words, _parts, total_dur = await synth_vo_scenes(scenes, voice, rate, out_dir)
+    all_chunks = []
+    for sc in t_scenes:
+        all_chunks.extend(sc.get("subtitleChunks") or [])
     manifest = {
         "voice": voice,
         "rate": rate,
         "totalDuration": total_dur,
         "scenes": t_scenes,
         "words": words,
+        "subtitleChunks": all_chunks,
     }
     with open(os.path.join(out_dir, "vo-timeline.json"), "w", encoding="utf-8") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)
@@ -418,9 +493,14 @@ def mode_mix(timeline_path, events_path, out_wav, style_family="iso"):
         if not os.path.exists(part_mp3):
             continue
         pcm = decode_mp3_to_float48k(part_mp3)
-        # Gentle peak compression on voice (TECHNIQUE.md §4)
+        # Gentle peak compression + 18ms anti-click head/tail fade on voice clips
         pcm = np.tanh(pcm * 1.45) / np.tanh(1.45)
         pcm = _norm(pcm, 0.84)
+        fade_n = min(int(0.018 * SR), len(pcm) // 4)
+        if fade_n > 4:
+            ramp = np.linspace(0.0, 1.0, fade_n)
+            pcm[:fade_n] *= ramp
+            pcm[-fade_n:] *= ramp[::-1]
         s = int(round(sc["start"] * SR))
         e = min(n, s + len(pcm))
         if e > s:

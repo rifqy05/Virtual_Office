@@ -116,7 +116,22 @@ function renderOpuscarStudioPanel(item, ctx) {
   const activeMeta = (op.styles || []).find((s) => s.slug === activeSlug) || op.styles?.[0] || null;
   const spec = ctx?.selectedOpuscarSpec && ctx.selectedOpuscarSpec.slug === activeSlug ? ctx.selectedOpuscarSpec : null;
   const isRendering = ctx?.renderingOpuscarId === item.id;
-  const film = item.opuscarFilm || null;
+  const film = item.opuscarFilm || (item.renderedVideo?.videoUrl
+    ? {
+        styleSlug: 'cinema-3d',
+        styleTitle: 'AI Cinema 3D Render',
+        resolution: item.renderedVideo.resolution || '1080×1920 (9:16)',
+        visualMode: 'AI Cinema 3D (Belum diuji QA Motion v2)',
+        videoUrl: item.renderedVideo.videoUrl,
+        posterUrl: item.renderedVideo.posterUrl || '',
+        srtUrl: item.renderedVideo.srtUrl || '',
+        sizeMB: item.renderedVideo.sizeMB || '--',
+        durationSec: item.renderedVideo.durationSec || 30,
+        totalFrames: item.renderedVideo.totalFrames || 0,
+        foleyEvents: 0,
+        qa: null
+      }
+    : null);
   const history = Array.isArray(item.renderHistory) ? item.renderHistory : [];
 
   const byCat = new Map();

@@ -16,7 +16,7 @@ import { lintSosmedContent, tightenSlideCopy } from './copyLinter.mjs';
 
 const MEDIA_ROOT = path.join(APP_ROOT, 'public', 'assets', 'sosmed-media');
 
-function cleanCopy(text, maxWords = 0) {
+function cleanCopy(text, maxWords = 0, { isHeadline = false } = {}) {
   let out = String(text || '')
     .replace(/\u2014/g, ', ')
     .replace(/\u2013/g, '-')
@@ -24,8 +24,48 @@ function cleanCopy(text, maxWords = 0) {
     .replace(/^(?:di era digital saat ini|pada zaman sekarang|tahukah kamu|pernahkah kamu bertanya|mari kita bahas)[,:\s?!]*/i, '')
     .replace(/\s+/g, ' ')
     .trim();
-  if (maxWords > 0) out = tightenSlideCopy(out, maxWords);
+  if (maxWords > 0) out = tightenSlideCopy(out, maxWords, { isHeadline });
+  else if (isHeadline) out = out.replace(/\.+$/, '').trim();
   return out;
+}
+
+function isRawEnglishText(text = '') {
+  const s = String(text || '').trim();
+  if (!s) return false;
+  if (/\b(?:is the production of|as the result of|is a type of|refers to the|in which an organism|is a chemical reaction)\b/i.test(s)) return true;
+  const engHits = (s.match(/\b(?:the|and|of|is|are|that|which|from|with|by|an|organism|result|production|ancient|mechanism|process)\b/gi) || []).length;
+  const idHits = (s.match(/\b(?:yang|dan|di|dari|untuk|dengan|pada|bisa|tanpa|air|laut|dalam|cahaya|ikan|adalah|secara)\b/gi) || []).length;
+  return engHits >= 4 && engHits > idHits * 2;
+}
+
+function localizeTopicStatLabel(topicArea = '', title = '') {
+  const hay = `${topicArea} ${title}`.toLowerCase();
+  if (hay.includes('biolum') || hay.includes('menyala') || hay.includes('laut dalam')) return 'Efisiensi cahaya dingin tanpa panas';
+  if (hay.includes('qanat') || hay.includes('terowongan air')) return 'Air tiba di oasis tanpa penguapan';
+  if (hay.includes('chinampa')) return 'Siklus panen kebun terapung per tahun';
+  if (hay.includes('beton') || hay.includes('romawi')) return 'Daya tahan struktur beton kalsit';
+  if (hay.includes('antikythera')) return 'Presisi siklus gerhana astronomi kuno';
+  if (hay.includes('hsts') || hay.includes('cookie') || hay.includes('session')) return 'Celah intersepsi ditutup 1 baris header';
+  const map = {
+    'science & technology': 'Efisiensi mekanisme terukur',
+    'history & engineering': 'Daya tahan rekayasa sejarah',
+    'ecology & nature': 'Keseimbangan ekosistem alami',
+    'cyber security': 'Risiko serangan berhasil dicegah'
+  };
+  const mapped = map[String(topicArea || '').trim().toLowerCase()];
+  return cleanCopy(mapped || topicArea || 'Efisiensi mekanisme terukur', 7, { isHeadline: true });
+}
+
+function discoverCinemaKeyframeUrls(itemId) {
+  const safeId = String(itemId || '').replace(/[^a-z0-9-_]/gi, '');
+  if (!safeId) return [];
+  const dir = path.join(APP_ROOT, 'public', 'assets', 'cinema', safeId);
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((f) => /\.(jpe?g|png|webp)$/i.test(f))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+    .map((f) => `/assets/cinema/${encodeURIComponent(safeId)}/${encodeURIComponent(f)}`);
 }
 
 function slugify(str) {
@@ -73,7 +113,7 @@ export function generateHookOptions({ title = '', summary = '', statValue = '', 
   const angleA = {
     id: 'angka',
     label: 'Sudut A: Angka & Bukti',
-    coverHeadline: cleanCopy(cleanTitle, 8),
+    coverHeadline: cleanCopy(cleanTitle, 8, { isHeadline: true }),
     hookText: cleanCopy(
       preferredHook || `${cleanSummary || `Fakta terukur (${concreteNum}) di balik ${topicNoun.toLowerCase()}.`}`,
       20
@@ -83,14 +123,14 @@ export function generateHookOptions({ title = '', summary = '', statValue = '', 
   const angleB = {
     id: 'mitos',
     label: 'Sudut B: Patahkan Mitos',
-    coverHeadline: cleanCopy(`Salah Kaprah Soal ${topicNoun}`, 8),
+    coverHeadline: cleanCopy(`Salah Kaprah Soal ${topicNoun}`, 8, { isHeadline: true }),
     hookText: cleanCopy(`Banyak orang keliru soal ${topicNoun.toLowerCase()}. Angka ${concreteNum} membuktikan pola sebenarnya di lapangan.`, 20)
   };
 
   const angleC = {
     id: 'mekanisme',
     label: 'Sudut C: Bedah Mekanisme',
-    coverHeadline: cleanCopy(`Cara Kerja: ${topicNoun}`, 8),
+    coverHeadline: cleanCopy(`Cara Kerja: ${topicNoun}`, 8, { isHeadline: true }),
     hookText: cleanCopy(`Urutan mekanisme nyata di balik ${topicNoun.toLowerCase()} dalam ${concreteNum} tanpa teori berputar.`, 20)
   };
 
@@ -253,7 +293,7 @@ export function composeSosmedItem({
     {
       tag: `${brand.name.toUpperCase()} • EDISI BARU`,
       archetype: 'cover',
-      headline: cleanCopy(cleanTitle, 8),
+      headline: cleanCopy(cleanTitle, 8, { isHeadline: true }),
       body: cleanCopy(hookOptions[0].hookText, 18),
       highlight: `Geser untuk bedah lengkap`,
       imageUrl: mediaUrls[0] || null
@@ -261,7 +301,7 @@ export function composeSosmedItem({
     {
       tag: 'ANGKA & DAMPAK',
       archetype: 'big-stat',
-      headline: cleanCopy(`Kenapa ${resolvedStat} Menentukan Hasil`, 8),
+      headline: cleanCopy(`Kenapa ${resolvedStat} Menentukan Hasil`, 8, { isHeadline: true }),
       body: p0,
       statValue: resolvedStat,
       statLabel: resolvedStatLabel,
@@ -271,7 +311,7 @@ export function composeSosmedItem({
     {
       tag: 'PERBANDINGAN NYATA',
       archetype: 'before-after',
-      headline: cleanCopy('Asumsi Umum vs Fakta Lapangan', 8),
+      headline: cleanCopy('Asumsi Umum vs Fakta Lapangan', 8, { isHeadline: true }),
       body: p1,
       beforeText: cleanCopy(beforeText || `Anggapan lama: ${topicSubject.toLowerCase()} sering dilihat sekilas tanpa memeriksa mekanisme intinya.`, 16),
       afterText: cleanCopy(afterText || p1, 16),
@@ -281,7 +321,7 @@ export function composeSosmedItem({
     {
       tag: 'ALUR MEKANISME',
       archetype: 'flow-diagram',
-      headline: cleanCopy('Urutan Kerja di Lapangan', 7),
+      headline: cleanCopy('Urutan Kerja di Lapangan', 7, { isHeadline: true }),
       body: p2,
       flowSteps: [
         { num: '01', label: 'Identifikasi Titik Kunci', note: cleanCopy(p0, 9) },
@@ -294,7 +334,7 @@ export function composeSosmedItem({
       ? {
           tag: 'BUKTI KONFIGURASI',
           archetype: 'terminal-code',
-          headline: cleanCopy('Contoh Implementasi Langsung', 7),
+          headline: cleanCopy('Contoh Implementasi Langsung', 7, { isHeadline: true }),
           body: p3,
           codeTitle: safeBrandId === 'cyberbyte' ? 'hardening.conf' : 'workflow.spec',
           codeLines,
@@ -303,7 +343,7 @@ export function composeSosmedItem({
       : {
           tag: 'CATATAN LAPANGAN',
           archetype: 'finding-quote',
-          headline: cleanCopy(p2, 9),
+          headline: cleanCopy(p2, 9, { isHeadline: true }),
           body: p3,
           quoteSource: sourceRef || `Catatan Riset ${brand.name}`,
           highlight: brand.handle,
@@ -312,7 +352,7 @@ export function composeSosmedItem({
     {
       tag: 'CHECKLIST PRAKTIS',
       archetype: 'checklist',
-      headline: cleanCopy('4 Poin Cek Sebelum Jalan', 7),
+      headline: cleanCopy('4 Poin Cek Sebelum Jalan', 7, { isHeadline: true }),
       body: 'Gunakan daftar ini untuk memastikan eksekusi tetap konsisten.',
       checklistItems: [p0, p1, p2, p3].map((x) => cleanCopy(x, 12)),
       highlight: brand.handle
@@ -320,7 +360,7 @@ export function composeSosmedItem({
     {
       tag: 'LANGKAH LANJUT',
       archetype: 'cta',
-      headline: cleanCopy(`Simpan Rujukan ${brand.name} Ini`, 7),
+      headline: cleanCopy(`Simpan Rujukan ${brand.name} Ini`, 7, { isHeadline: true }),
       body: cleanCopy(`Tulis topik berikutnya di kolom komentar atau cek tautan bio ${brand.handle}.`, 16),
       highlight: brand.handle
     }
@@ -466,31 +506,39 @@ export function repurposeAnimasiToSosmed(animItem, { series = null, format = 'ca
     mp4Path = resolvePublicFilePath(film.videoUrl);
   }
 
-  let mediaUrls = [];
+  // Prefer rich 3D Cinema Keyframes for Full-Bleed Poster Cover first, followed by extracted real MP4 frames!
+  const cinemaKeyframes = discoverCinemaKeyframeUrls(animItem.id);
+  let extractedFrames = [];
   if (mp4Path) {
-    mediaUrls = extractVideoFramesForSosmed(mp4Path, newId, film?.durationSec || 22);
+    extractedFrames = extractVideoFramesForSosmed(mp4Path, newId, film?.durationSec || 22);
   }
+  let mediaUrls = [...cinemaKeyframes, ...extractedFrames].slice(0, 4);
   if (!mediaUrls.length && film?.posterUrl) {
     mediaUrls = [String(film.posterUrl).split('?')[0]];
   }
 
+  // Strictly keep Indonesian VO/script lines; NEVER leak raw untranslated English Wikipedia definitions!
   const scenes = animItem.animationPack?.scenes || [];
-  const sceneLines = scenes.map((sc) => cleanCopy(sc.vo || sc.shot, 18)).filter(Boolean);
-  const rawNotes = [animItem.summary, ...sceneLines].filter(Boolean).join('\n');
+  const sceneLines = scenes
+    .map((sc) => cleanCopy(sc.vo || sc.shot, 20))
+    .filter((ln) => ln && !isRawEnglishText(ln));
+  const safeSummary = animItem.summary && !isRawEnglishText(animItem.summary) ? cleanCopy(animItem.summary, 24) : '';
+  const safeHook = animItem.script?.hook && !isRawEnglishText(animItem.script.hook) ? cleanCopy(animItem.script.hook, 22) : '';
+  const rawNotes = [safeHook, ...sceneLines, safeSummary].filter(Boolean).join('\n');
 
   const targetBrand = animItem.brandId && BRANDS[animItem.brandId] ? animItem.brandId : 'aicraft';
   const targetSeries = series || (targetBrand === 'cyberbyte' ? 'lab-notes-tech' : 'editorial-magazine');
 
   const item = composeSosmedItem({
-    title: cleanCopy(animItem.title, 10),
+    title: cleanCopy(animItem.title, 10, { isHeadline: true }),
     notes: rawNotes,
     brandId: targetBrand,
     series: targetSeries,
     format,
     statValue: animItem.title.match(/(\d+[\d.,]*\s*(?:%|tahun|meter|detik|x)?)/i)?.[1] || '98%',
-    statLabel: cleanCopy(animItem.topicArea || 'Efisiensi mekanisme terukur', 7),
+    statLabel: localizeTopicStatLabel(animItem.topicArea, animItem.title),
     mediaUrls,
-    sourceRef: `Adaptasi Video 9:16 (${film?.styleSlug || animItem.topicArea || 'Animasi AI'})`
+    sourceRef: `Adaptasi Video 9:16 (${localizeTopicStatLabel(animItem.topicArea, animItem.title)})`
   });
 
   // Override ID to deterministic repurpose prefix & attach real extracted frames across slides

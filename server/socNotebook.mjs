@@ -246,6 +246,17 @@ export function getSocNotebookMetrics(ws) {
   };
 }
 
+export function hasConcreteEvidence(finding = {}) {
+  const notes = String(finding?.evidenceNotes || '').trim();
+  const steps = String(finding?.reproductionSteps || '').trim();
+  const combined = `${notes}\n${steps}`;
+  if (notes.includes('[VERIFIED HTTP EVIDENCE')) return true;
+  if (/(?:HTTP\/\d|HTTP\s+[1-5]\d\d|status\s*:\s*[1-5]\d\d|curl\s+-|set-cookie|strict-transport-security|content-security-policy|har\b|screenshot|tangkapan layar|request\/response)/i.test(combined)) {
+    return true;
+  }
+  return notes.length >= 28 && steps.length >= 20;
+}
+
 /**
  * Per-platform structured bug bounty / disclosure Markdown templates.
  */
@@ -255,7 +266,11 @@ export function buildPlatformReportMarkdown(finding, program, platform = 'YesWeH
   const host = finding.targetHost || 'target-in-scope';
   const steps = finding.reproductionSteps || '1. Masuk dengan akun uji berizin.\n2. Amati respons pada endpoint terkait.';
   const impact = finding.impact || 'Lengkapi analisis dampak keamanan terukur.';
-  const evidence = finding.evidenceNotes || 'Bukti tangkapan layar/log tersimpan secara lokal di mesin peneliti.';
+  const verifiedEvidence = hasConcreteEvidence(finding);
+  const evidence = finding.evidenceNotes || 'PERINGATAN VERIFICATION GATE: Lengkapi bukti respons HTTP nyata sebelum mengirim laporan.';
+  const gateBanner = verifiedEvidence
+    ? ''
+    : '> [PERINGATAN VERIFICATION GATE] Temuan ini belum melampirkan bukti respons HTTP/konfigurasi nyata. Verifikasi dulu di target berizin sebelum submit.\n\n';
 
   if (platform === 'HackerOne') {
     return [
@@ -328,7 +343,7 @@ export function buildPlatformReportMarkdown(finding, program, platform = 'YesWeH
   }
 
   // Default: YesWeHack
-  return [
+  return gateBanner + [
     `# ${finding.title}`,
     '',
     `**Platform:** YesWeHack (${pName})`,

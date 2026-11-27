@@ -104,7 +104,7 @@ export function renderBugBountyWorkbench(ctx) {
           </p>
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-          <select class="select soc-input" style="max-width:100%;width:min(280px,100%);height:34px;font-size:12px;" data-select-soc-program aria-label="Pilih program aktif">
+          <select class="select soc-input" style="max-width:100%;width:min(390px,100%);height:34px;font-size:12px;" data-select-soc-program aria-label="Pilih program aktif">
             ${programs.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === activeProg?.id ? 'selected' : ''}>${escapeHtml(p.platform)}: ${escapeHtml(p.name)}</option>`).join('')}
           </select>
           <button type="button" class="btn btn-primary btn-sm" data-toggle-add-program>
@@ -272,7 +272,7 @@ export function renderBugBountyWorkbench(ctx) {
                       .map(
                         ([val, lbl]) => `
                       <button type="button" class="cvss-btn ${cvss.metrics[g.key] === val ? 'active' : ''}" data-cvss-key="${g.key}" data-cvss-val="${val}" title="${lbl}">
-                        ${val}:${lbl.slice(0, 4)}
+                        ${val} · ${lbl}
                       </button>
                     `
                       )
@@ -300,6 +300,8 @@ export function renderBugBountyWorkbench(ctx) {
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>${ctx.socExportingPdf ? 'Mencetak...' : 'Unduh PDF'}</button>
+                ${r.evidenceBundle?.evidenceMarkdown ? `<button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.evidenceBundle.evidenceMarkdown)}">Salin Bukti HTTP</button>` : ''}
+                ${r.evidenceBundle?.curlReadOnlyCmd ? `<button type="button" class="btn btn-ghost btn-sm mono" data-copy-text="${escapeHtml(r.evidenceBundle.curlReadOnlyCmd)}">Salin curl -sSI</button>` : ''}
                 ${r.yesWeHackMarkdown ? `<button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.yesWeHackMarkdown)}">Salin Markdown</button>` : ''}
               </div>
             </div>
@@ -341,7 +343,7 @@ export function renderBugBountyWorkbench(ctx) {
                       <td style="color:${e.decision === 'ALLOWED' ? '#2EC48E' : '#E05252'};font-weight:700;">${escapeHtml(e.decision)}</td>
                       <td>${escapeHtml(e.hostname || e.rawInput || '-')}</td>
                       <td>${escapeHtml(e.httpStatus ?? e.assessmentStatus ?? '-')}</td>
-                      <td style="font-family:var(--font-body);color:var(--div-muted);">${escapeHtml(String(e.reason || '').slice(0, 96))}</td>
+                      <td style="font-family:var(--font-body);color:var(--div-muted);" title="${escapeHtml(String(e.reason || '').replace(/\u2014/g, '-'))}">${escapeHtml(String(e.reason || '').replace(/\u2014/g, '-').slice(0, 110))}${String(e.reason || '').length > 110 ? '...' : ''}</td>
                     </tr>
                   `
                     )
@@ -389,12 +391,20 @@ export function renderBugBountyWorkbench(ctx) {
             ${
               findings.length
                 ? findings
-                    .map(
-                      (f) => `
+                    .map((f) => {
+                      const hasEv = Boolean(
+                        String(f.evidenceNotes || '').includes('[VERIFIED HTTP EVIDENCE') ||
+                        /(?:HTTP\/\d|HTTP\s+[1-5]\d\d|curl\s+-|strict-transport-security|set-cookie|har\b|screenshot|tangkapan layar)/i.test(`${f.evidenceNotes || ''} ${f.reproductionSteps || ''}`) ||
+                        (String(f.evidenceNotes || '').trim().length >= 28 && String(f.reproductionSteps || '').trim().length >= 20)
+                      );
+                      return `
                   <div class="soc-finding-card">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
                       <div>
-                        <div style="font-weight:700;font-size:13px;color:var(--div-ink);">${escapeHtml(f.title)}</div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span style="font-weight:700;font-size:13px;color:var(--div-ink);">${escapeHtml(f.title)}</span>
+                          <span class="mono" style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:3px;border:1px solid ${hasEv ? '#2EC48E' : '#E5A93B'};color:${hasEv ? '#2EC48E' : '#E5A93B'};" title="${hasEv ? 'Memenuhi Verification Gate (ada bukti konkret)' : 'Verification Gate: lampirkan bukti HTTP/konfigurasi nyata sebelum melapor'}">${hasEv ? 'BUKTI TERVERIFIKASI' : 'BUTUH BUKTI NYATA'}</span>
+                        </div>
                         <div class="mono" style="font-size:11px;color:var(--div-muted);margin-top:2px;">
                           ${escapeHtml(f.targetHost || 'target-belum-diisi')} • CVSS ${f.cvss?.score ?? '-'} (${escapeHtml(f.cvss?.severity || '-')}) • ${f.hoursSpent || 0} jam ${f.payoutIdr ? `• ${fmtRp(f.payoutIdr)}` : ''}
                         </div>
@@ -418,8 +428,8 @@ export function renderBugBountyWorkbench(ctx) {
                         : ''
                     }
                   </div>
-                `
-                    )
+                `;
+                    })
                     .join('')
                 : `<div class="empty-state">Belum ada temuan tercatat. Tambahkan temuan pertama di form sebelah kiri.</div>`
             }

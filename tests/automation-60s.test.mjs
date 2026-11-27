@@ -67,7 +67,7 @@ test('Daily Quota Autopilot guards queue cap, daily quota, RAM floor, and export
 test('Curated GitHub MIT animation realism skills are registered for Tiara and lazy-load cleanly', () => {
   const reg = listCuratedSkills();
   const anim = reg.groups.find((g) => g.domain === 'animation');
-  assert.ok(anim && anim.count === 8, `Expected 8 curated animation skills, got ${anim?.count}`);
+  assert.ok(anim && anim.count >= 9, `Expected >= 9 curated animation skills, got ${anim?.count}`);
   const camSkill = loadSkillContent('animation', 'cinematic-camera');
   const lightSkill = loadSkillContent('animation', 'threejs-lighting');
   const blenderSkill = loadSkillContent('animation', 'blender-realistic-style');

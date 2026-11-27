@@ -326,6 +326,7 @@ export function generateMotionFilmHtml({
     heroCounter,
     sourceCitation: String(sourceCitation || 'Sumber Terverifikasi • AI Studio HQ').replace(/[—–]/g, '-'),
     words: timeline?.words || [],
+    subtitleChunks: timeline?.subtitleChunks || [],
     events,
     hybridLayers: preset.isHybrid3d ? hybridLayers : null
   };
@@ -709,7 +710,7 @@ function normalizedStage6(idx) {
 
 // === 3. FIVE BESPOKE MECHANISM CHOREOGRAPHIES ===
 
-// 3A. FLAT-SPACE-EXPLAINER: Bioluminescence (Luciferin + Luciferase + O2 -> 470nm Photon!)
+// 3A. FLAT-SPACE-EXPLAINER: Bioluminescence (5 Distinct Illustrated Stages: 4.000m Dive -> Heat Waste -> Photophore Cell -> Molecular Catalysis -> 98% & Bio-Lamp!)
 function drawBioluminescenceMechanism(c, t, beat, u, cam) {
   drawParallaxGridBg(c, cam, t, 'abyss');
   c.save();
@@ -717,145 +718,339 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
 
   const bIdx = normalizedStage6(beat.beatIdx);
 
-  // Stage 0 & 1 & Finale: Abyssal Anglerfish gliding + swinging esca lantern + radial light pulse
-  if (bIdx === 0 || bIdx === 1 || bIdx >= 6) {
-    const swimX = W * 0.5 + Math.sin(t * 1.45) * 165;
-    const swimY = H * 0.48 + Math.cos(t * 1.9) * 85;
-    const tailWag = Math.sin(t * 7.5) * 34;
+  if (bIdx === 0) {
+    // STAGE 0: 4.000m ABYSSAL BATHYMETRY DIVE + ANATOMICALLY SCULPTED ANGLERFISH (Layered Shading + Volumetric Esca Cone)
+    // Vertical oceanographic depth ruler scrolling upward to show descent into 4.000m trench
+    const depthMarks = ['200 M  SENJA', '1.000 M  TENGAH MALAM', '2.500 M  ABISAL', '4.000 M  PALUNG GELAP'];
+    c.save();
+    strokeStyle(c, P.accent, 2.5);
+    c.globalAlpha = 0.55;
+    c.beginPath(); c.moveTo(98, 410); c.lineTo(98, 1390); c.stroke();
+    const scrollD = (t * 95) % 240;
+    c.font = '600 22px ' + F.mono;
+    c.textAlign = 'left';
+    for (let i = 0; i < 5; i++) {
+      const yy = 450 + i * 240 - scrollD;
+      if (yy < 410 || yy > 1380) continue;
+      c.fillStyle = P.accent;
+      c.fillRect(90, yy, 24, 3);
+      c.fillStyle = P.ink;
+      c.fillText(depthMarks[i % depthMarks.length], 126, yy + 8);
+    }
+    c.restore();
 
-    // Expanding cold cyan sonar/photon rings from lantern
-    const lureX = swimX + 195 + Math.sin(t * 3.8) * 28;
-    const lureY = swimY - 125 + Math.cos(t * 3.8) * 22;
-    for (let r = 0; r < 4; r++) {
-      const rp = ((t * 0.9 + r * 0.25) % 1);
+    const swimX = W * 0.52 + Math.sin(t * 1.35) * 145;
+    const swimY = H * 0.49 + Math.cos(t * 1.8) * 78;
+    const tailWag = Math.sin(t * 7.2) * 38;
+    const finFlutter = Math.sin(t * 6.0) * 16;
+
+    const lureX = swimX + 205 + Math.sin(t * 3.6) * 26;
+    const lureY = swimY - 135 + Math.cos(t * 3.6) * 20;
+
+    // Volumetric underwater light cone + expanding 470nm cold photon rings
+    const halo = c.createRadialGradient(lureX, lureY, 12, lureX, lureY, 340);
+    halo.addColorStop(0, 'rgba(62, 224, 240, 0.42)');
+    halo.addColorStop(0.45, 'rgba(62, 224, 240, 0.12)');
+    halo.addColorStop(1, 'rgba(62, 224, 240, 0)');
+    c.fillStyle = halo;
+    c.beginPath(); c.arc(lureX, lureY, 340, 0, TAU); c.fill();
+
+    for (let r = 0; r < 3; r++) {
+      const rp = ((t * 0.85 + r * 0.33) % 1);
       c.save();
-      strokeStyle(c, P.accent, 5 * (1 - rp));
-      c.globalAlpha = (1 - rp) * 0.85;
-      c.beginPath();
-      c.arc(lureX, lureY, 30 + rp * 340, 0, TAU);
-      c.stroke();
+      strokeStyle(c, P.accent, 4 * (1 - rp));
+      c.globalAlpha = (1 - rp) * 0.8;
+      c.beginPath(); c.arc(lureX, lureY, 32 + rp * 310, 0, TAU); c.stroke();
       c.restore();
     }
 
-    // Silhouette Anglerfish (consistent editorial vector stroke)
+    // Sculpted Deep-Sea Anglerfish (organic Bezier profile + layered gradient shading + translucent fins)
     c.save();
     c.translate(swimX, swimY);
-    c.rotate(Math.sin(t * 1.45) * 0.08);
-    // Tail fin swinging
-    c.fillStyle = P.surface;
-    strokeStyle(c, P.ink, ST.width);
+    c.rotate(Math.sin(t * 1.35) * 0.07);
+
+    // Caudal tail fin (translucent webbed rays)
+    c.fillStyle = 'rgba(29, 78, 104, 0.65)';
+    strokeStyle(c, P.accent, 3);
     c.beginPath();
-    c.moveTo(-170, 0);
-    c.quadraticCurveTo(-245, -75 + tailWag, -295, -95 + tailWag);
-    c.lineTo(-265, tailWag * 0.5);
-    c.lineTo(-295, 95 + tailWag);
-    c.quadraticCurveTo(-245, 75 + tailWag, -170, 0);
+    c.moveTo(-165, 0);
+    c.bezierCurveTo(-225, -55 + tailWag * 0.6, -275, -105 + tailWag, -315, -92 + tailWag);
+    c.quadraticCurveTo(-278, tailWag * 0.4, -315, 92 + tailWag);
+    c.bezierCurveTo(-270, 98 + tailWag, -220, 50 + tailWag * 0.6, -165, 0);
     c.closePath();
-    c.fill();
-    c.stroke();
+    c.fill(); c.stroke();
 
-    // Body
+    // Dorsal fin spines
+    c.fillStyle = 'rgba(18, 43, 62, 0.9)';
     c.beginPath();
-    c.ellipse(0, 0, 195, 138, 0, 0, TAU);
-    c.fill();
-    c.stroke();
+    c.moveTo(-125, -95);
+    c.quadraticCurveTo(-75, -185 + finFlutter, -15, -135);
+    c.quadraticCurveTo(-55, -110, -125, -95);
+    c.fill(); c.stroke();
 
-    // Dorsal antenna (illicium) curving smoothly to esca lantern
+    // Sculpted body silhouette with volumetric rim-lit gradient (top lit by esca, dark abyssal belly)
+    const bodyGrad = c.createLinearGradient(120, -155, -120, 155);
+    bodyGrad.addColorStop(0, '#234C66');
+    bodyGrad.addColorStop(0.45, '#122A3C');
+    bodyGrad.addColorStop(1, '#07131D');
+    c.fillStyle = bodyGrad;
+    strokeStyle(c, P.ink, 4.5);
+    c.beginPath();
+    c.moveTo(190, 22);
+    c.bezierCurveTo(195, -98, 95, -158, -32, -138);
+    c.bezierCurveTo(-135, -122, -188, -42, -188, 12);
+    c.bezierCurveTo(-185, 86, -110, 148, 22, 148);
+    c.bezierCurveTo(118, 148, 178, 108, 196, 62);
+    c.quadraticCurveTo(132, 68, 98, 34);
+    c.quadraticCurveTo(142, 26, 190, 22);
+    c.closePath();
+    c.fill(); c.stroke();
+
+    // Subtle lateral-line bioluminescent sensory dots
+    c.fillStyle = P.accent;
+    for (let d = 0; d < 6; d++) {
+      c.globalAlpha = 0.45 + 0.35 * Math.sin(t * 4 + d);
+      c.beginPath(); c.arc(-115 + d * 36, -18 + Math.sin(d * 0.7) * 16, 4.5, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+
+    // Translucent fluttering pectoral fin
+    c.fillStyle = 'rgba(62, 224, 240, 0.22)';
+    strokeStyle(c, P.accent, 2.5);
+    c.beginPath();
+    c.ellipse(-18, 48 + finFlutter * 0.4, 52, 26, 0.35 + finFlutter * 0.015, 0, TAU);
+    c.fill(); c.stroke();
+
+    // Curved illicium stalk to esca lantern
     strokeStyle(c, P.ink, 5);
     c.beginPath();
-    c.moveTo(40, -130);
-    c.quadraticCurveTo(135, -260, lureX - swimX, lureY - swimY);
+    c.moveTo(64, -126);
+    c.bezierCurveTo(115, -245, 195, -245, lureX - swimX, lureY - swimY);
     c.stroke();
 
-    // Eye & Jaw teeth
+    // Expressive glowing deep-sea eye + curved translucent fang teeth
     c.fillStyle = P.secondary;
-    c.beginPath();
-    c.arc(92, -38, 22, 0, TAU);
-    c.fill();
-    c.fillStyle = P.bg;
-    c.beginPath();
-    c.arc(98, -38, 10, 0, TAU);
-    c.fill();
+    c.beginPath(); c.arc(98, -46, 22, 0, TAU); c.fill();
+    c.fillStyle = '#07131D';
+    c.beginPath(); c.arc(104, -46, 11, 0, TAU); c.fill();
+    c.fillStyle = '#FFFFFF';
+    c.beginPath(); c.arc(108, -51, 4.5, 0, TAU); c.fill();
 
-    // Moving jaw chomp
-    const jawOpen = 14 + Math.sin(t * 4.2) * 12;
-    strokeStyle(c, P.ink, 4);
-    c.beginPath();
-    c.moveTo(110, 40);
-    c.lineTo(188, 35 + jawOpen);
-    c.stroke();
-    for (let k = 0; k < 4; k++) {
+    // Lower hinged jaw & curved fangs
+    const jawOpen = 10 + Math.sin(t * 3.8) * 10;
+    strokeStyle(c, P.ink, 3.5);
+    for (let k = 0; k < 5; k++) {
+      const tx = 112 + k * 17;
+      const ty = 46 + k * 2 + jawOpen * 0.5;
       c.beginPath();
-      c.moveTo(125 + k * 16, 40);
-      c.lineTo(132 + k * 16, 16);
+      c.moveTo(tx, ty);
+      c.quadraticCurveTo(tx + 4, ty - 22, tx - 3, ty - 34);
       c.stroke();
     }
     c.restore();
 
-    // Esca photophore bulb
-    const sq = squashStretch((t * 1.6) % 1, 0.16);
+    // Esca photophore bulb with pulsing luminous core
+    const sq = squashStretch((t * 1.6) % 1, 0.14);
     c.save();
     c.translate(lureX, lureY);
     c.scale(sq.sx, sq.sy);
-    c.fillStyle = P.accent;
-    c.beginPath();
-    c.arc(0, 0, 34, 0, TAU);
-    c.fill();
-    strokeStyle(c, P.ink, 4);
-    c.stroke();
+    const bulbGrad = c.createRadialGradient(-8, -8, 4, 0, 0, 36);
+    bulbGrad.addColorStop(0, '#FFFFFF');
+    bulbGrad.addColorStop(0.45, P.accent);
+    bulbGrad.addColorStop(1, '#0F6A82');
+    c.fillStyle = bulbGrad;
+    c.beginPath(); c.arc(0, 0, 34, 0, TAU); c.fill();
+    strokeStyle(c, P.ink, 3.5); c.stroke();
     c.restore();
+  } else if (bIdx === 1) {
+    // STAGE 1: THERMAL CONFLICT: INCANDESCENT BULB (90% HEAT WASTE) VS COLD PHOTOPHORE (98% LIGHT)
+    const lx = 305, rx = 775, cy = 890;
+    // Center divider rail
+    strokeStyle(c, P.surface, 4);
+    c.beginPath(); c.moveTo(W * 0.5, 470); c.lineTo(W * 0.5, 1340); c.stroke();
 
-    // Zoom-through target ring on beat 1
-    if (bIdx === 1) {
-      const zRing = easeInOut(u);
-      strokeStyle(c, P.secondary, 6);
-      c.setLineDash([22, 14]);
+    // LEFT: Incandescent Bulb radiating rising wavy heat loss
+    const heatHalo = c.createRadialGradient(lx, cy - 40, 20, lx, cy - 40, 230);
+    heatHalo.addColorStop(0, 'rgba(244, 169, 66, 0.36)');
+    heatHalo.addColorStop(1, 'rgba(244, 169, 66, 0)');
+    c.fillStyle = heatHalo;
+    c.beginPath(); c.arc(lx, cy - 40, 230, 0, TAU); c.fill();
+
+    // Rising orange thermal waste waves
+    strokeStyle(c, P.secondary, 5);
+    for (let k = -2; k <= 2; k++) {
       c.beginPath();
-      c.arc(lureX, lureY, lerp(95, 420, zRing), 0, TAU);
+      for (let yy = 0; yy < 210; yy += 14) {
+        const xx = lx + k * 44 + Math.sin(yy * 0.08 - t * 11 + k) * 14;
+        if (yy === 0) c.moveTo(xx, cy - 165 - yy);
+        else c.lineTo(xx, cy - 165 - yy);
+      }
       c.stroke();
-      c.setLineDash([]);
     }
-  } else if (bIdx === 2 || bIdx === 3 || bIdx === 4) {
-    // MOLECULAR MECHANISM: Luciferin arcs into Luciferase catalytic jaws -> O2 docks -> 470nm Photons erupt!
+    // Glass bulb silhouette + glowing coil
+    c.fillStyle = 'rgba(244, 169, 66, 0.16)';
+    strokeStyle(c, P.secondary, 5);
+    c.beginPath(); c.arc(lx, cy - 35, 118, 0, TAU); c.fill(); c.stroke();
+    c.fillStyle = P.surface;
+    roundRectPath(c, lx - 54, cy + 72, 108, 72, 10); c.fill(); c.stroke();
+    // Glowing filament coil
+    strokeStyle(c, '#FFF3D1', 5);
+    c.beginPath();
+    for (let fx = -48; fx <= 48; fx += 12) {
+      const fy = cy - 42 + (fx % 24 === 0 ? -18 : 18);
+      if (fx === -48) c.moveTo(lx + fx, fy);
+      else c.lineTo(lx + fx, fy);
+    }
+    c.stroke();
+
+    // RIGHT: Cold Bioluminescent Photophore Orb (0% heat waves, crisp radial 470nm rings)
+    const coldHalo = c.createRadialGradient(rx, cy - 40, 15, rx, cy - 40, 240);
+    coldHalo.addColorStop(0, 'rgba(62, 224, 240, 0.45)');
+    coldHalo.addColorStop(1, 'rgba(62, 224, 240, 0)');
+    c.fillStyle = coldHalo;
+    c.beginPath(); c.arc(rx, cy - 40, 240, 0, TAU); c.fill();
+
+    for (let r = 0; r < 3; r++) {
+      const rp = (t * 0.9 + r * 0.33) % 1;
+      c.save();
+      strokeStyle(c, P.accent, 4 * (1 - rp));
+      c.globalAlpha = 1 - rp;
+      c.beginPath(); c.arc(rx, cy - 40, 75 + rp * 175, 0, TAU); c.stroke();
+      c.restore();
+    }
+    const orbG = c.createRadialGradient(rx - 22, cy - 64, 14, rx, cy - 40, 110);
+    orbG.addColorStop(0, '#FFFFFF');
+    orbG.addColorStop(0.5, P.accent);
+    orbG.addColorStop(1, '#124D64');
+    c.fillStyle = orbG;
+    strokeStyle(c, P.ink, 4.5);
+    c.beginPath(); c.arc(rx, cy - 40, 108, 0, TAU); c.fill(); c.stroke();
+
+    // Readouts
+    c.textAlign = 'center';
+    c.font = '700 68px ' + F.mono;
+    c.fillStyle = P.secondary; c.fillText('90% PANAS', lx, cy + 255);
+    c.fillStyle = P.accent; c.fillText('98% CAHAYA', rx, cy + 255);
+    c.font = '700 26px ' + F.body;
+    c.fillStyle = P.ink;
+    c.fillText('BOHLAM PIJAR', lx, cy + 302);
+    c.fillText('FOTOPOR DINGIN', rx, cy + 302);
+  } else if (bIdx === 2) {
+    // STAGE 2: MICROSCOPIC PHOTOPHORE ORGAN CROSS-SECTION (Capillaries + Photocyte Chambers + Reflector Plate)
+    const cx = W * 0.5, cy = H * 0.49;
+
+    // Parabolic biological reflector bowl behind photocytes
+    const refGrad = c.createLinearGradient(cx - 340, cy - 260, cx + 340, cy + 260);
+    refGrad.addColorStop(0, '#1B3A4E');
+    refGrad.addColorStop(0.5, '#0F2536');
+    refGrad.addColorStop(1, '#1B3A4E');
+    c.fillStyle = refGrad;
+    strokeStyle(c, P.accent, 5);
+    c.beginPath();
+    c.ellipse(cx, cy, 385, 295, 0, 0, TAU);
+    c.fill(); c.stroke();
+
+    // Stacked guanine crystal reflector arc inside organ
+    strokeStyle(c, P.ink, 6);
+    c.setLineDash([28, 16]);
+    c.lineDashOffset = -t * 90;
+    c.beginPath(); c.arc(cx, cy, 315, Math.PI * 0.65, Math.PI * 2.35); c.stroke();
+    c.setLineDash([]);
+
+    // 6 Pulsing Photocyte Cells arranged symmetrically inside organ
+    for (let k = 0; k < 6; k++) {
+      const ang = (k / 6) * TAU + t * 0.35;
+      const px = cx + Math.cos(ang) * 165;
+      const py = cy + Math.sin(ang) * 130;
+      const pulse = 1 + 0.14 * Math.sin(t * 4.5 + k);
+      const cellG = c.createRadialGradient(px - 10, py - 10, 6, px, py, 64 * pulse);
+      cellG.addColorStop(0, '#E8FCFF');
+      cellG.addColorStop(0.45, P.accent);
+      cellG.addColorStop(1, '#123A4E');
+      c.fillStyle = cellG;
+      strokeStyle(c, P.ink, 3.5);
+      c.beginPath(); c.arc(px, py, 56 * pulse, 0, TAU); c.fill(); c.stroke();
+    }
+
+    // Oxygen capillary vessels feeding O2 particles from left & right into center chamber
+    strokeStyle(c, P.secondary, 8);
+    c.beginPath(); c.moveTo(80, cy - 175); c.quadraticCurveTo(280, cy - 80, cx, cy); c.stroke();
+    c.beginPath(); c.moveTo(W - 80, cy + 175); c.quadraticCurveTo(W - 280, cy + 80, cx, cy); c.stroke();
+
+    for (let d = 0; d < 8; d++) {
+      const fu = (t * 0.65 + d * 0.125) % 1;
+      const pL = quadArc({ x: 80, y: cy - 175 }, { x: 280, y: cy - 80 }, { x: cx, y: cy }, fu);
+      const pR = quadArc({ x: W - 80, y: cy + 175 }, { x: W - 280, y: cy + 80 }, { x: cx, y: cy }, fu);
+      c.fillStyle = P.secondary;
+      c.beginPath(); c.arc(pL.x, pL.y, 14, 0, TAU); c.fill();
+      c.beginPath(); c.arc(pR.x, pR.y, 14, 0, TAU); c.fill();
+    }
+
+    c.textAlign = 'center';
+    c.font = '700 30px ' + F.mono;
+    c.fillStyle = P.ink;
+    c.fillText('ORGAN FOTOPOR MIKROSKOPIS', cx, cy + 365);
+    c.fillStyle = P.secondary;
+    c.font = '600 24px ' + F.mono;
+    c.fillText('KAPILER OKSIGEN -> SEL FOTOSIT', cx, cy + 408);
+  } else if (bIdx === 3 || bIdx === 4) {
+    // STAGE 3 & 4: MOLECULAR CATALYSIS (3D-Shaded Luciferase Enzyme + UPRIGHT LH2 Luciferin + O2 -> 470nm Photons!)
     const cycle = (u * 1.15) % 1;
     const dockU = clamp(cycle / 0.42, 0, 1);
     const clampU = clamp((cycle - 0.38) / 0.24, 0, 1);
     const burstU = clamp((cycle - 0.56) / 0.44, 0, 1);
 
     const cx = W * 0.5;
-    const cy = H * 0.47;
+    const cy = H * 0.48;
 
-    // 1. Luciferase Enzyme (large sculpted C-jaw that opens with anticipation, then clamps with squash-and-stretch!)
-    const jawAngle = lerp(0.55, 0.10, easeAntic(clampU)) + Math.sin(t * 3.0) * 0.04;
-    const sq = squashStretch(clampU, 0.22);
+    // 1. Sculpted 3D-Shaded Luciferase Enzyme Pocket (layered volumetric radial gradient, NOT flat Pac-Man!)
+    const jawAngle = lerp(0.54, 0.10, easeAntic(clampU)) + Math.sin(t * 3.0) * 0.035;
+    const sq = squashStretch(clampU, 0.20);
     c.save();
     c.translate(cx + 45, cy);
     c.scale(sq.sx, sq.sy);
-    c.fillStyle = P.surface;
+    const enzGrad = c.createRadialGradient(-55, -65, 25, 0, 0, 225);
+    enzGrad.addColorStop(0, '#275975');
+    enzGrad.addColorStop(0.55, '#133146');
+    enzGrad.addColorStop(1, '#091A27');
+    c.fillStyle = enzGrad;
     strokeStyle(c, P.accent, 6);
     c.beginPath();
     c.moveTo(0, 0);
-    c.arc(0, 0, 210, jawAngle, TAU - jawAngle);
+    c.arc(0, 0, 215, jawAngle, TAU - jawAngle);
     c.closePath();
-    c.fill();
-    c.stroke();
-    // Internal catalytic ridges
-    strokeStyle(c, P.ink, 4);
+    c.fill(); c.stroke();
+
+    // Inner catalytic binding pocket & specular rim highlight
+    strokeStyle(c, 'rgba(232, 248, 255, 0.72)', 4);
     c.beginPath();
-    c.arc(0, 0, 138, jawAngle + 0.25, TAU - jawAngle - 0.25);
+    c.arc(0, 0, 142, jawAngle + 0.22, TAU - jawAngle - 0.22);
     c.stroke();
+    strokeStyle(c, P.secondary, 3);
+    c.setLineDash([14, 12]);
+    c.beginPath();
+    c.arc(0, 0, 96, jawAngle + 0.35, TAU - jawAngle - 0.35);
+    c.stroke();
+    c.setLineDash([]);
     c.restore();
 
-    // 2. Luciferin Hexagon Molecule traveling along curved arc into the enzyme pocket!
-    const startP = { x: 150, y: cy + 250 };
-    const ctrlP = { x: 260, y: cy - 260 };
+    // 2. Luciferin Hexagon Molecule traveling along curved arc: HEXAGON rotates, LABEL "LH2" STAYS 100% UPRIGHT!
+    const startP = { x: 150, y: cy + 245 };
+    const ctrlP = { x: 260, y: cy - 255 };
     const endP = { x: cx + 25, y: cy };
     const molPos = quadArc(startP, ctrlP, endP, easeOut(dockU));
+    const molRot = t * 1.9 * (1 - clampU);
+
     c.save();
     c.translate(molPos.x, molPos.y);
-    c.rotate(t * 2.2 * (1 - clampU));
-    c.fillStyle = burstU > 0.05 ? P.accent : P.secondary;
-    strokeStyle(c, P.ink, 5);
+    c.save();
+    c.rotate(molRot);
+    const molG = c.createRadialGradient(-14, -14, 6, 0, 0, 64);
+    molG.addColorStop(0, '#FFF5D6');
+    molG.addColorStop(0.55, burstU > 0.05 ? P.accent : P.secondary);
+    molG.addColorStop(1, burstU > 0.05 ? '#0F748A' : '#B86910');
+    c.fillStyle = molG;
+    strokeStyle(c, P.ink, 4.5);
     c.beginPath();
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU;
@@ -865,24 +1060,33 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
       else c.lineTo(rx, ry);
     }
     c.closePath();
-    c.fill();
-    c.stroke();
+    c.fill(); c.stroke();
+    c.restore();
+
+    // Upright crisp text (ZERO upside-down rotation!)
     c.fillStyle = P.bg;
-    c.font = '700 26px ' + F.mono;
+    c.font = '700 28px ' + F.mono;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('LH2', 0, 2);
     c.restore();
 
-    // 3. O2 Doublet Molecules swooping in from upper right
-    const o2Pos = quadArc({ x: W - 120, y: cy - 340 }, { x: W - 200, y: cy - 40 }, { x: cx + 105, y: cy - 25 }, easeOut(clamp(cycle / 0.5, 0, 1)));
+    // 3. O2 Doublet Molecules swooping in from upper right (with upright "O2" label)
+    const o2Pos = quadArc({ x: W - 120, y: cy - 335 }, { x: W - 200, y: cy - 40 }, { x: cx + 108, y: cy - 22 }, easeOut(clamp(cycle / 0.5, 0, 1)));
     c.save();
     c.translate(o2Pos.x, o2Pos.y);
-    c.rotate(-t * 3.1);
+    c.save();
+    c.rotate(-t * 2.4);
     c.fillStyle = P.ink;
     strokeStyle(c, P.accent, 4);
     c.beginPath(); c.arc(-22, 0, 24, 0, TAU); c.fill(); c.stroke();
     c.beginPath(); c.arc(22, 0, 24, 0, TAU); c.fill(); c.stroke();
+    c.restore();
+    c.fillStyle = P.bg;
+    c.font = '700 20px ' + F.mono;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('O2', 0, 1);
     c.restore();
 
     // 4. Expanding 470nm Photon Waves shooting out in 8 coherent directions!
@@ -893,8 +1097,8 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
         c.save();
         c.translate(cx + 20, cy);
         c.rotate(ang);
-        strokeStyle(c, ray % 2 === 0 ? P.accent : P.secondary, 6);
-        c.globalAlpha = 1 - burstU * 0.7;
+        strokeStyle(c, ray % 2 === 0 ? P.accent : P.secondary, 5.5);
+        c.globalAlpha = 1 - burstU * 0.68;
         c.beginPath();
         for (let px = 60; px <= dist; px += 14) {
           const py = Math.sin((px - t * 320) * 0.08) * 18;
@@ -902,36 +1106,30 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
           else c.lineTo(px, py);
         }
         c.stroke();
-        // Photon arrowhead
         c.fillStyle = P.accent;
-        c.beginPath();
-        c.arc(dist, 0, 12, 0, TAU);
-        c.fill();
+        c.beginPath(); c.arc(dist, 0, 11, 0, TAU); c.fill();
         c.restore();
       }
     }
 
-    // Compact 2-word molecule tags (max 6 words total on screen!)
     c.fillStyle = P.ink;
     c.font = '700 28px ' + F.mono;
     c.textAlign = 'center';
     c.fillText('LUCIFERIN + O2', molPos.x, molPos.y + 92);
     c.fillStyle = P.accent;
-    c.fillText('ENZIM LUCIFERASE', cx + 45, cy + 255);
-  } else {
-    // BEAT 5: 98% Cold Light vs 10% Incandescent Bulb kinetic counter & animated heat waves
+    c.fillText('ENZIM LUCIFERASE', cx + 45, cy + 258);
+  } else if (bIdx === 5) {
+    // STAGE 5: 98% Cold Light vs 10% Incandescent Bulb kinetic bar readout
     const sp = springVal(u * beat.dur, 180, 14);
     const val98 = Math.round(98 * clamp(sp, 0, 1));
     const val10 = Math.round(10 * clamp(sp, 0, 1));
 
-    // Left: Incandescent bulb wasting heat waves
     const lx = 290, by = 1040;
     const h10 = lerp(0, 140, clamp(sp, 0, 1));
     c.fillStyle = P.surface;
     roundRectPath(c, lx - 95, by - 460, 190, 460, 14); c.fill();
     c.fillStyle = P.secondary;
     roundRectPath(c, lx - 95, by - h10, 190, h10, 14); c.fill();
-    // Rising animated heat squiggles
     strokeStyle(c, P.secondary, 5);
     for (let k = -1; k <= 1; k++) {
       c.beginPath();
@@ -943,7 +1141,6 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
       c.stroke();
     }
 
-    // Right: Bioluminescence 98% tall cold cyan bar pulsing smoothly
     const rx = 770;
     const h98 = lerp(0, 450, clamp(sp, 0, 1));
     c.fillStyle = P.surface;
@@ -951,17 +1148,61 @@ function drawBioluminescenceMechanism(c, t, beat, u, cam) {
     c.fillStyle = P.accent;
     roundRectPath(c, rx - 95, by - h98, 190, h98, 14); c.fill();
 
-    // Big kinetic numbers
     c.textAlign = 'center';
     c.font = '700 84px ' + F.mono;
-    c.fillStyle = P.secondary;
-    c.fillText(val10 + '%', lx, by + 95);
-    c.fillStyle = P.accent;
-    c.fillText(val98 + '%', rx, by + 95);
+    c.fillStyle = P.secondary; c.fillText(val10 + '%', lx, by + 95);
+    c.fillStyle = P.accent; c.fillText(val98 + '%', rx, by + 95);
     c.font = '700 28px ' + F.body;
     c.fillStyle = P.ink;
     c.fillText('BOHLAM PIJAR', lx, by + 142);
     c.fillText('BIOLUMINESENSI', rx, by + 142);
+  } else {
+    // STAGE 6 (FINALE): FUTURE BIO-LIGHT ARCHITECTURE (Zero-Electricity Bioluminescent Street Lamps & Living Photophores)
+    const groundY = 1235;
+    c.fillStyle = P.surface;
+    c.fillRect(-100, groundY, W + 200, 320);
+    strokeStyle(c, P.accent, 4);
+    c.beginPath(); c.moveTo(-100, groundY); c.lineTo(W + 200, groundY); c.stroke();
+
+    const lampXs = [235, 540, 845];
+    lampXs.forEach((lx, li) => {
+      const h = li === 1 ? 520 : 420;
+      const topY = groundY - h;
+      // Sleek architectural bio-lamp pole
+      strokeStyle(c, P.ink, 9);
+      c.beginPath(); c.moveTo(lx, groundY); c.lineTo(lx, topY + 60); c.stroke();
+
+      // Volumetric downward cold-cyan light cone illuminating walkway
+      const cone = c.createLinearGradient(lx, topY + 30, lx, groundY);
+      cone.addColorStop(0, 'rgba(62, 224, 240, 0.38)');
+      cone.addColorStop(1, 'rgba(62, 224, 240, 0.02)');
+      c.fillStyle = cone;
+      c.beginPath();
+      c.moveTo(lx - 42, topY + 45);
+      c.lineTo(lx + 42, topY + 45);
+      c.lineTo(lx + 155, groundY);
+      c.lineTo(lx - 155, groundY);
+      c.closePath();
+      c.fill();
+
+      // Glass bio-capsule pulsing with living cyan photophores
+      const pulse = 1 + 0.08 * Math.sin(t * 3.4 + li * 1.4);
+      const capG = c.createRadialGradient(lx, topY + 12, 8, lx, topY + 12, 68 * pulse);
+      capG.addColorStop(0, '#FFFFFF');
+      capG.addColorStop(0.55, P.accent);
+      capG.addColorStop(1, '#10495C');
+      c.fillStyle = capG;
+      strokeStyle(c, P.ink, 4);
+      roundRectPath(c, lx - 48, topY - 45, 96, 118, 48); c.fill(); c.stroke();
+    });
+
+    c.textAlign = 'center';
+    c.font = '700 54px ' + F.mono;
+    c.fillStyle = P.accent;
+    c.fillText('470 NM • 0% PANAS', W * 0.5, groundY + 95);
+    c.font = '700 26px ' + F.body;
+    c.fillStyle = P.ink;
+    c.fillText('INSPIRASI LAMPU BIO TANPA LISTRIK', W * 0.5, groundY + 142);
   }
   c.restore();
   drawDeterministicParticles(c, cam, t, P.accent);
@@ -1427,27 +1668,39 @@ function drawQanatIsoMechanism(c, t, beat, u, cam) {
   c.restore();
 }
 
-// 3E. HARDCORE-INFO: Hybrid 3D Cutaway (MAX 1 of 5 Presets: Real 3-Layer Parallax + World-Space Camera-Locked Overlays!)
+// 3E. HARDCORE-INFO: Hybrid 3D Cutaway (MAX 1 of 5 Presets: Multi-Plate 3D Cinema + 3-Layer Parallax + World-Space Overlays!)
 const LAYER_IMGS = { bg: null, mid: null, fg: null, single: null };
+const PLATE_IMGS = [];
 
 function drawHybrid3dCutawayMechanism(c, t, beat, u, cam) {
   c.fillStyle = P.bg;
   c.fillRect(0, 0, W, H);
 
   const hl = CFG.hybridLayers || {};
-  const canParallax = Boolean(hl.parallaxSupported && LAYER_IMGS.bg && LAYER_IMGS.mid && LAYER_IMGS.fg && cam.parallaxEnabled);
+  const plateCount = PLATE_IMGS.length;
+  const activePlateIdx = plateCount > 1
+    ? Math.min(plateCount - 1, Math.floor((beat.beatIdx / Math.max(1, CFG.beats.length)) * plateCount))
+    : 0;
+  const activePlate = plateCount > 0 ? PLATE_IMGS[activePlateIdx] : {
+    parallaxSupported: hl.parallaxSupported,
+    bg: LAYER_IMGS.bg,
+    mid: LAYER_IMGS.mid,
+    fg: LAYER_IMGS.fg,
+    single: LAYER_IMGS.single
+  };
+  const canParallax = Boolean(activePlate?.parallaxSupported && activePlate.bg && activePlate.mid && activePlate.fg && cam.parallaxEnabled);
 
   if (canParallax) {
     // 1. Background depth layer (0.35x camera parallax)
     c.save();
     applyCameraLayer(c, cam, 0.35);
-    c.drawImage(LAYER_IMGS.bg, -60, -90, W + 120, H + 180);
+    c.drawImage(activePlate.bg, -60, -90, W + 120, H + 180);
     c.restore();
 
     // 2. Midground Hero Cutaway + WORLD-SPACE CAMERA-LOCKED MECHANISM OVERLAYS (depth 1.0x!)
     c.save();
     applyCameraLayer(c, cam, 1.0);
-    c.drawImage(LAYER_IMGS.mid, -30, -50, W + 60, H + 100);
+    c.drawImage(activePlate.mid, -30, -50, W + 60, H + 100);
 
     // World-space flowing lake canal ribbons (move WITH camera, NEVER screen-locked!)
     strokeStyle(c, P.accent, 10);
@@ -1486,13 +1739,13 @@ function drawHybrid3dCutawayMechanism(c, t, beat, u, cam) {
     // 3. Foreground framing rim (1.32x camera parallax)
     c.save();
     applyCameraLayer(c, cam, 1.32);
-    c.drawImage(LAYER_IMGS.fg, -20, -35, W + 40, H + 70);
+    c.drawImage(activePlate.fg, -20, -35, W + 40, H + 70);
     c.restore();
-  } else if (LAYER_IMGS.single) {
+  } else if (activePlate?.single) {
     // Honest fallback (Addendum §5): slow zoom ONLY, never claim fake parallax!
     c.save();
     applyCameraLayer(c, { x: 0, y: 0, zoom: cam.zoom, roll: 0 }, 1.0);
-    c.drawImage(LAYER_IMGS.single, 0, 0, W, H);
+    c.drawImage(activePlate.single, 0, 0, W, H);
     // Still render world-space flowing mechanism overlay locked to the same zoom transform!
     strokeStyle(c, P.accent, 10);
     c.setLineDash([46, 26]);
@@ -1628,13 +1881,27 @@ function drawEditorialChrome(c, t, beat, u) {
     lineX += mw;
   });
 
-  // Safe-Zone Subtitle Bar (y=1470..1570, safely above TikTok/Reels bottom 20% caption zone!)
-  const activeWords = CFG.words.filter((w) => t >= w.start - 0.08 && t <= w.end + 0.15);
+  // Safe-Zone Subtitle Bar (y=1470..1570, sentence-boundary aware so two sentences NEVER mash together!)
   let phrase = '';
-  if (activeWords.length) {
-    const curIdx = CFG.words.indexOf(activeWords[0]);
-    const chunkStart = Math.floor(curIdx / 4) * 4;
-    phrase = CFG.words.slice(chunkStart, chunkStart + 4).map((x) => x.word).join(' ');
+  if (Array.isArray(CFG.subtitleChunks) && CFG.subtitleChunks.length) {
+    const activeChunk = CFG.subtitleChunks.find((ch) => t >= ch.start - 0.06 && t <= ch.end + 0.08);
+    if (activeChunk) phrase = activeChunk.text;
+  } else {
+    const activeWords = CFG.words.filter((w) => t >= w.start - 0.08 && t <= w.end + 0.15);
+    if (activeWords.length) {
+      const curIdx = CFG.words.indexOf(activeWords[0]);
+      // Walk backwards/forwards only within the same sentence!
+      let startIdx = curIdx;
+      while (startIdx > 0 && curIdx - startIdx < 3 && !CFG.words[startIdx - 1]?.sentenceEnd) {
+        startIdx--;
+      }
+      const chunk = [];
+      for (let wi = startIdx; wi < Math.min(CFG.words.length, startIdx + 4); wi++) {
+        chunk.push(CFG.words[wi].word);
+        if (CFG.words[wi]?.sentenceEnd) break;
+      }
+      phrase = chunk.join(' ');
+    }
   }
   if (phrase) {
     c.font = '700 40px ' + F.body;
@@ -1774,17 +2041,27 @@ function loadImg(url) {
 async function boot() {
   try { await document.fonts.ready; } catch {}
   if (CFG.preset.isHybrid3d && CFG.hybridLayers) {
-    if (CFG.hybridLayers.parallaxSupported && CFG.hybridLayers.layerUrls) {
-      const [bg, mid, fg] = await Promise.all([
-        loadImg(CFG.hybridLayers.layerUrls.bg),
-        loadImg(CFG.hybridLayers.layerUrls.mid),
-        loadImg(CFG.hybridLayers.layerUrls.fg)
-      ]);
-      LAYER_IMGS.bg = bg;
-      LAYER_IMGS.mid = mid;
-      LAYER_IMGS.fg = fg;
-    } else if (CFG.hybridLayers.singleUrl) {
-      LAYER_IMGS.single = await loadImg(CFG.hybridLayers.singleUrl);
+    const plateList = Array.isArray(CFG.hybridLayers.plates) && CFG.hybridLayers.plates.length
+      ? CFG.hybridLayers.plates
+      : [CFG.hybridLayers];
+    for (const pl of plateList) {
+      if (pl.parallaxSupported && pl.layerUrls) {
+        const [bg, mid, fg] = await Promise.all([
+          loadImg(pl.layerUrls.bg),
+          loadImg(pl.layerUrls.mid),
+          loadImg(pl.layerUrls.fg)
+        ]);
+        PLATE_IMGS.push({ parallaxSupported: Boolean(bg && mid && fg), bg, mid, fg, single: null });
+      } else if (pl.singleUrl) {
+        const single = await loadImg(pl.singleUrl);
+        PLATE_IMGS.push({ parallaxSupported: false, bg: null, mid: null, fg: null, single });
+      }
+    }
+    if (PLATE_IMGS[0]) {
+      LAYER_IMGS.bg = PLATE_IMGS[0].bg;
+      LAYER_IMGS.mid = PLATE_IMGS[0].mid;
+      LAYER_IMGS.fg = PLATE_IMGS[0].fg;
+      LAYER_IMGS.single = PLATE_IMGS[0].single;
     }
   }
   window.render(0);

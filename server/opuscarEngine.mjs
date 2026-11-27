@@ -138,8 +138,16 @@ export function getOpuscarStyleSpec(slug) {
   };
 }
 
-// === 2. Two-Pass EBU R128 -14 LUFS Loudness Mastering (FFmpeg 6.1.1+ Safe!) ===
-export async function twoPassLoudnormMux({ videoPath, audioPath, outMp4, fps = 24, grain = 0, crf = 19 }) {
+// === 2. Two-Pass EBU R128 -14 LUFS Loudness Mastering + Filmic Organic Finishing Pass ===
+const FILMIC_GRADE_BY_PRESET = {
+  'flat-space-explainer': 'eq=contrast=1.05:saturation=1.07:gamma=0.98,colorbalance=bs=0.03:bm=0.02:rh=0.015',
+  'precise-mechanism': 'eq=contrast=1.04:saturation=1.03:gamma=0.99,colorbalance=rs=0.02:gs=0.01:bh=-0.015',
+  'dark-keynote': 'eq=contrast=1.06:saturation=1.04:gamma=0.98,colorbalance=bs=0.02:gm=0.01',
+  'iso-infographic': 'eq=contrast=1.04:saturation=1.06:gamma=0.99,colorbalance=rs=0.025:rm=0.015:bh=-0.02',
+  'hardcore-info': 'eq=contrast=1.06:saturation=1.08:gamma=0.98,colorbalance=rs=0.02:bm=0.015:rh=0.02'
+};
+
+export async function twoPassLoudnormMux({ videoPath, audioPath, outMp4, fps = 24, grain = 2, crf = 19, styleSlug = '' }) {
   // Pass 1: Measure loudness
   const p1 = await runExec(FFMPEG_BIN, [
     '-hide_banner', '-nostats', '-i', audioPath,
@@ -163,14 +171,18 @@ export async function twoPassLoudnormMux({ videoPath, audioPath, outMp4, fps = 2
     } catch {}
   }
 
-  const vf = grain > 0 ? `fps=${fps},noise=c0s=${grain}:allf=t,format=yuv420p` : `fps=${fps},format=yuv420p`;
+  const gradeFilter = FILMIC_GRADE_BY_PRESET[String(styleSlug || '').toLowerCase()] || 'eq=contrast=1.04:saturation=1.05';
+  const vfParts = [`fps=${fps}`, gradeFilter];
+  if (grain > 0) vfParts.push(`noise=c0s=${grain}:allf=t`);
+  vfParts.push('format=yuv420p');
+  const vf = vfParts.join(',');
   const tmpOut = `${outMp4}.part.mp4`;
 
   await runExec(FFMPEG_BIN, [
     '-y', '-loglevel', 'error',
     '-i', videoPath,
     '-i', audioPath,
-    '-filter_complex', `[0:v]${vf}[v];[1:a]${lnFilter},alimiter=limit=0.87:attack=8:release=180:level=disabled,aresample=48000[a]`,
+    '-filter_complex', `[0:v]${vf}[v];[1:a]afade=t=in:st=0:d=0.18,${lnFilter},alimiter=limit=0.87:attack=8:release=180:level=disabled,aresample=48000[a]`,
     '-map', '[v]', '-map', '[a]',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', String(crf), '-r', String(fps),
     '-c:a', 'aac', '-b:a', '256k',
@@ -2324,7 +2336,7 @@ function drawHeaderPlate(t, scIdx, label, theme) {
   ctx.font = '800 ' + Math.round(24 * s) + 'px Consolas, "Courier New", monospace';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('0' + (scIdx + 1) + ' / 0' + Math.max(1, scenes.length) + '  •  ' + BP.styleSlug.toUpperCase(), padX, topY);
+  ctx.fillText('0' + (scIdx + 1) + ' / 0' + Math.max(1, scenes.length) + '  •  BABAK ' + (scIdx + 1), padX, topY);
 
   const barY = topY + 38 * s;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
@@ -2643,47 +2655,58 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
   if (fs.existsSync(srtSrc)) fs.copyFileSync(srtSrc, srtDst);
 
   // Step 1.5 (Hybrid 3D Cutaway ONLY — MAX 1 of 5 presets per Addendum §5):
-  // Split plate into 3 genuine depth layers (bg/mid/fg) OR honestly declare slow-zoom-only!
+  // Supports Multi-Plate 3D Cinema (up to 4 consistent plates split into genuine depth layers OR honest slow-zoom fallback!)
   let hybridLayers = null;
   if (preset.isHybrid3d) {
-    const kfs = listItemCinemaKeyframes(item.id);
+    const kfs = listItemCinemaKeyframes(item.id).slice(0, 4);
     if (kfs.length > 0) {
-      const firstDiskPath = path.join(CINEMA_ASSETS_ROOT, String(item.id), kfs[0].filename);
-      const layerOutDir = path.join(filmDir, 'layers');
-      try {
-        const splitRes = await runExec('python', [
-          path.join(APP_ROOT, 'scripts', 'split_depth_layers.py'),
-          firstDiskPath,
-          layerOutDir
-        ]);
-        const parsed = JSON.parse(String(splitRes.stdout || '{}').trim());
-        if (parsed.parallaxSupported) {
-          hybridLayers = {
-            parallaxSupported: true,
-            mode: '3-layer-parallax',
-            layerUrls: {
-              bg: '/@film/layers/layer_bg.png',
-              mid: '/@film/layers/layer_mid.png',
-              fg: '/@film/layers/layer_fg.png'
-            },
-            depths: parsed.depths
-          };
-        } else {
-          hybridLayers = {
+      const plates = [];
+      for (let pi = 0; pi < kfs.length; pi++) {
+        const kf = kfs[pi];
+        const diskPath = path.join(CINEMA_ASSETS_ROOT, String(item.id), kf.filename);
+        const subFolder = pi === 0 ? 'layers' : `layers-p${pi + 1}`;
+        const layerOutDir = path.join(filmDir, subFolder);
+        try {
+          const splitRes = await runExec('python', [
+            path.join(APP_ROOT, 'scripts', 'split_depth_layers.py'),
+            diskPath,
+            layerOutDir
+          ]);
+          const parsed = JSON.parse(String(splitRes.stdout || '{}').trim());
+          if (parsed.parallaxSupported) {
+            plates.push({
+              parallaxSupported: true,
+              mode: '3-layer-parallax',
+              layerUrls: {
+                bg: `/@film/${subFolder}/layer_bg.png`,
+                mid: `/@film/${subFolder}/layer_mid.png`,
+                fg: `/@film/${subFolder}/layer_fg.png`
+              },
+              depths: parsed.depths
+            });
+          } else {
+            plates.push({
+              parallaxSupported: false,
+              mode: 'slow-zoom-only',
+              reason: parsed.reason || 'Layer tidak dapat dipisah',
+              singleUrl: `/@cinema/${encodeURIComponent(item.id)}/${encodeURIComponent(kf.filename)}`
+            });
+          }
+        } catch (e) {
+          plates.push({
             parallaxSupported: false,
             mode: 'slow-zoom-only',
-            reason: parsed.reason || 'Layer tidak dapat dipisah',
-            singleUrl: `/@cinema/${encodeURIComponent(item.id)}/${encodeURIComponent(kfs[0].filename)}`
-          };
+            reason: e.message,
+            singleUrl: `/@cinema/${encodeURIComponent(item.id)}/${encodeURIComponent(kf.filename)}`
+          });
         }
-      } catch (e) {
-        hybridLayers = {
-          parallaxSupported: false,
-          mode: 'slow-zoom-only',
-          reason: e.message,
-          singleUrl: `/@cinema/${encodeURIComponent(item.id)}/${encodeURIComponent(kfs[0].filename)}`
-        };
       }
+      const primary = plates[0];
+      hybridLayers = {
+        ...primary,
+        plates,
+        plateCount: plates.length
+      };
     }
   }
 
@@ -2736,14 +2759,16 @@ export async function renderOpuscarFilmForItem(item, { styleSlug = 'iso-infograp
   if (fs.existsSync(posterPath)) fs.copyFileSync(posterPath, publicPoster);
   if (fs.existsSync(srtDst)) fs.copyFileSync(srtDst, publicSrt);
 
-  const grain = safeSlug === 'iso-infographic' ? 2 : 0;
+  // Subtle organic film grain + preset-matched filmic color grading (character-consistency-director)
+  const grain = safeSlug === 'dark-keynote' ? 1 : 2;
   const master = await twoPassLoudnormMux({
     videoPath: rawVideoPath,
     audioPath: mixWavPath,
     outMp4: finalMp4,
     fps,
     grain,
-    crf: 19
+    crf: 19,
+    styleSlug: safeSlug
   });
 
   // Step 6: Mandatory Anti-Cheat Motion Energy QA + 1 fps Contact Sheet!

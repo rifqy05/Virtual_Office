@@ -228,76 +228,6 @@ function mountLiveOfficeIfVisible() {
   }
 }
 
-function renderLiveHeaderScannerWidget() {
-  const r = ctx.scanResult;
-  return `
-    <section class="scanner-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div>
-          <h2 class="panel-title" style="color:var(--soc-ink);">${icon('shield')} Live Micro-Tool: Passive Security Header Checker + Auto-Outreach (Kirana • Fajar • Arif)</h2>
-          <div style="font-size:12px;color:var(--soc-muted);margin-top:2px;">Pindai header HTTP publik (white-hat pasif, anti-SSRF memblokir IP internal) → langsung dapat skor A–F, potongan Nginx, &amp; pesan WhatsApp personal siap kirim ke prospek UMKM.</div>
-        </div>
-        <span class="pill-tag soc">Anti-SSRF Aktif</span>
-      </div>
-      <form class="scanner-form" data-header-scan-form>
-        <input type="text" name="domain" class="input mono" placeholder="Masukkan host In-Scope atau domain dengan izin tertulis..." value="" required />
-        <button type="submit" class="btn btn-primary" ${ctx.scanningHeaders ? 'disabled' : ''}>
-          ${icon('bolt')} ${ctx.scanningHeaders ? 'Memindai Pasif...' : 'Cek Header Pasif (Berizin)'}
-        </button>
-      </form>
-      ${
-        r
-          ? `
-        <div class="scanner-grid">
-          <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-              <div>
-                <div class="mono" style="font-size:13px;font-weight:700;color:var(--soc-emerald);">${escapeHtml(r.hostname)} (HTTP ${r.httpStatus})</div>
-                <div style="font-size:11.5px;color:var(--soc-muted);">${r.assessable === false ? escapeHtml(r.assessmentReason || 'Tidak dapat dinilai') : `${r.missingCount} dari 6 header keamanan utama belum aktif`}</div>
-              </div>
-              <span class="pill-tag soc mono" style="font-size:14px;font-weight:800;">${r.assessable === false ? 'Tidak dapat dinilai' : `Skor ${escapeHtml(r.grade)} (${r.score}/100)`}</span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:5px;font-size:11.5px;">
-              ${(r.checks || [])
-                .map(
-                  (c) => `
-                <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 7px;border-radius:6px;background:rgba(255,255,255,0.03);">
-                  <span>${escapeHtml(c.label)}</span>
-                  <span class="mono" style="color:${c.present ? '#28C78E' : '#FF8E77'};font-weight:700;">${c.present ? 'ADA' : 'KOSONG'}</span>
-                </div>
-              `
-                )
-                .join('')}
-            </div>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:8px;">
-            <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap;">
-                <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Laporan &amp; Hardening Berizin (Fajar)</span>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn btn-primary btn-sm" data-export-soc-pdf ${ctx.socExportingPdf ? 'disabled' : ''}>${icon('check')} Unduh Laporan Audit PDF</button>
-                </div>
-              </div>
-              <div style="font-size:12px;color:var(--soc-muted);line-height:1.5;">Scope Guard aktif di sisi server. Hanya host In-Scope program aktif atau berizin tertulis pemilik yang dapat diinspeksi.</div>
-            </div>
-
-            <div style="background:var(--soc-surface);border:1px solid var(--soc-border);border-radius:11px;padding:12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                <span style="font-size:12px;font-weight:700;color:var(--soc-ink);">Potongan Perbaikan Nginx (Fajar)</span>
-                <button type="button" class="btn btn-soc btn-sm" data-copy-text="${escapeHtml(r.nginxSnippet)}">${icon('copy')} Salin Config</button>
-              </div>
-              <pre class="mono" style="margin:0;font-size:10.5px;color:var(--soc-emerald);white-space:pre-wrap;">${escapeHtml(r.nginxSnippet)}</pre>
-            </div>
-          </div>
-        </div>
-      `
-          : ''
-      }
-    </section>
-  `;
-}
-
 function renderAutopilotBar() {
   const ap = ctx.autopilot || {};
   const packs = ctx.readyUploadPacks || [];
@@ -306,6 +236,7 @@ function renderAutopilotBar() {
   const doneToday = Number(ap.completedToday || 0);
   const cap = Number(ap.maxQueueCap || 6);
   const sched = ap.scheduleHour || '08:00';
+  const latestDate = packs[0]?.date || '';
   return `
     <section class="autopilot-bar daily-auto-panel">
       <div class="autopilot-info" style="flex:1;min-width:260px;">
@@ -317,11 +248,16 @@ function renderAutopilotBar() {
           <span class="pill-tag mono" title="Status guard RAM dan batas antrean Butuh Lu">${escapeHtml(ap.guardStatus || 'SIAP JALAN')}</span>
         </div>
         <div style="font-size:12px;color:var(--ink-secondary);margin-top:3px;">${escapeHtml(ap.lastSummary || 'Setiap paket harian otomatis menghasilkan MP4 lulus QA, Carousel 7 slide bermedia frame asli, 3 Hook A/B/C, link UTM Tab Cuan, dan .ZIP ke D:\\ai-studio-hq\\siap-upload\\ lalu berhenti rapi di Butuh Lu.')}</div>
-        ${
-          packs.length
-            ? `<div class="mono" style="font-size:11px;color:var(--div-muted);margin-top:5px;">Folder siap-upload: <strong>${packs.length} paket .ZIP</strong> terbaru (${escapeHtml(packs[0].date)} • ${escapeHtml(packs[0].filename)})</div>`
-            : `<div class="mono" style="font-size:11px;color:var(--div-muted);margin-top:5px;">Target folder ekspor otomatis: D:\\ai-studio-hq\\siap-upload\\YYYY-MM-DD\\</div>`
-        }
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;">
+          ${
+            packs.length
+              ? `<span class="mono" style="font-size:11px;color:var(--div-muted);">Folder siap-upload: <strong>${packs.length} paket .ZIP</strong> terbaru (${escapeHtml(packs[0].date)} • ${escapeHtml(packs[0].filename)})</span>`
+              : `<span class="mono" style="font-size:11px;color:var(--div-muted);">Target ekspor: D:\\ai-studio-hq\\siap-upload\\YYYY-MM-DD\\</span>`
+          }
+          <button type="button" class="btn btn-secondary btn-sm" data-open-ready-folder="${escapeHtml(latestDate)}" title="Buka folder siap-upload langsung di Windows Explorer">
+            ${icon('layers')} Buka Folder siap-upload
+          </button>
+        </div>
       </div>
 
       <div class="autopilot-controls" style="display:flex;flex-direction:column;gap:8px;align-items:flex-end;">
@@ -330,8 +266,8 @@ function renderAutopilotBar() {
             type="text"
             id="autopilot-topic-input"
             class="input"
-            style="width:210px;height:34px;font-size:12px;"
-            placeholder="Topik opsional (kosong = riset otomatis)..."
+            style="width:240px;height:34px;font-size:12px;"
+            placeholder="Topik opsional (kosong = otomatis)"
           />
           <select id="autopilot-dur-select" class="select" style="width:auto;height:34px;font-size:12px;" aria-label="Durasi video otomatis">
             <option value="60" ${dur === 60 ? 'selected' : ''}>Durasi: 60d (1 Menit)</option>
@@ -351,7 +287,7 @@ function renderAutopilotBar() {
           </label>
           <label class="mono" style="display:inline-flex;align-items:center;gap:4px;">
             Jam:
-            <input type="time" id="ap-hour-inp" class="input mono" style="width:94px;height:28px;font-size:11.5px;padding:0 6px;" value="${escapeHtml(sched)}" />
+            <input type="time" id="ap-hour-inp" class="input mono" style="width:124px;height:28px;font-size:11.5px;padding:0 6px;" value="${escapeHtml(sched)}" />
           </label>
           <label class="mono" style="display:inline-flex;align-items:center;gap:4px;">
             Cap antrean:
@@ -939,6 +875,20 @@ document.addEventListener('click', async (ev) => {
       ctx.autopilot = res.autopilot;
       showToast(`Jadwal Harian tersimpan (${dailyQuota} paket/hari, ${targetDurationSec}d, jam ${scheduleHour} WIB).`, 'success');
       renderCurrentView();
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+    return;
+  }
+
+  if (target.hasAttribute('data-open-ready-folder')) {
+    const date = target.getAttribute('data-open-ready-folder') || '';
+    try {
+      const res = await api('/api/system/open-ready-folder', {
+        method: 'POST',
+        body: JSON.stringify({ date })
+      });
+      showToast(`Membuka folder di Explorer: ${res.path}`, 'success');
     } catch (err) {
       showToast(err.message, 'error');
     }

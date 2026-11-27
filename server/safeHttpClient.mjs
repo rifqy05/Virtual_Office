@@ -200,7 +200,7 @@ export function detectWafOrChallenge({ statusCode, headers = {}, bodySnippet = '
       : serverLow.includes('aws') || getH('x-amzn-errortype')
       ? 'AWS WAF'
       : 'server/WAF';
-    return { blocked: true, reason: `HTTP 403 Forbidden (${wafHint} menolak permintaan — halaman error tidak merepresentasikan konfigurasi aplikasi).` };
+    return { blocked: true, reason: `HTTP 403 Forbidden (${wafHint} menolak permintaan; halaman error tidak merepresentasikan konfigurasi aplikasi).` };
   }
   if (
     code === 503 &&
@@ -389,7 +389,7 @@ export async function safePassiveGet(
       scopeCheck,
       statusCode: resp.statusCode,
       headers: resp.headers,
-      setCookie: resp.setCookie || [],
+      setCookie: resp.setCookie || (Array.isArray(resp.headers?.['set-cookie']) ? resp.headers['set-cookie'] : resp.headers?.['set-cookie'] ? [resp.headers['set-cookie']] : []),
       bodySnippet: resp.bodySnippet || '',
       bytesRead: resp.bytesRead || 0,
       truncated: Boolean(resp.truncated),

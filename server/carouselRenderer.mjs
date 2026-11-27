@@ -150,14 +150,28 @@ function resolveSlideMediaDataUrl(imageUrl) {
   return null;
 }
 
-function cleanNoSlop(text, maxWords = 20) {
+function cleanNoSlop(text, maxWords = 20, { isHeadline = false } = {}) {
   const cleaned = String(text || '')
     .replace(/\u2014/g, ', ')
     .replace(/\u2013/g, '-')
     .replace(/\b(scale ribbon|zoom skala|pull-back|cutaway|isotype|dark keynote grid|ui layer|exploded view)\b[:\s-]*/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
-  return tightenSlideCopy(cleaned, maxWords);
+  return tightenSlideCopy(cleaned, maxWords, { isHeadline });
+}
+
+function discoverFallbackCoverMediaUrl(item) {
+  const candidates = [item?.repurposedFrom?.itemId, item?.id].filter(Boolean);
+  for (const cid of candidates) {
+    const safeId = String(cid).replace(/[^a-z0-9-_]/gi, '');
+    if (!safeId) continue;
+    const dir = path.join(APP_ROOT, 'public', 'assets', 'cinema', safeId);
+    if (fs.existsSync(dir)) {
+      const files = fs.readdirSync(dir).filter((f) => /\.(jpe?g|png|webp)$/i.test(f)).sort();
+      if (files.length) return `/assets/cinema/${encodeURIComponent(safeId)}/${encodeURIComponent(files[0])}`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -216,13 +230,13 @@ function buildSlidesData(item, brand, { format = 'carousel-7', seriesId = 'edito
 
   if (existing.length) {
     base = existing.map((sl) => ({
-      tag: String(sl.tag || brand.name).replace(/\u2014/g, '-').slice(0, 32),
-      headline: cleanNoSlop(sl.headline || item.title, maxHeadWords),
+      tag: cleanNoSlop(String(sl.tag || brand.name).replace(/\u2014/g, '-').slice(0, 40), 6, { isHeadline: true }).replace(/[\s•·\-:]+$/, '').trim(),
+      headline: cleanNoSlop(sl.headline || item.title, maxHeadWords, { isHeadline: true }),
       body: cleanNoSlop(sl.body || item.summary, maxBodyWords),
-      highlight: cleanNoSlop(sl.highlight || brand.handle, 8),
+      highlight: cleanNoSlop(sl.highlight || brand.handle, 8, { isHeadline: true }),
       archetype: sl.archetype,
       statValue: sl.statValue,
-      statLabel: sl.statLabel,
+      statLabel: sl.statLabel ? cleanNoSlop(sl.statLabel, 9, { isHeadline: true }) : sl.statLabel,
       beforeText: sl.beforeText,
       afterText: sl.afterText,
       codeTitle: sl.codeTitle,
@@ -236,7 +250,7 @@ function buildSlidesData(item, brand, { format = 'carousel-7', seriesId = 'edito
     base = [
       {
         tag: brand.name.toUpperCase(),
-        headline: cleanNoSlop(item.title, maxHeadWords),
+        headline: cleanNoSlop(item.title, maxHeadWords, { isHeadline: true }),
         body: cleanNoSlop(item.script?.hook || item.summary, maxBodyWords),
         highlight: `Geser ${targetCount} slide`
       },
@@ -291,12 +305,15 @@ function buildSlidesData(item, brand, { format = 'carousel-7', seriesId = 'edito
     }
   }
 
-  fitted = fitted.map((sl) => {
+  fitted = fitted.map((sl, idx) => {
     const hWords = countWords(sl.headline);
     const remain = Math.max(8, 32 - hWords);
+    const fallbackCover = idx === 0 && !sl.imageUrl ? discoverFallbackCoverMediaUrl(item) : null;
     return {
       ...sl,
-      body: cleanNoSlop(sl.body, Math.min(maxBodyWords, remain))
+      headline: cleanNoSlop(sl.headline, maxHeadWords, { isHeadline: true }),
+      body: cleanNoSlop(sl.body, Math.min(maxBodyWords, remain)),
+      imageUrl: sl.imageUrl || fallbackCover || null
     };
   });
 
@@ -384,12 +401,13 @@ function deriveCodeLines(slide, item) {
 function renderEditorialHeroSvg({ theme, item, slidesCount }) {
   const steps = (item?.script?.slides || []).slice(1, 4).map((s, i) => ({
     idx: `0${i + 1}`,
-    label: cleanNoSlop(s.tag || `BAB 0${i + 1}`, 2).toUpperCase(),
-    text: cleanNoSlop(s.headline || s.body, 5)
+    label: cleanNoSlop(s.tag || `BAB 0${i + 1}`, 3, { isHeadline: true }).toUpperCase(),
+    text: cleanNoSlop(s.headline || s.body, 6, { isHeadline: true })
   }));
   while (steps.length < 3) {
-    steps.push({ idx: `0${steps.length + 1}`, label: `BAGIAN 0${steps.length + 1}`, text: cleanNoSlop(item?.title || 'Bedah Visual', 5) });
+    steps.push({ idx: `0${steps.length + 1}`, label: `BAGIAN 0${steps.length + 1}`, text: cleanNoSlop(item?.title || 'Bedah Visual', 5, { isHeadline: true }) });
   }
+  const summaryTakeaway = cleanNoSlop(item?.script?.slides?.[1]?.body || item?.summary || theme.tagline, 14);
   return `
     <div class="cover-editorial-plate">
       <div class="plate-head mono">
@@ -414,12 +432,17 @@ function renderEditorialHeroSvg({ theme, item, slidesCount }) {
           )
           .join('')}
       </div>
+      <div class="plate-takeaway-bar">
+        <span class="mono plate-takeaway-tag">INTI BEDAH</span>
+        <span class="plate-takeaway-txt">${escapeHtml(summaryTakeaway)}</span>
+      </div>
     </div>
   `;
 }
 
 function renderLabHeroSvg({ theme, slide, item }) {
   const steps = deriveTopicSteps(slide, item);
+  const traceLine = cleanNoSlop(item?.script?.slides?.[1]?.body || item?.summary || 'Audit mekanisme langkah demi langkah.', 13);
   return `
     <div class="cover-lab-plate">
       <div class="lab-plate-bar mono">
@@ -431,8 +454,8 @@ function renderLabHeroSvg({ theme, slide, item }) {
           .map(
             (st, idx) => `
           <div class="lab-node ${idx === 1 ? 'is-active' : ''}">
-            <div class="lab-node-head mono">0${idx + 1}. ${escapeHtml(cleanNoSlop(st.label, 2).toUpperCase())}</div>
-            <div class="lab-node-body">${escapeHtml(cleanNoSlop(st.note, 6))}</div>
+            <div class="lab-node-head mono">0${idx + 1}. ${escapeHtml(cleanNoSlop(st.label, 3, { isHeadline: true }).toUpperCase())}</div>
+            <div class="lab-node-body">${escapeHtml(cleanNoSlop(st.note, 6, { isHeadline: true }))}</div>
           </div>
           ${
             idx < 2
@@ -442,6 +465,9 @@ function renderLabHeroSvg({ theme, slide, item }) {
         `
           )
           .join('')}
+      </div>
+      <div class="lab-trace-foot mono">
+        <span style="color:${theme.accent};">&gt;</span> ${escapeHtml(traceLine)}
       </div>
     </div>
   `;
@@ -484,12 +510,12 @@ function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHe
   const arch = slide.archetype;
   const isSplitSeries = theme.id === 'mitos-fakta';
 
-  // === 1. COVER: 3 STRUCTURALLY DIFFERENT COMPOSITIONS ===
+  // === 1. COVER: FULL-BLEED EDITORIAL MAGAZINE POSTER (when media present) + 3 DISTINCT ARCHITECTURES ===
   if (arch === 'cover') {
     if (isSplitSeries) {
       // MITOS VS FAKTA: Balanced 50/50 split directly on Cover (rich fact headline + key takeaway + Kiro)
       const { beforeTxt, afterTxt } = deriveBeforeAfter(slide, item);
-      const factHeadline = cleanNoSlop(item?.script?.slides?.[1]?.headline || 'Fakta yang Jarang Dibahas', 7);
+      const factHeadline = cleanNoSlop(item?.script?.slides?.[1]?.headline || 'Fakta yang Jarang Dibahas', 8, { isHeadline: true });
       const factLine = cleanNoSlop(item?.script?.slides?.[1]?.afterText || item?.script?.slides?.[1]?.body || afterTxt || slide.body, 15);
       return `
         <div class="arch-cover-split">
@@ -506,7 +532,7 @@ function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHe
               <div class="mono split-fact-badge">FAKTA LAPANGAN • ${String(total).padStart(2, '0')} SLIDE</div>
               ${
                 mediaDataUrl
-                  ? renderMediaFrame(mediaDataUrl, cleanNoSlop(beforeTxt, 6), true)
+                  ? renderMediaFrame(mediaDataUrl, cleanNoSlop(beforeTxt, 6, { isHeadline: true }), true)
                   : `
                 <div class="split-fact-headline">${escapeHtml(factHeadline)}</div>
                 <p class="t-body split-fact-txt">${escapeHtml(factLine)}</p>
@@ -523,6 +549,31 @@ function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHe
       `;
     }
 
+    // FULL-BLEED MAGAZINE POSTER COVER when a real 3D keyframe / photo / video frame is present!
+    if (mediaDataUrl) {
+      return `
+        <div class="arch-cover-fullbleed">
+          <div class="fb-spacer"></div>
+          <div class="fb-editorial-block">
+            <div class="fb-kicker-pill mono">${escapeHtml(slide.tag || brand.name)} • ${String(total).padStart(2, '0')} SLIDE</div>
+            <h1 class="t-title fb-h1">${escapeHtml(slide.headline)}</h1>
+            <p class="t-body fb-sub">${escapeHtml(slide.body)}</p>
+            <div class="fb-bottom-row">
+              <div class="fb-issue">
+                <div class="mono fb-issue-num">${escapeHtml(brand.handle)}</div>
+                <div class="fb-issue-sub">${escapeHtml(theme.tagline)}</div>
+              </div>
+              ${
+                slide.showMascot && mascotHeroUrl
+                  ? `<div class="kiro-cover-sm"><img src="${mascotHeroUrl}" alt="Kiro" /></div>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     if (theme.id === 'lab-notes-tech') {
       // LAB NOTES TECH: Diagnostic header + headline + live SVG architecture / screenshot plate + footer
       return `
@@ -534,7 +585,7 @@ function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHe
           <h1 class="t-title cover-h1">${escapeHtml(slide.headline)}</h1>
           <p class="t-body cover-sub">${escapeHtml(slide.body)}</p>
           <div class="cover-mid-stage">
-            ${mediaDataUrl ? renderMediaFrame(mediaDataUrl, 'BUKTI VISUAL / TANGKAPAN LAYAR') : renderLabHeroSvg({ theme, slide, item })}
+            ${renderLabHeroSvg({ theme, slide, item })}
           </div>
           <div class="cover-bottom compact-bottom">
             <div class="cover-issue">
@@ -551,7 +602,7 @@ function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHe
       `;
     }
 
-    // EDITORIAL MAGAZINE: Print headline + full-width editorial hero visual plate + issue strip
+    // EDITORIAL MAGAZINE (text-only): Print headline + structured editorial hero visual plate + issue strip
     return `
       <div class="arch-cover-mag">
         <div class="kicker-rule">
@@ -561,11 +612,7 @@ function renderArchetypeBody({ slide, index, total, item, brand, theme, mascotHe
         <h1 class="t-title cover-h1">${escapeHtml(slide.headline)}</h1>
         <p class="t-body cover-sub">${escapeHtml(slide.body)}</p>
         <div class="cover-mid-stage">
-          ${
-            mediaDataUrl
-              ? renderMediaFrame(mediaDataUrl, cleanNoSlop(item?.repurposedFrom ? 'FRAME ASLI ANIMASI 9:16' : brand.name, 6))
-              : renderEditorialHeroSvg({ theme, item, slidesCount: total })
-          }
+          ${renderEditorialHeroSvg({ theme, item, slidesCount: total })}
         </div>
         <div class="cover-bottom compact-bottom">
           <div class="cover-issue">
@@ -762,8 +809,9 @@ export function buildSlideHtml({ slide, index, total, item, brand, theme, mascot
   const totalStr = String(total).padStart(2, '0');
   const surfaceText = theme.surfaceInk || theme.ink;
   const isSplitSeries = theme.id === 'mitos-fakta';
+  const isFullBleedPoster = slide.archetype === 'cover' && Boolean(mediaDataUrl) && !isSplitSeries;
   const isFinal = index === total - 1;
-  const footerRight = isFinal ? brand.handle : `Geser ${slideNum}/${totalStr} ->`;
+  const footerRight = isFinal ? brand.handle : `Geser ${slideNum}/${totalStr} →`;
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -1143,10 +1191,158 @@ ${
 }
 .ft-left { font-size: 20px; font-weight: 600; color: ${theme.muted}; }
 .ft-right { font-size: 20px; font-weight: 600; color: ${theme.ink}; }
+
+/* Text-Only Cover Takeaway Bar (eliminates awkward lower whitespace gap) */
+.plate-takeaway-bar {
+  margin-top: 18px;
+  padding: 16px 20px;
+  background: ${theme.bg};
+  border-left: 6px solid ${theme.accent};
+  border-top: 1.5px solid ${theme.subtleBorder};
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.plate-takeaway-tag {
+  font-size: 16px;
+  font-weight: 700;
+  color: ${theme.accentInk};
+  background: ${theme.accent};
+  padding: 6px 12px;
+  flex-shrink: 0;
+  letter-spacing: 0.06em;
+}
+.plate-takeaway-txt {
+  font-size: 23px;
+  line-height: 1.32;
+  font-weight: 600;
+  color: ${theme.ink};
+}
+.lab-trace-foot {
+  margin-top: 18px;
+  padding: 14px 18px;
+  background: ${theme.bg};
+  border: 1.5px solid ${theme.border};
+  font-size: 20px;
+  line-height: 1.35;
+  color: ${theme.ink};
+}
+
+/* Full-Bleed Editorial Magazine Poster Cover (1080x1350 edge-to-edge 3D/Photo + dark editorial scrim) */
+.canvas.is-fullbleed-poster {
+  background: #090D12;
+  color: #F7F4EE;
+}
+.canvas.is-fullbleed-poster::before,
+.canvas.is-fullbleed-poster::after {
+  display: none;
+}
+.fb-bg-photo {
+  position: absolute;
+  inset: 0;
+  width: 1080px;
+  height: 1350px;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+}
+.fb-bg-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(8, 12, 17, 0.78) 0%,
+    rgba(8, 12, 17, 0.22) 28%,
+    rgba(8, 12, 17, 0.32) 48%,
+    rgba(8, 12, 17, 0.86) 72%,
+    rgba(8, 12, 17, 0.96) 100%
+  );
+}
+.fb-paper-grain {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.055;
+  background-image: radial-gradient(rgba(255,255,255,0.6) 1px, transparent 0);
+  background-size: 6px 6px;
+}
+.canvas.is-fullbleed-poster .masthead {
+  border-bottom-color: rgba(247, 244, 238, 0.34);
+  z-index: 3;
+}
+.canvas.is-fullbleed-poster .mh-brand,
+.canvas.is-fullbleed-poster .ft-right { color: #FFFFFF; }
+.canvas.is-fullbleed-poster .mh-meta,
+.canvas.is-fullbleed-poster .ft-left { color: #D4DCE3; }
+.canvas.is-fullbleed-poster .mh-folio { color: #F2B544; }
+.canvas.is-fullbleed-poster .footer {
+  border-top-color: rgba(247, 244, 238, 0.34);
+  z-index: 3;
+}
+.canvas.is-fullbleed-poster .stage {
+  z-index: 3;
+  justify-content: flex-end;
+  padding: 20px 0 18px;
+}
+.arch-cover-fullbleed {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  height: 100%;
+}
+.fb-spacer { flex: 1; min-height: 220px; }
+.fb-editorial-block {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.fb-kicker-pill {
+  align-self: flex-start;
+  background: ${theme.accent};
+  color: ${theme.accentInk};
+  padding: 8px 18px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+.fb-h1 {
+  font-size: 80px;
+  line-height: 1.03;
+  color: #FFFFFF;
+  margin-bottom: 0;
+  text-shadow: 0 3px 18px rgba(0, 0, 0, 0.55);
+}
+.fb-sub {
+  color: #E7E3DA;
+  font-size: 36px;
+  line-height: 1.36;
+  max-width: 900px;
+}
+.fb-bottom-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 8px;
+}
+.fb-issue {
+  border-left: 6px solid #F2B544;
+  padding-left: 18px;
+}
+.fb-issue-num { font-size: 26px; font-weight: 700; color: #F2B544; }
+.fb-issue-sub { font-size: 22px; color: #D4DCE3; margin-top: 4px; }
 </style>
 </head>
 <body>
-  <div class="canvas" id="slide-canvas">
+  <div class="canvas ${isFullBleedPoster ? 'is-fullbleed-poster' : ''}" id="slide-canvas">
+    ${
+      isFullBleedPoster
+        ? `<img class="fb-bg-photo" src="${mediaDataUrl}" alt="Poster visual" /><div class="fb-bg-scrim" aria-hidden="true"></div><div class="fb-paper-grain" aria-hidden="true"></div>`
+        : ''
+    }
     <header class="masthead">
       <div>
         <span class="mh-brand">${escapeHtml(brand.name)}</span>

@@ -108,6 +108,25 @@ export function lintTextBlock(text, label = 'teks') {
     });
   }
 
+  // Raw untranslated English encyclopedia sentences leaking into Indonesian slides
+  if (/\b(?:is the production of|as the result of|is a type of|refers to the|in which an organism|is a chemical reaction)\b/i.test(raw)) {
+    violations.push({
+      code: 'RAW_ENGLISH_LEAK',
+      location: label,
+      message: `Kalimat definisi bahasa Inggris mentah bocor di ${label}. Tulis ulang memakai bahasa Indonesia santai yang konkret.`
+    });
+  }
+
+  // Dangling truncated headline / phrase ending in preposition/conjunction (e.g. "dan Apa Yang.", "HSTS di.", "SEBELUM &.")
+  if (label.includes('judul') && /(?:\b(?:dan|di|ke|dari|yang|untuk|dengan|pada|atau|sebagai|dalam|tentang|tanpa|oleh)|&)\.?$/i.test(raw)) {
+    violations.push({
+      code: 'TRUNCATED_HEADLINE',
+      location: label,
+      snippet: raw.slice(-28),
+      message: `Judul di ${label} terpotong menggantung di kata hubung ("${raw.slice(-24)}"). Tulis judul utuh tanpa terpotong.`
+    });
+  }
+
   return violations;
 }
 
@@ -180,17 +199,61 @@ export function lintSosmedContent({ hook = '', body = '', cta = '', slides = [],
   };
 }
 
+const DANGLING_END_WORDS = new Set([
+  'dan', 'di', 'ke', 'dari', 'yang', 'untuk', 'dengan', 'pada', 'atau',
+  'sebagai', 'dalam', 'karena', 'agar', 'supaya', 'tanpa', 'oleh', 'tentang',
+  'akan', 'bisa', 'dapat', 'tidak', 'bukan', 'jika', 'bila', 'saat', 'ketika',
+  'lebih', 'paling', 'sangat', 'bahwa', 'antara', 'secara', 'terhadap', 'hingga',
+  'sampai', 'serta', 'maupun', 'seperti', 'bagi', 'buat', 'dari', 'atas', 'bawah',
+  '&', '/', '-', ':', '+', 'vs'
+]);
+
 /**
- * Cleanly tightens copy and strips em dashes so slides obey <= 35 words without truncating mid-word.
+ * Cleanly tightens copy and strips em dashes so slides obey <= 35 words
+ * WITHOUT truncating mid-clause or ending on dangling prepositions/conjunctions.
  */
-export function tightenSlideCopy(text, maxWords = 24) {
-  let clean = String(text || '')
+export function tightenSlideCopy(text, maxWords = 24, { isHeadline = false } = {}) {
+  const original = String(text || '')
     .replace(/\u2014/g, ', ')
     .replace(/\u2013/g, '-')
     .replace(/\s+/g, ' ')
     .trim();
-  const words = clean.split(' ').filter(Boolean);
-  if (words.length <= maxWords) return clean;
-  const sliced = words.slice(0, maxWords).join(' ').replace(/[,;:\-]+$/, '');
-  return /[.!?]$/.test(sliced) ? sliced : `${sliced}.`;
+  if (!original) return '';
+
+  const hadQuestion = original.endsWith('?');
+  const words = original.split(' ').filter(Boolean);
+  if (words.length <= maxWords) {
+    return isHeadline ? original.replace(/\.+$/, '') : original;
+  }
+
+  // Prefer natural sentence/clause boundary inside maxWords if it keeps >= 55% of target budget
+  const slicedWords = words.slice(0, maxWords);
+  let cutIdx = slicedWords.length;
+  for (let i = slicedWords.length - 1; i >= Math.max(3, Math.floor(maxWords * 0.55)); i--) {
+    if (/[.!?;:]$/.test(slicedWords[i])) {
+      cutIdx = i + 1;
+      break;
+    }
+  }
+  const kept = slicedWords.slice(0, cutIdx);
+
+  // Strip dangling prepositions/conjunctions/ampersands from the tail
+  while (kept.length > 2) {
+    const lastBare = kept[kept.length - 1].replace(/^[(["']+|[,;:\-.!?)"']+$/g, '').toLowerCase();
+    if (DANGLING_END_WORDS.has(lastBare) || !lastBare) {
+      kept.pop();
+    } else {
+      break;
+    }
+  }
+
+  let out = kept.join(' ').replace(/[,;:\-/&+]+$/, '').trim();
+  if (isHeadline) {
+    out = out.replace(/\.+$/, '').trim();
+    if (hadQuestion && !out.endsWith('?') && /^(?:kenapa|mengapa|bagaimana|apa|siapa|kapan|gimana)\b/i.test(out)) {
+      out = `${out}?`;
+    }
+    return out;
+  }
+  return /[.!?]$/.test(out) ? out : `${out}.`;
 }

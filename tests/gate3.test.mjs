@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { listCuratedSkills, loadSkillContent, classifySecurityOperation } from '../server/skillRegistry.mjs';
 
-test('Gate 3 Lazy Skill Registry loads all 29 curated MIT skills cleanly from Drive D:', () => {
+test('Gate 3 Lazy Skill Registry loads all curated MIT skills cleanly from Drive D:', () => {
   const reg = listCuratedSkills();
   assert.equal(reg.opuscarInstalled, true);
-  assert.equal(reg.totalCuratedSkills, 29);
+  assert.equal(reg.totalCuratedSkills, 34);
 
   const resGroup = reg.groups.find((g) => g.domain === 'research');
   const socGroup = reg.groups.find((g) => g.domain === 'social');
@@ -15,14 +15,14 @@ test('Gate 3 Lazy Skill Registry loads all 29 curated MIT skills cleanly from Dr
   const animGroup = reg.groups.find((g) => g.domain === 'animation');
 
   assert.equal(resGroup.count, 5);
-  assert.equal(socGroup.count, 6);
-  assert.equal(secGroup.count, 10);
-  assert.equal(animGroup.count, 8);
-  assert.equal(animGroup.skills.filter((s) => s.assignedEmployee === 'tiara').length, 8);
+  assert.equal(socGroup.count, 7);
+  assert.equal(secGroup.count, 13);
+  assert.equal(animGroup.count, 9);
+  assert.equal(animGroup.skills.filter((s) => s.assignedEmployee === 'tiara').length, 9);
 
   // Verify Blue Team -> Fajar and Red Team / AppSec -> Dimas
-  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'fajar').length, 5);
-  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'dimas').length, 5);
+  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'fajar').length, 7);
+  assert.equal(secGroup.skills.filter((s) => s.assignedEmployee === 'dimas').length, 6);
 
   // Verify NOTICE.md and LICENSE exist in every curated directory
   for (const g of reg.groups) {

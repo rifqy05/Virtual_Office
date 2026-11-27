@@ -127,7 +127,9 @@ export class WorkerManager {
     if (!emp) return null;
 
     const toolName = payload?.toolCall?.name || payload?.toolName || '';
-    const shortInput = payload?.lastUserInput ? String(payload.lastUserInput).slice(0, 72) : '';
+    const rawUserInput = payload?.lastUserInput ? String(payload.lastUserInput).replace(/\s+/g, ' ').trim() : '';
+    const isCasualChat = !rawUserInput || rawUserInput.length < 18 || /^(?:oke|ok|gas|gasin|lanjut|lanjutkan|semuanya|siap|sip|mantap|gimana|bagaimana|coba|tolong)\b/i.test(rawUserInput);
+    const shortInput = isCasualChat ? '' : rawUserInput.slice(0, 56);
 
     if (eventName === 'Stop') {
       store.addActivity({

@@ -156,11 +156,11 @@ export function renderCrmWorkspace(ctx) {
               </select>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <input name="amountIdr" type="number" min="1" required class="input mono" placeholder="Nominal Rp (mis. 59000)" />
+              <input name="amountIdr" type="number" min="1" required class="input mono" placeholder="Nominal (Rp)" />
               <input name="date" type="date" class="input mono" value="${new Date().toISOString().slice(0, 10)}" />
             </div>
-            <input name="description" class="input" required placeholder="Keterangan transaksi (mis. Penjualan Kit Prompt Lynk.id)" />
-            <input name="attributionId" class="input mono" placeholder="ID Atribusi Konten (opsional, mis. attr_socmed-cyberbyte-01)" />
+            <input name="description" class="input" required placeholder="Keterangan transaksi (mis. Kit Prompt Lynk.id)" />
+            <input name="attributionId" class="input mono" placeholder="ID Atribusi (opsional, mis. attr_socmed-01)" />
             <button type="submit" class="btn btn-primary btn-sm">Simpan ke Buku Kas</button>
           </form>
 

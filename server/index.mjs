@@ -1,6 +1,8 @@
+import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import express from 'express';
 import { WebSocketServer } from 'ws';
 import { APP_ROOT, BRANDS, DIVISIONS, EMPLOYEES, ROOMS, STUDIO_CAT } from './catalog.mjs';
@@ -56,6 +58,7 @@ import {
   checkScopeCompliance,
   calculateCvss31,
   runPassiveBugBountyInspect,
+  capturePassiveHttpEvidence,
   readSocAuditLog,
   generateSecurityAuditPdf
 } from './bugBountyToolkit.mjs';
@@ -1363,6 +1366,54 @@ app.post('/api/soc/checklist/:id', (req, res) => {
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
+});
+
+app.post('/api/soc/verify-evidence', async (req, res) => {
+  const domain = String(req.body?.domain || '').trim();
+  const programId = req.body?.programId || null;
+  const findingId = req.body?.findingId || null;
+  if (!domain) return res.status(400).json({ ok: false, error: 'Masukkan host In-Scope atau URL target berizin.' });
+  workers.setEmployeeWorking('fajar', {
+    taskLabel: `Verifikasi bukti HTTP pasif: ${domain.slice(0, 26)}`,
+    toolName: 'soc-verify-evidence',
+    source: 'worker',
+    autoIdleMs: 12000
+  });
+  try {
+    const out = await capturePassiveHttpEvidence(domain, { programId });
+    let updatedWorkspace = null;
+    if (findingId) {
+      const ws = loadNotebookWorkspace();
+      const existing = (ws.findings || []).find((f) => f.id === findingId);
+      if (existing) {
+        const mergedNotes = [existing.evidenceNotes, out.evidence.evidenceMarkdown].filter(Boolean).join('\n\n');
+        updatedWorkspace = upsertSocFinding({ ...existing, evidenceNotes: mergedNotes, id: findingId }).workspace;
+        broadcast({ type: 'soc_workspace_sync', payload: updatedWorkspace });
+      }
+    }
+    workers.setEmployeeIdle('fajar');
+    broadcast({ type: 'soc_audit_sync', payload: readSocAuditLog(25) });
+    res.json({ ok: true, report: out.report, evidence: out.evidence, workspace: updatedWorkspace, auditLog: readSocAuditLog(25) });
+  } catch (err) {
+    workers.setEmployeeIdle('fajar');
+    broadcast({ type: 'soc_audit_sync', payload: readSocAuditLog(25) });
+    const status = err.statusCode && err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 400;
+    res.status(status).json({ ok: false, error: err.message, code: err.code || 'BLOCKED', auditLog: readSocAuditLog(25) });
+  }
+});
+
+app.post('/api/system/open-ready-folder', (req, res) => {
+  const dateFolder = String(req.body?.date || '').replace(/[^0-9-]/g, '');
+  const baseRoot = path.resolve(READY_UPLOAD_ROOT);
+  const candidate = dateFolder ? path.resolve(baseRoot, dateFolder) : baseRoot;
+  if (!candidate.startsWith(baseRoot)) {
+    return res.status(400).json({ ok: false, error: 'Path folder tidak valid.' });
+  }
+  fs.mkdirSync(candidate, { recursive: true });
+  if (process.platform === 'win32') {
+    execFile('explorer.exe', [candidate], () => {});
+  }
+  res.json({ ok: true, path: candidate });
 });
 
 app.post('/api/soc/scope-check', (req, res) => {

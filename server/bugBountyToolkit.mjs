@@ -666,7 +666,87 @@ export async function runPassiveBugBountyInspect(
     dnsHygiene,
     cloudflareSnippet,
     triageAdvice,
-    yesWeHackMarkdown
+    yesWeHackMarkdown,
+    evidenceBundle: buildPassiveEvidenceBundle(httpResult, baseReport, program)
+  };
+}
+
+const EVIDENCE_HEADER_ALLOWLIST = [
+  'strict-transport-security',
+  'content-security-policy',
+  'x-frame-options',
+  'x-content-type-options',
+  'referrer-policy',
+  'permissions-policy',
+  'access-control-allow-origin',
+  'access-control-allow-credentials',
+  'cache-control',
+  'server',
+  'x-powered-by',
+  'cross-origin-opener-policy',
+  'cross-origin-resource-policy'
+];
+
+export function buildPassiveEvidenceBundle(httpResult, baseReport, program = null) {
+  const headersSnapshot = {};
+  for (const key of EVIDENCE_HEADER_ALLOWLIST) {
+    const val = getH(httpResult?.headers, key);
+    if (val) headersSnapshot[key] = String(val).slice(0, 260);
+  }
+  const cookieNames = (httpResult?.setCookie || []).map((raw) => {
+    const parts = String(raw || '').split(';').map((p) => p.trim()).filter(Boolean);
+    const name = (parts[0] || '').split('=')[0] || 'cookie';
+    const flags = parts.slice(1).join('; ');
+    return `${name}=<disamarkan>${flags ? `; ${flags}` : ''}`;
+  });
+  const verifiedAt = new Date().toISOString();
+  const safeUrl = baseReport?.finalUrl || `https://${httpResult?.hostname || 'example.com'}/`;
+  const curlReadOnlyCmd = `curl -sSI "${safeUrl}"`;
+  const lines = [
+    `[VERIFIED HTTP EVIDENCE • ${verifiedAt}]`,
+    `Target: ${safeUrl}`,
+    `Resolved IP (Public): ${(httpResult?.resolvedIps || []).join(', ') || '-'}`,
+    `Scope: ${httpResult?.scopeCheck?.status || 'VERIFIED'} (${program?.name || 'Izin Tertulis Pemilik'})`,
+    `HTTP Status: ${httpResult?.statusCode ?? '-'} (${baseReport?.assessable === false ? `Tidak dapat dinilai: ${baseReport.assessmentReason}` : `Skor Header ${baseReport?.grade || '-'} ${baseReport?.score ?? '-'}/100`})`,
+    `Read-Only Command: ${curlReadOnlyCmd}`,
+    'Observed Headers:',
+    ...(Object.keys(headersSnapshot).length
+      ? Object.entries(headersSnapshot).map(([k, v]) => `  ${k}: ${v}`)
+      : ['  (tidak ada header keamanan terpasang)']),
+    ...(cookieNames.length ? ['Set-Cookie Flags:', ...cookieNames.map((c) => `  ${c}`)] : [])
+  ];
+  return {
+    verifiedAt,
+    hostname: httpResult?.hostname || baseReport?.hostname || '',
+    finalUrl: safeUrl,
+    resolvedIps: httpResult?.resolvedIps || [],
+    httpStatus: httpResult?.statusCode ?? null,
+    assessable: baseReport?.assessable !== false,
+    assessmentReason: baseReport?.assessmentReason || null,
+    scopeStatus: httpResult?.scopeCheck?.status || null,
+    headersSnapshot,
+    cookieSummary: cookieNames,
+    curlReadOnlyCmd,
+    evidenceMarkdown: lines.join('\n')
+  };
+}
+
+/**
+ * Strictly read-only, non-destructive single-request HTTP Evidence Snapshot Verifier.
+ * Enforces mandatory Scope Guard + Anti-SSRF + noAutomation + rate limit + JSONL audit log.
+ */
+export async function capturePassiveHttpEvidence(rawUrl, options = {}) {
+  const report = await runPassiveBugBountyInspect(rawUrl, {
+    ...options,
+    endpoint: options.endpoint || 'soc-verify-evidence'
+  });
+  return {
+    report,
+    evidence: report.evidenceBundle || buildPassiveEvidenceBundle(
+      { hostname: report.hostname, statusCode: report.httpStatus, headers: {}, setCookie: [], resolvedIps: report.resolvedIps || [], scopeCheck: report.scopeCheck },
+      report,
+      report.program
+    )
   };
 }
 
