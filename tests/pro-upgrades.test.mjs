@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tightenSlideCopy, lintSosmedContent } from '../server/copyLinter.mjs';
 import { repurposeAnimasiToSosmed } from '../server/sosmedStudio.mjs';
 import { buildSlideHtml, SERIES_THEMES } from '../server/carouselRenderer.mjs';
@@ -165,4 +166,21 @@ test('Skill registry discovers all newly added pro skills across Animasi, Sosmed
   assert.ok(slugs.includes('blue-triage-validation-gate'), 'Missing blue-triage-validation-gate skill');
   assert.ok(slugs.includes('blue-evidence-hygiene-pii-redaction'), 'Missing blue-evidence-hygiene-pii-redaction skill');
   assert.ok(slugs.includes('red-vrt-report-calibration'), 'Missing red-vrt-report-calibration skill');
+  assert.ok(slugs.includes('last30days-research'), 'Missing last30days-research skill for Raka');
+  assert.ok(slugs.includes('superpowers-systematic-debugging'), 'Missing superpowers-systematic-debugging skill');
+  assert.ok(slugs.includes('superpowers-tdd-verification'), 'Missing superpowers-tdd-verification skill');
+  assert.ok(slugs.includes('superpowers-plan-and-yagni'), 'Missing superpowers-plan-and-yagni skill');
+  assert.ok(slugs.includes('hallmark-anti-slop-ui'), 'Missing hallmark-anti-slop-ui skill');
+  assert.ok(slugs.includes('blue-ai-agent-mcp-security'), 'Missing blue-ai-agent-mcp-security skill');
+});
+
+test('last30days_radar.py offline self-test filters >30d stale items, deduplicates, and ranks engagement', () => {
+  const out = execFileSync('python', ['scripts/last30days_radar.py', '--self-test'], {
+    cwd: 'D:\\ai-studio-hq-app',
+    encoding: 'utf8'
+  });
+  const parsed = JSON.parse(out.trim());
+  assert.equal(parsed.ok, true);
+  assert.equal(parsed.rankedCount, 2);
+  assert.ok(parsed.topScore > 20, `Expected engagement score > 20, got ${parsed.topScore}`);
 });

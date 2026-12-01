@@ -37,6 +37,15 @@ const SKILL_GROUPS = [
     divisionId: 'divisi-animasi-ai',
     label: '3D PBR Realism, Lighting & Cinematic Camera (MIT)',
     sourceRepo: 'https://github.com/CloudAI-X/threejs-skills'
+  },
+  {
+    domain: 'engineering',
+    folder: 'engineering-selected',
+    ownerEmployee: 'kirana',
+    secondaryEmployee: 'salsa',
+    divisionId: 'divisi-engineering',
+    label: 'Engineering Discipline & Anti-Slop UI (Superpowers + Hallmark MIT)',
+    sourceRepo: 'https://github.com/obra/superpowers'
   }
 ];
 
@@ -81,9 +90,13 @@ export function listCuratedSkills() {
         const meta = parseFrontmatterSummary(head);
         const assignedEmployee = g.domain === 'security'
           ? (slug.startsWith('red-') ? 'dimas' : 'fajar')
+          : g.domain === 'engineering'
+          ? (slug.includes('tdd') || slug.includes('hallmark') ? 'salsa' : 'kirana')
           : g.ownerEmployee;
         const teamTag = g.domain === 'security'
           ? (slug.startsWith('red-') ? 'Red Team / AppSec' : 'Blue Team SOC')
+          : g.domain === 'engineering'
+          ? (slug.includes('hallmark') ? 'UI Anti-Slop & QA' : 'Core Engineering')
           : g.domain;
 
         items.push({
